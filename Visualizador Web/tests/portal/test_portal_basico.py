@@ -445,6 +445,7 @@ def test_lo_publicado_de_nuevo_se_carga_sin_f5(navegador, tmp_path):
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
     sitio = f"http://127.0.0.1:{servidor.server_address[1]}"
     ctx = navegador.new_context(viewport={"width": 1280, "height": 860})
+    ctx.add_init_script(SEMBRAR_CUENTA)
     ctx.add_init_script("if (window === window.top && !localStorage.getItem('quempin_viz_clave')) localStorage.setItem('quempin_viz_clave', 'clave-de-mentira');")
     pagina = ctx.new_page()
     errores = []
@@ -708,6 +709,7 @@ def test_el_usuario_elegido_en_el_formulador_vale_en_el_portal(navegador, sitio)
 
 def test_el_portal_adopta_las_iniciales_que_el_formulador_tenia_de_antes(navegador, sitio):
     ctx = navegador.new_context(viewport={"width": 1280, "height": 860})
+    ctx.add_init_script(SEMBRAR_CUENTA)
     ctx.add_init_script("""(() => {
         if (window !== window.top || localStorage.getItem('quempin_usuario') !== null) return;
         localStorage.setItem('quempin_viz_clave', 'clave-de-mentira');

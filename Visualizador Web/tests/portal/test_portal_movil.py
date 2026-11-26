@@ -46,6 +46,7 @@ def _clave_b64():
 def _telefono(navegador, sitio, clave=True, usuario="LC", indice=None):
     """Un teléfono (390 × 844, táctil) sin showDirectoryPicker. indice(dict) cambia datos/indice.json al servirlo."""
     ctx = navegador.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    ctx.add_init_script(SEMBRAR_CUENTA)
     semilla = {"quempin_usuario": usuario}
     if clave:
         semilla["quempin_viz_clave"] = _clave_b64()
@@ -206,6 +207,7 @@ def test_en_el_telefono_no_hay_ni_una_opcion_de_cambiar(navegador, sitio_movil):
 def test_en_el_computador_con_la_carpeta_no_se_usa_el_resumen(navegador, sitio_movil):
     """Con showDirectoryPicker y sin la clave recordada no se baja nada: se ve lo de siempre («conecta la carpeta»)."""
     ctx = navegador.new_context(viewport={"width": 1280, "height": 860})
+    ctx.add_init_script(SEMBRAR_CUENTA)
     pedidos = []
     ctx.on("request", lambda r: pedidos.append(r.url))
     pagina = ctx.new_page()
@@ -227,6 +229,7 @@ def test_en_safari_de_iphone_tambien(navegador, sitio_movil):
         pytest.skip(f"no está WebKit: {error}")
     try:
         ctx = nav.new_context(**p.devices["iPhone 13"])
+        ctx.add_init_script(SEMBRAR_CUENTA)
         pagina = ctx.new_page()
         errores = []
         pagina.on("pageerror", lambda e: errores.append(str(e)))

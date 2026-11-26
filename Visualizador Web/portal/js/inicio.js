@@ -42,6 +42,7 @@ function iniBoton(h) {
    tableros y lo que se lee del resumen (js/resumen.js) siguen. Devuelve por qué no va, o ''. */
 const INI_SOLO_CARPETA = new Set(['subir-cc', 'rendiciones', 'ingresar']);      // ingresar: «Ingresar datos» del AF
 function iniApagada(h) {
+  if (accOculta(h)) return h.nombre + ': no tienes acceso. Pídeselo a un administrador.';      // js/accesos.js
   if (typeof window.showDirectoryPicker === 'function') return '';
   if (h.tipo === 'programa') return h.nombre + ': abre Sistema QUEMPIN, que está en los computadores de la oficina.';
   if (INI_SOLO_CARPETA.has(h.id)) return h.nombre + ': necesita un computador con Chrome o Edge y la carpeta del equipo conectada.';

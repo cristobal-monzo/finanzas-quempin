@@ -129,9 +129,14 @@ function mvSoltar() {
   mv.falta = null;
   mvPintar();
 }
-const soloLectura = () => mv.activo;
+// También «solo ve» de los accesos (js/accesos.js): la herramienta a la vista se ve, pero esta persona no la cambia.
+const soloLectura = () => mv.activo || accSoloVer();
 // Cada cambio pasa por aquí: con el resumen, no se hace y se dice por qué. Devuelve true si se frenó.
 function mvNoSe() {
+  if (!mv.activo && accSoloVer()) {
+    avisar('Solo lectura: con tu acceso esta herramienta se ve, pero no se cambia. Si necesitas cambiar algo, pídeselo a un administrador.');
+    return true;
+  }
   if (!mv.activo) return false;
   avisar('Solo lectura: aquí se ven los datos de la carpeta del equipo, pero no se cambian. Para cambiarlos, usa el Portal en un computador con la carpeta conectada.');
   return true;
@@ -164,7 +169,7 @@ function mvPintar() {
   const f = $('#mvFranja');
   const clave = mv.falta === 'clave' && !!mv.indice;
   f.hidden = !mv.activo && !clave;
-  document.documentElement.classList.toggle('solo-lectura', mv.activo);
+  document.documentElement.classList.toggle('solo-lectura', soloLectura());
   if (f.hidden) return;
   const min = (Date.now() - mv.revisado) / 60000;
   const viejo = mv.activo && min > MV_VIEJO_MIN;

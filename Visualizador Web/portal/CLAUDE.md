@@ -5,7 +5,8 @@
 del equipo (el hub redirige aquí; `?indice` muestra el índice antiguo). Una
 ventana: menú ☰, buscador (Ctrl K) y pestañas con las
 herramientas dentro (iframes del mismo sitio). Sin contraseña propia: cada
-herramienta pide la del equipo, que el navegador recuerda.
+herramienta pide la del equipo, que el navegador recuerda. Desde el 2026-11-26 se entra
+con la cuenta Microsoft 365 de cada persona (`../cuenta.js`, `js/accesos.js`).
 
 ## Cómo moverse por el archivo
 
@@ -27,6 +28,7 @@ Partido el 2026-11-18 (fase B de `docs/plans/2026-11-18-mejoras-portal.md`; ante
 | Vista (`id` en el registro) | Sección | Archivo | Funciones y estado | Detalle |
 |---|---|---|---|---|
 | Lo común: utilidades, estado, menú, pestañas y marcos, al día sin F5, usuario, diálogos | — | `base.js` | `ad*`, `estado` | [docs/interfaz.md](docs/interfaz.md) |
+| La cuenta Microsoft 365 («Entrar con Microsoft») y los accesos de cada persona; «Accesos del equipo» en Conexiones | `#entrada`, `#accPanel` | `accesos.js` | `acc*`, `acc` | [docs/interfaz.md](docs/interfaz.md) |
 | Configuración y conexiones (`conexiones`) | `#vistaConexiones` | `conexiones.js` | `portal-conexiones` | [docs/interfaz.md](docs/interfaz.md) |
 | Sin la carpeta (el teléfono): el resumen cifrado, solo para leer | `#mvFranja` | `resumen.js` | `mv*`, `mv`, `soloLectura()`, `mvNoSe()` | Abajo, «Datos» |
 | Inicio, las herramientas por área | `#vistaInicio` | `inicio.js` | `ini*`, `ini` | [docs/interfaz.md](docs/interfaz.md) |

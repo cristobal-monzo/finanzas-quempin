@@ -593,4 +593,5 @@ function pintarEstadoConexiones(forzar) {
 function pintarConexiones() {
   armarConexiones();
   pintarEstadoConexiones();
+  accPintarTabla();      // «Accesos del equipo», solo para un administrador (js/accesos.js)
 }

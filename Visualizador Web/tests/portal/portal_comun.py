@@ -127,6 +127,7 @@ def _sitio(raiz: Path):
     shutil.copytree(PORTAL.parents[1] / "marca", raiz / "finanzas-quempin" / "marca")
     shutil.copy2(PORTAL.parents[1] / "numeros.js", raiz / "finanzas-quempin" / "numeros.js")   # como lo deja publicar.py
     shutil.copy2(PORTAL.parents[1] / "candado.js", raiz / "finanzas-quempin" / "candado.js")   # abre el resumen del teléfono
+    shutil.copy2(PORTAL.parents[1] / "cuenta.js", raiz / "finanzas-quempin" / "cuenta.js")     # la cuenta Microsoft 365
     pagina("/finanzas-quempin/", "Herramientas QUEMPIN", "indice")
     pagina("/finanzas-quempin/centro-de-costos/", "Centro de Costos", "cc", CABECERA_TABLERO + CANDADO + """
       <a id="aAF" href="../analisis-financiero/#proyecto=DEMO">Ficha en Análisis Financiero</a>
@@ -231,9 +232,23 @@ PROYECTOS = {"schema": "quempin-formulacion/v1", "proyectos": [
 ]}
 
 
-def _abrir_portal(navegador, sitio, ancho=1280, alto=860, clave=True, proyectos=False, movil=False):
+# Una cuenta Microsoft 365 de mentira (2026-11-26): sin ella el Portal muestra «Entrar con Microsoft». Su nombre no
+# es del equipo, así que las iniciales se siguen eligiendo como antes (quempin_usuario).
+INQUILINO = "368afb81-f6a9-4b23-95ff-bd048dca44fd"
+CUENTA = {"nombre": "Persona de Prueba", "correo": "prueba@ejemplo.cl", "id": "x", "inquilino": INQUILINO,
+          "desde": "2026-01-01T00:00:00.000Z", "hasta": "2099-01-01T00:00:00.000Z"}
+
+
+# Para las pruebas que arman su propio contexto: ctx.add_init_script(SEMBRAR_CUENTA)
+SEMBRAR_CUENTA = ("if (window === window.top && localStorage.getItem('quempin_cuenta') === null) "
+                  "localStorage.setItem('quempin_cuenta', %s);" % json.dumps(json.dumps(CUENTA)))
+
+
+def _abrir_portal(navegador, sitio, ancho=1280, alto=860, clave=True, proyectos=False, movil=False, cuenta=True):
     ctx = navegador.new_context(viewport={"width": ancho, "height": alto}, is_mobile=movil, has_touch=movil)
     semilla = {}
+    if cuenta:
+        semilla["quempin_cuenta"] = json.dumps(CUENTA if cuenta is True else cuenta)
     if clave:
         semilla["quempin_viz_clave"] = "clave-de-mentira"
     if proyectos:

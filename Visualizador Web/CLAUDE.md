@@ -172,6 +172,9 @@ rótulos y código siguen públicos. Nada con datos se publica fuera de un sobre
   `.contrasena_tableros`. Si se corta, correrlo de nuevo lo termina (`.contrasena_tableros.anterior`). Después,
   avisa al equipo. Hazlo cuando alguien deja la empresa o pierde un equipo con la sesión abierta.
 - **Cerrar sesión en un equipo**: opción en la ventana del usuario del Portal (`portal/docs/interfaz.md`).
+- **Quién entra** (2026-11-26): el Portal y el Formulador piden además la cuenta Microsoft 365 de cada persona
+  (`cuenta.js`, copia idéntica en el Formulador; `publicar.py` la copia como `numeros.js`). Solo identifica: no
+  reemplaza la contraseña. Detalle en `portal/docs/interfaz.md`.
 - **Tablero nuevo**: `<script>__CANDADO_JS__</script>` antes de su `<script id="xx-data-b64"
   type="text/plain">`, `QuempinCandado.abrir('xx-data-b64', initApp)` en vez de un gate propio,
   y `candado.incrustar(...)` como último reemplazo del build. `test_candado.py` lo exige.

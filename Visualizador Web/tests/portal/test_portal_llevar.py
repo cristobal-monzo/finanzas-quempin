@@ -128,6 +128,7 @@ def test_el_cotizador_abierto_suelto_manda_su_cotizacion_al_portal_que_abre(nave
     listo y el carrito le manda la cotización como mensaje (la dirección no la lleva). Sin la biblioteca conectada, el
     diálogo dice qué falta."""
     ctx = navegador.new_context(viewport={"width": 1280, "height": 860})
+    ctx.add_init_script(SEMBRAR_CUENTA)
     cot = ctx.new_page()
     cot.goto(sitio + "/finanzas-quempin/cotizador-historico/")
     with ctx.expect_page() as nueva:

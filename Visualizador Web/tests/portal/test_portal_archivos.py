@@ -115,6 +115,7 @@ def test_un_cambio_en_un_solo_js_del_portal_se_carga_sin_f5(navegador, tmp_path)
     servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Silencioso, directory=str(tmp_path)))
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
     ctx = navegador.new_context(viewport={"width": 1280, "height": 860})
+    ctx.add_init_script(SEMBRAR_CUENTA)
     pagina = ctx.new_page()
     errores = []
     pagina.on("pageerror", lambda e: errores.append(str(e)))

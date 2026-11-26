@@ -93,7 +93,8 @@ y `tests/test_esquemas.py` exige el mismo resultado en ambos.
 - **Publicaciones**: `analisis-financiero`, `formulador-proyecto`, `requerimientos`,
   `precios-referencia`, `documentos-comerciales`, `contrapartes`, `folios`, `licitaciones`,
   `oportunidades`, `oportunidades-ajustes`, `proyectos`, `centro-costos-carpetas`, `rendiciones`, `documentos-proyecto`, `estado`, `planificacion-semana`,
-  `planificacion-lista`, `planificacion-cierres`, `ejecucion-proyectos`, `presencia` (quién tiene abierta qué
+  `planificacion-lista`, `planificacion-cierres`, `ejecucion-proyectos`, `accesos` (qué ve y edita cada persona en el
+  Portal y el Formulador; lo cambia un administrador), `presencia` (quién tiene abierta qué
   semana o proyecto en el Portal, para trabajar a la vez) y `uso-portal` (qué abre el
   equipo en el Portal, anónimo; `py -3.14 uso_portal.py --dias 30` lo suma).
 - **Copias en otros repositorios** (si cambias uno, vuelve a copiarlo): Sistema QUEMPIN lleva

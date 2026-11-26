@@ -170,6 +170,10 @@ def main(argv=None):
         for ancho in anchos:
             ctx = navegador.new_context(viewport={"width": ancho, "height": 844}, device_scale_factor=2,
                                         is_mobile=True, has_touch=True)
+            # El Portal pide la cuenta Microsoft 365 (2026-11-26): una de mentira, para revisar lo que hay detrás
+            ctx.add_init_script("if (localStorage.getItem('quempin_cuenta') === null) localStorage.setItem('quempin_cuenta', "
+                                "JSON.stringify({nombre: 'Prueba', correo: 'prueba@ejemplo.cl', inquilino: "
+                                "'368afb81-f6a9-4b23-95ff-bd048dca44fd', hasta: '2099-01-01T00:00:00.000Z'}));")
             for clave in tableros:
                 ruta = RAIZ / TABLEROS[clave]
                 if not ruta.exists():

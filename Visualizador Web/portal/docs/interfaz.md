@@ -198,6 +198,25 @@ se oculta el botón de usuario del Formulador (`#usuarioBtn`). En el teléfono e
 botón muestra solo las iniciales (o un ícono sin usuario) y su ventana va fija
 a la pantalla; bajo 380 px la cabecera se junta un poco.
 
+**Cuenta Microsoft 365 y accesos** (2026-11-26, pedido del usuario: «inicio de sesión por persona» con la cuenta de
+QUEMPIN SPA, y que él cambie desde su usuario qué ve y qué edita cada uno; por ahora, acceso total como antes):
+- `../cuenta.js` (una copia, igual en el Formulador; `tests/test_cuenta.py`) hace el flujo de código con PKCE contra la
+  app «Portal QUEMPIN» de Entra (un inquilino; direcciones de vuelta: el Portal, el Formulador y
+  `http://localhost:8000/`), sin librería ni secreto. Guarda `quempin_cuenta` (nombre, correo, 7 días) en el
+  `localStorage` del sitio: las herramientas dentro del Portal la ven. Microsoft no se abre en un marco: el Formulador
+  dentro del Portal no la pide.
+- Sin cuenta, `#entrada` tapa el Portal («Entrar con Microsoft»; `html.sin-cuenta`). La cuenta fija las iniciales
+  (`quempin_usuario`) si su nombre o su correo calza con `nombres` del registro, o si un administrador fijó su correo;
+  entonces la ventana del usuario muestra la cuenta y «Salir de tu cuenta Microsoft» en vez de la lista.
+- Accesos: `publicado/accesos.json` (esquema `accesos`), leído en `rcCargar` (`accLeer`, también del resumen del
+  teléfono). Por herramienta: `editar`, `ver` (solo vistas: `soloLectura()` y `mvNoSe()` la suman mientras esa
+  herramienta está a la vista) u `oculto` (`iniApagada` y `abrir` la saltan). Lo que no está es `editar`; quien
+  administra (`administradores`, al empezar `"administradores"` del registro) ve todo y ve «Accesos del equipo» en
+  Conexiones, que guarda con la carpeta conectada. Ordena el trabajo; no es seguridad (la cuenta está en el
+  navegador y el código es público): los datos los protege la contraseña del equipo.
+- Pendiente: el Formulador abierto aparte todavía no lee `accesos.json` (dentro del Portal, «oculto» ya lo esconde).
+- Pruebas: `tests/portal/test_portal_accesos.py`; las demás traen una cuenta de mentira (`CUENTA`, `SEMBRAR_CUENTA`).
+
 **Cerrar sesión en este equipo** (2026-11-18, pedido del usuario al revisar la seguridad): última opción de la
 ventana del usuario, solo si el navegador recuerda la clave (`quempin_viz_clave`). Pregunta, borra esa clave y
 recarga (`cerrarSesion` en `js/base.js`): los tableros, el Formulador, la Carta Gantt y el resumen del teléfono

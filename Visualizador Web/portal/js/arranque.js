@@ -44,6 +44,7 @@ estado.proyectos = leerProyectos();
 try { localStorage.removeItem(LS.proyecto); } catch (e) { /* nada */ }   // el del selector que ya no existe
 estado.usuario = leerUsuario();
 pintarUsuario();
+accArrancar();     // la cuenta Microsoft 365: sin ella, la pantalla de entrada (js/accesos.js)
 mvPreparar();      // la franja del resumen de solo lectura (js/resumen.js)
 $('#btnUsuario').addEventListener('click', () => { if ($('#popUsuario').hidden) abrirUsuario(); else cerrarUsuario(true); });
 $('#sinUsuario').addEventListener('click', () => elegirUsuario(''));
@@ -471,6 +472,7 @@ window.addEventListener('storage', (e) => {
   // El usuario elegido en el Formulador (aquí dentro o en otra pestaña) también vale aquí
   if (e.key === LS.usuario || e.key === null) {
     estado.usuario = leerUsuario();
+    accFijarUsuario();      // con la cuenta reconocida, sus iniciales mandan
     pintarUsuario();
     rcAlCambiarUsuario();
   }
