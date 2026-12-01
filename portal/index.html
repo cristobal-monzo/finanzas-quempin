@@ -17,8 +17,8 @@
 <script src="../numeros.js"></script>
 <!-- Abre el resumen cifrado cuando no hay carpeta (js/resumen.js): el mismo candado de los tableros -->
 <script src="../candado.js"></script>
-<link rel="stylesheet" href="portal.css?v=ed82d22f731e">
-<meta name="quempin-version" content="master@cbfa14f 2026-11-26">
+<link rel="stylesheet" href="portal.css?v=9ef0b872d89e">
+<meta name="quempin-version" content="master@ea0fd48 2026-12-01">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -875,18 +875,15 @@
 <!-- El carrito del Cotizador Histórico: sus líneas a un proyecto en formulación o en ejecución (2026-10-29) -->
 <dialog id="dlgLlevar" aria-labelledby="dlgLlevarTit">
   <form class="dlg" id="llForm" novalidate>
-    <h2 id="dlgLlevarTit">Llevar la cotización a un proyecto</h2>
+    <h2 id="dlgLlevarTit">Exportar la cotización a un proyecto</h2>
     <button class="dlg-x" id="llX" type="button" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <p id="llResumen"></p>
-    <details class="ll-lineas"><summary id="llLineasSum">Ver las líneas</summary>
-      <div class="ej-previa"><table><thead><tr><th scope="col">Descripción</th><th scope="col" class="ej-num">Cantidad</th><th scope="col" class="ej-num">Precio unit.</th><th scope="col" class="ej-num">Total</th></tr></thead><tbody id="llLineas"></tbody></table></div>
-    </details>
-    <div class="ej-campo"><span class="ej-et" id="llCatEt">Categoría de todas</span><div class="pl-vistas ej-cats" id="llCat" role="radiogroup" aria-labelledby="llCatEt"></div></div>
+    <div class="ej-previa ll-lineas"><table><thead><tr><th scope="col">Ítem</th><th scope="col">Categoría</th></tr></thead><tbody id="llLineas"></tbody></table></div>
     <label class="pl-campo" id="llBuscarCampo"><span>Proyecto</span><input id="llBuscar" type="search" autocomplete="off" placeholder="Busca por N°, nombre, lugar o responsable"></label>
     <div class="ll-lista" id="llLista"></div>
     <div class="rc-vacio ll-vacio" id="llVacio" hidden></div>
     <p class="ej-dlg-pista" id="llPista" aria-live="polite"></p>
-    <div class="dlg-acc"><button class="cx-enlace" id="llCancelar" type="button">Cancelar</button><button class="btn-pri" id="llLlevar" type="submit" disabled>Llevar</button></div>
+    <div class="dlg-acc"><button class="cx-enlace" id="llCancelar" type="button">Cancelar</button><button class="btn-pri" id="llLlevar" type="submit" disabled>Exportar</button></div>
   </form>
 </dialog>
 
@@ -1217,10 +1214,10 @@ if (window.top !== window.self) {
 <script src="js/rendiciones.js?v=13d783f10125"></script>
 <script src="js/planilla.js?v=e8dea8130447"></script>
 <script src="js/ejecucion.js?v=dd33e9e11af5"></script>
-<script src="js/llevar.js?v=c2f4163d8659"></script>
+<script src="js/llevar.js?v=b5fce5874ad7"></script>
 <script src="js/buscador.js?v=595fa169c9f2"></script>
 <script src="js/observaciones.js?v=345b2c2c555d"></script>
-<script src="js/tema.js?v=fd8f8c7e151e"></script>
+<script src="js/tema.js?v=eec696a4a418"></script>
 <script src="js/arranque.js?v=c46b17abdc82"></script>
 </body>
 </html>

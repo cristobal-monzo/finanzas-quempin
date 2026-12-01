@@ -2725,8 +2725,10 @@ td[data-et="Cantidad"] .ej-pr-in { width: 80px; }
 .ej-lin-suma { font-size: 13px; font-weight: 700; color: var(--texto-suave); }
 /* La cotización del Cotizador Histórico, a un proyecto (2026-10-29) */
 #dlgLlevar { width: min(620px, calc(100vw - 24px)); }
-.ll-lineas summary { cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--text-secondary); }
-.ll-lineas .ej-previa { margin-top: 8px; }
+.ll-lineas { flex: none; }
+.ll-lineas td { vertical-align: middle; }
+.ll-linea-sub { font-size: 12px; color: var(--texto-suave); font-variant-numeric: tabular-nums; }
+.ll-cat { height: 34px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--baseline); background: var(--surface-card); color: var(--text-primary); font-size: 13.5px; }
 .ll-lista { display: flex; flex-direction: column; gap: 12px; }
 .ll-grupo { display: flex; flex-direction: column; gap: 2px; }
 .ll-grupo .pop-grupo { margin: 0 0 2px; }
@@ -2997,7 +2999,7 @@ a.ej-d-ref:hover { text-decoration: underline; }
   .ej-p-prov, .ej-p-nota { grid-column: 1 / -1; }
   .ej-nuevo input[type="text"], .ej-nuevo textarea, .ej-nuevo select, .ej-estado, .ej-prov, .ej-form select, .ej-form .pl-campo select, .ej-form .pl-campo input,
   .ej-av-form .pl-campo input, #dlgEjVenta .pl-campo input, .ej-pegar, #ejBuscar, .ej-dias-fila .pl-campo input,
-  .ej-dias-fila .pl-campo select, .ej-nivel select, .ej-tarifas .pl-campo input { font-size: 16px; }
+  .ej-dias-fila .pl-campo select, .ej-nivel select, .ej-tarifas .pl-campo input, .ll-cat { font-size: 16px; }
 }
 
 /* Ajuste de la interfaz (2026-11-10, pedido del usuario): textos más chicos, cajas alineadas, «Por hacer» desplegable */
