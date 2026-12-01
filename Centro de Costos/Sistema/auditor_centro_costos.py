@@ -758,11 +758,13 @@ def guardar_reconciliacion(mapeo, ruta=None):
 def backup_mas_reciente(ruta_backups=None):
     """El backup mas reciente que YA existia (por mtime), antes de que esta
     corrida cree el suyo. Es el punto de comparacion para detectar ediciones
-    manuales hechas desde la corrida anterior."""
+    manuales hechas desde la corrida anterior. Salta los que no son un
+    .xlsx valido (un libro truncado por un corte, 01-12-2026, botaba 'run'
+    con BadZipFile en el PASO 2B)."""
     ruta_backups = ruta_backups or RUTA_BACKUPS
     if not ruta_backups.exists():
         return None
-    archivos = list(ruta_backups.rglob("*.xlsx"))
+    archivos = [p for p in ruta_backups.rglob("*.xlsx") if zipfile.is_zipfile(p)]
     if not archivos:
         return None
     return max(archivos, key=lambda p: p.stat().st_mtime)
@@ -1971,10 +1973,36 @@ def suprimir_aviso_numero_texto(ruta_excel, hojas_columnas):
         return
 
     ruta_tmp = str(ruta_excel) + ".tmp"
-    with zipfile.ZipFile(ruta_tmp, "w", zipfile.ZIP_DEFLATED) as zout:
-        for info in infos:
-            zout.writestr(info, cambiados.get(info.filename, contenidos[info.filename]))
-    shutil.move(ruta_tmp, str(ruta_excel))
+    try:
+        with zipfile.ZipFile(ruta_tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+            for info in infos:
+                zout.writestr(info, cambiados.get(info.filename, contenidos[info.filename]))
+        os.replace(ruta_tmp, str(ruta_excel))
+    finally:
+        if os.path.exists(ruta_tmp):
+            os.remove(ruta_tmp)
+
+
+def guardar_libro_atomico(wb, ruta_excel):
+    """Guarda wb sin dejar nunca el libro a medio escribir: escribe un
+    temporal en la misma carpeta y lo cambia por el original con os.replace
+    (un solo paso). Si el proceso muere a mitad del guardado (el PC se apaga,
+    se cierra la consola), el libro sigue entero y solo queda un temporal.
+    Caso real: 30-11-2026 17:21 el PC se apago durante wb.save() y el libro
+    quedo truncado (113 KB de 375 KB); se restauro del respaldo de las 17:20.
+    Si el libro esta abierto en Excel, os.replace levanta PermissionError
+    como antes."""
+    ruta_excel = str(ruta_excel)
+    carpeta, nombre = os.path.split(ruta_excel)
+    ruta_tmp = os.path.join(carpeta, f"~guardando_{os.getpid()}_{nombre}")
+    try:
+        wb.save(ruta_tmp)
+        with open(ruta_tmp, "ab") as f:  # fsync en Windows pide modo escritura
+            os.fsync(f.fileno())
+        os.replace(ruta_tmp, ruta_excel)
+    finally:
+        if os.path.exists(ruta_tmp):
+            os.remove(ruta_tmp)
 
 
 def _guardar_y_suprimir_aviso(wb, ruta_excel):
@@ -1992,7 +2020,7 @@ def _guardar_y_suprimir_aviso(wb, ruta_excel):
     quedaba mal atribuida al mensaje de "wb.save() fallo" de cada llamador
     y hacia perder el resultado ya guardado con exito. Ahora se advierte y
     se sigue -- el dato real ya quedo en disco antes de este paso."""
-    wb.save(str(ruta_excel))
+    guardar_libro_atomico(wb, ruta_excel)
     try:
         suprimir_aviso_numero_texto(ruta_excel, _hojas_columna_n_documento(wb))
     except Exception as e:
