@@ -127,6 +127,10 @@ HEADERS_PROYECTOS = [
     # final, para no correr ninguna letra ni fórmula existente. Manual; lo
     # completa también un envío del Formulador que lo traiga, solo si está vacío.
     "N° Requerimiento",
+    # 2026-11-05 (pedido del usuario): apodo de 1 a 4 palabras -- equipo o
+    # tarea + ciudad, «Caldera Valdivia» -- que los tableros muestran como
+    # «270 - Caldera Valdivia» (etiqueta_proyecto). Manual; vacío = el nombre.
+    "Apodo",
 ]
 HEADERS_DETALLE_COSTOS_REALES = [
     "TAG proyecto", "Subcategoría", "Bucket", "Total sin IVA",
@@ -210,7 +214,6 @@ ALINEACION_ENCABEZADO = Alignment(vertical="center", wrap_text=True)
 
 FORMATO_MONEDA = '_ "$"* #,##0_ ;_ "$"* \\-#,##0_ ;_ "$"* "-"_ ;_ @_ '
 FORMATO_PORCENTAJE = "0.0%"
-FORMATO_RATIO = "0.00"
 FORMATO_ENTERO = "0"
 # Formato fijo DD-MM-AAAA para columnas de fecha -- pedido del usuario 2026-07-28,
 # mismo estandar que Centro de Costos (ver DATE_FORMAT en auditor_centro_costos.py).
@@ -257,6 +260,7 @@ ESTILO_COLUMNAS_PROYECTOS_POR_NOMBRE = {
     "Margen Real": (COLOR_DERIVADO, FORMATO_MONEDA, 14),
     "Desviación % (Real vs Proyectado)": (COLOR_DERIVADO, FORMATO_PORCENTAJE, 16),
     "N° Requerimiento": (COLOR_IDENTIFICACION, FORMATO_ENTERO, 12),
+    "Apodo": (COLOR_IDENTIFICACION, None, 28),
 }
 # columna (letra) -> (color de encabezado, formato numérico o None, ancho sugerido)
 ESTILO_COLUMNAS_PROYECTOS = {
@@ -381,6 +385,7 @@ NOMBRES_COLUMNAS_MANUALES_PROYECTOS = [
     "Costos Materiales Proyectados", "Costos Equipos Proyectados",
     "Mano de Obra Proyectada", "Otros Costos Proyectados", "Mano de Obra Real",
     "N° Requerimiento",
+    "Apodo",
 ]
 COLOR_RESALTADO_MANUAL = "FFF2CC"  # amarillo pastel -- no se reutiliza en ningún otro relleno del libro
 FUENTE_RESALTADO_MANUAL = Font(name="Calibri", size=11, italic=True)
@@ -605,7 +610,7 @@ def derivar_cliente(nombre_proyecto: str) -> str:
     real quedó un cliente "261. FACH 1" heredado del nombre de carpeta, que
     ningún otro proyecto del mismo cliente iba a igualar nunca."""
     candidato = nombre_proyecto.split("(")[0].strip()
-    candidato = re.sub(r"^\d+[.\-_]\s*", "", candidato).strip()
+    candidato = re.sub(r"^\d+t?[.\-_]\s*", "", candidato, flags=re.IGNORECASE).strip()
     return candidato if candidato else nombre_proyecto.strip()
 
 
@@ -725,8 +730,8 @@ def clientes_desde_cotizaciones(ws_proyectos, filas_validas: list[dict], documen
         req = ws_proyectos.cell(row=fila_info["fila"], column=col_req).value
         if isinstance(req, (int, float)) and not isinstance(req, bool) and float(req).is_integer():
             tag_por_req[str(int(req))] = fila_info["tag"]
-        elif isinstance(req, str) and req.strip().isdigit():
-            tag_por_req[req.strip()] = fila_info["tag"]
+        elif isinstance(req, str) and (req.strip().isdigit() or re.fullmatch(r"\d{3,4}t", req.strip(), re.IGNORECASE)):
+            tag_por_req[req.strip().lower()] = fila_info["tag"]
     nombres: dict[str, set] = {}
     for doc in documentos or []:
         if not isinstance(doc, dict) or doc.get("tipo") != "60":
@@ -1015,6 +1020,24 @@ def agrupar_por_proyecto_y_subcategoria(items_detalle: list[dict]) -> dict[tuple
 
 # ── LECTURA DE LA HOJA "PROYECTOS" ───────────────────────────────────────────
 
+def tag_de_celda(valor):
+    """El TAG es texto aunque sea un N° de la Planilla: un 303 escrito a mano
+    en Excel queda como número y debe ser el mismo proyecto que «303»."""
+    if isinstance(valor, float) and valor.is_integer():
+        valor = int(valor)
+    if isinstance(valor, int):
+        return str(valor)
+    return valor
+
+
+def etiqueta_proyecto(tag, nombre, apodo=None) -> str:
+    """«270 - Caldera Valdivia»: TAG y apodo, como lo muestran los tableros y
+    los menús. Sin apodo, el nombre; sin TAG, solo el texto."""
+    texto = str(apodo or "").strip() or str(nombre or "").strip()
+    tag = str(tag or "").strip()
+    return f"{tag} - {texto}" if tag and texto else (tag or texto)
+
+
 def leer_filas_proyectos(ws_proyectos) -> tuple[list[dict], list[str]]:
     """Recorre la hoja 'Proyectos' desde la fila 2. Filas sin TAG o sin
     Nombre se saltan con aviso. TAG duplicado: se queda con la primera
@@ -1024,7 +1047,7 @@ def leer_filas_proyectos(ws_proyectos) -> tuple[list[dict], list[str]]:
     tags_vistos = set()
 
     for fila_idx in range(2, ws_proyectos.max_row + 1):
-        tag = ws_proyectos.cell(row=fila_idx, column=1).value
+        tag = tag_de_celda(ws_proyectos.cell(row=fila_idx, column=1).value)
         nombre = ws_proyectos.cell(row=fila_idx, column=2).value
 
         if not tag or not nombre:
@@ -1049,7 +1072,7 @@ def normalizar_nombre_proyecto_carpeta(nombre_carpeta: str) -> str:
     (Centro de Costos) -- se duplica en vez de importar porque cada modulo
     corre en su propio proceso (ver CLAUDE.md raiz). Debe cambiar en ambos
     lugares a la vez si cambia la regla."""
-    nombre = re.sub(r"^\d+[.\-_]\s*", "", nombre_carpeta).strip()
+    nombre = re.sub(r"^\d+t?[.\-_]\s*", "", nombre_carpeta, flags=re.IGNORECASE).strip()
     nombre = re.sub(r"^(\S.*\S|\S)\s+(\d+)$", r"\1\2", nombre)
     return nombre or nombre_carpeta
 
@@ -2230,10 +2253,13 @@ def valores_fila_proyectos(ws_proyectos, fila: int) -> dict:
     """Las COLUMNAS_ENTRADA_KPIS de una fila de 'Proyectos', keyed por
     encabezado del esquema (no del archivo, que puede tener otro texto en
     columnas de fórmula)."""
-    return {
+    valores = {
         nombre: ws_proyectos.cell(row=fila, column=HEADERS_PROYECTOS.index(nombre) + 1).value
         for nombre in COLUMNAS_ENTRADA_KPIS
     }
+    if "TAG proyecto" in valores:
+        valores["TAG proyecto"] = tag_de_celda(valores["TAG proyecto"])
+    return valores
 
 
 def costos_por_bucket(agrupado: dict[tuple[str, str], float]) -> dict[str, dict[str, float]]:
@@ -2294,7 +2320,13 @@ def preparar_intercambio(ws_proyectos, filas_validas: list[dict], raiz_intercamb
     mensajes, avisos_buzon = pf.leer_buzon(raiz_intercambio)
     avisos += avisos_buzon
     actuales = {tag: pf.valores_actuales(ws_proyectos, fila, columnas) for tag, fila in filas_por_tag.items()}
-    decisiones = pf.planificar(mensajes, filas_por_tag, actuales, estado)
+    # Las carpetas del Centro de Costos dicen qué ficha es qué proyecto (mismo_proyecto.py):
+    # un envío del N° X a la ficha de otra carpeta queda pendiente.
+    nombres = {pf.normalizar_tag(f["tag"]): f.get("nombre") for f in filas_validas}
+    sobre_cc = pf.intercambio.leer_publicacion(raiz_intercambio, "centro-costos-carpetas") or {}
+    carpetas_cc = (((sobre_cc.get("datos") or {}).get("paises") or {}).get("CL")) or []
+    decisiones = pf.planificar(mensajes, filas_por_tag, actuales, estado,
+                               nombres_por_tag=nombres, carpetas_cc=carpetas_cc)
     nuevas = []
     if not dry_run:
         nuevas = pf.aplicar(ws_proyectos, decisiones, filas_por_tag, columnas, _primera_fila_libre(ws_proyectos),
@@ -2339,6 +2371,7 @@ def proyectos_para_catalogo(ws_proyectos, filas_validas: list[dict], agrupado) -
             "req": ws_proyectos.cell(row=fila_info["fila"], column=HEADERS_PROYECTOS.index(pf.COLUMNA_REQ) + 1).value,
             "venta": valores.get(pf.COLUMNA_VENTA),
             "cierre": valores.get("Fecha de cierre"),
+            "apodo": ws_proyectos.cell(row=fila_info["fila"], column=HEADERS_PROYECTOS.index("Apodo") + 1).value,
             # Lo que falta ejecutar, a precio de presupuesto (el mismo término
             # de costo_estimado_al_cierre): lo usa Flujo de Caja para proyectar
             # egresos sin recalcular nada por su cuenta.

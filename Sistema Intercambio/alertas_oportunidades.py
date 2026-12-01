@@ -105,7 +105,8 @@ def elegibles(datos: dict, enviados: set[str], reglas: dict, ahora: datetime) ->
     salida = []
     for o in datos.get("oportunidades") or []:
         horas = horas_para(o.get("cierre"), ahora)
-        if (o.get("puntaje", 0) >= reglas["notaMinima"] and o.get("ficha") and o.get("categoria") != "descartar"
+        # Solo «Prioritaria» (2026-11-13): una con nota alta pero con tope (tema «Rara vez», monto bajo el mínimo) no se avisa.
+        if (o.get("puntaje", 0) >= reglas["notaMinima"] and o.get("ficha") and o.get("categoria") == "prioritaria"
                 and not o.get("descartar") and o.get("codigo") not in enviados
                 and not (reglas.get("omitirSiEstaEnPlanilla", True) and o.get("enPlanilla"))
                 and horas is not None and horas >= minimas["compraAgil" if es_compra_agil(o) else "licitacion"]):
@@ -372,12 +373,23 @@ def exigir_horario_laboral(ahora: datetime | None = None) -> None:
 
 
 def enviar_outlook(para: list[str], titulo: str, cuerpo: str) -> str:
-    """Entrega el correo a Outlook de este equipo (COM). Devuelve 'enviado' o
+    """Entrega el correo a Outlook de este equipo (COM), solo en horario laboral. Devuelve 'enviado' o
     'bandeja-de-salida' (Outlook lo envía al sincronizar)."""
     exigir_horario_laboral()
+    return entregar_outlook(para, titulo, cuerpo)
+
+
+def entregar_outlook(para: list[str], titulo: str, cuerpo: str, adjuntos: list[Path] | None = None) -> str:
+    """Entrega el correo a Outlook de este equipo, sin mirar el horario (lo usa también correo_rendiciones.py, con el
+    PDF adjunto). Un adjunto que no está levanta ErrorCorreo: nunca sale un correo sin lo que debía llevar."""
+    rutas = [str(Path(a).resolve()) for a in adjuntos or []]
+    for a in rutas:
+        if not Path(a).is_file():
+            raise ErrorCorreo(f"no está el adjunto {Path(a).name}")
     with tempfile.TemporaryDirectory() as carpeta:
         ruta = Path(carpeta) / "correo.json"
-        ruta.write_text(json.dumps({"para": para, "asunto": titulo, "html": cuerpo}, ensure_ascii=True), encoding="ascii")
+        ruta.write_text(json.dumps({"para": para, "asunto": titulo, "html": cuerpo, "adjuntos": rutas}, ensure_ascii=True),
+                        encoding="ascii")
         try:
             r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                                 "-File", str(SCRIPT_OUTLOOK), str(ruta)],

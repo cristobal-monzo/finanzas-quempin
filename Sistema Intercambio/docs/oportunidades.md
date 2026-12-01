@@ -31,10 +31,10 @@ En cada vuelta (con el mismo cliente y ticket del monitor):
      pasada; palabra de `excluir` en el nombre; sin palabras del rubro ni
      parecido; monto sobre un `maximo` puesto a mano. El máximo que sale de la
      historia solo orienta, porque QUEMPIN ya ha ofertado licitaciones varias veces mayores que lo habitual.
-   - **Tope por rubro**: con rubro < 40 la categoría no pasa de «Baja», con
-     < 50 de «Evaluar» y con < 70 de «Buena». El tablero repite esta regla al
-     mover los pesos: si cambias una, cambia la otra (hay una prueba en
-     Chromium, `tests/test_tablero_oportunidades.py`).
+   - **Tope**: la categoría no pasa de lo que permite el tema del rubro, la
+     nota del rubro o el monto mínimo (ver «Temas con nivel de interés»). El
+     tablero aplica el mismo `tope` al mover los pesos (prueba en Chromium,
+     `tests/test_tablero_oportunidades.py`).
    - Se ordena por categoría y después por puntaje: una «Buena» por tope no
      pasa delante de una «Prioritaria».
 4. **Publica** `oportunidades.json` (paso del procesador, si está activo).
@@ -48,6 +48,110 @@ En cada vuelta (con el mismo cliente y ticket del monitor):
    `oportunidades/` de gh-pages como los demás tableros, con la pestaña en la
    navegación de los 7 y la tarjeta en el hub. Ver su `CLAUDE.md`. Reemplazó a
    la página suelta que se dejaba junto a la Planilla: un solo lugar, cifrado.
+
+**Temas con nivel de interés (2026-11-13, pedido del usuario: «no está
+encontrando verdaderas oportunidades de interés para la empresa [...] que sea
+mucho más intuitivo de utilizar y también de modificar»):**
+- Las frases del rubro ya no son dos listas (`nucleo`, `afines`) sino
+  **temas** (`rubro.temas`: Calderas, Calefacción, Agua caliente, Gas,
+  Hidrógeno, Climatización...), cada uno con su nivel: `alto` «Lo nuestro»,
+  `medio` «A veces», `bajo` «Rara vez». Una configuración antigua con
+  `nucleo`/`afines` se lee como dos temas (`temas_de`).
+- **El tema pone la categoría máxima** (`rubro.niveles`): «Rara vez» no pasa de
+  «Evaluar» aunque el monto y la región sean perfectos. Cada oportunidad lleva
+  `tema` y `tope` (`{categoria, motivo}`): el más estricto entre el tema, la nota
+  del rubro (`topesPorRubro`, ahora < 30 y < 45) y el **monto mínimo**
+  (`monto.minimo` 1 millón, `compraAgil.monto.minimo` 300 mil; lo más chico que
+  se ofertó fue 1,4 millones y 498 mil). El tope lo calcula Python; la página
+  solo lo aplica (`categoria(puntaje, op.tope)`).
+- **La historia corrige poco** (`rubro.historia`): ± 10 con 3 o más parecidas y
+  + 10 si se ganó una de las 3 más parecidas. Antes pesaba un 25 % y «Mantención
+  preventiva de calderas» sacaba 64 (salía «Buena») porque sus parecidas se
+  descartaron, mientras «Absorbente de vapor de agua», sin historia, sacaba 85.
+  Probado con peso 0 a 40: el AUC casi no cambia (0,782–0,788).
+- **No confundir** (`rubro.noConfundir`): frases que se borran antes de buscar
+  temas («vapor de agua», «peróxido de hidrógeno») y lugares con nombre del
+  rubro: en Atacama, «Caldera» es la comuna salvo «la caldera», «una caldera»
+  o «calderas» (`raices_del_rubro`). Excluir suma insumos clínicos
+  («absorbente», «esterilizador», «medio de contraste», «gases medicinales»),
+  «incendio» y «juego de living».
+- Niveles medidos en la Planilla: calderas 58 ofertadas de 123, calefacción 17
+  de 47, climatización 5 de 52 (por eso «Rara vez»).
+- Resultado: en la Planilla, AUC 0,782 → 0,787 y el orden del tablero
+  (categoría y después puntaje, `aucOrden` de `calibrar_oportunidades.py`)
+  0,767 → 0,785. En las 66 publicadas del 2026-11-13, las 8 «Prioritarias» son
+  mantenciones de calderas, calefacción, centrales térmicas y gas, y los 8
+  falsos positivos (absorbentes, esterilizadores, «Caldera» la comuna, medios
+  de contraste, gases medicinales) quedan descartados.
+- El correo exige además categoría «Prioritaria».
+
+**«Qué buscamos»: el equipo cambia el motor desde el tablero (2026-11-16,
+pedido del usuario: la variante D1 de las maquetas, «cuatro columnas que se
+arrastran»):**
+- Pestaña «Qué buscamos» del tablero: cada tema es una tarjeta en una de cuatro
+  columnas (Mucho / Algo / Poco interés / No es lo nuestro = `alto`, `medio`,
+  `bajo`, `no`). Se arrastra, o se toca y «Mover a» (en el celular no se
+  arrastra). Abierta, muestra sus frases para quitar o agregar. En «No es lo
+  nuestro» están además las palabras que descartan (`excluir`) y «no
+  confundir». Abajo, las regiones (Cerca 100 → Media 70 → Lejos 35 → No vamos
+  0) y los montos (mínimo de licitación y de compra ágil, máximo).
+- **La lista cambia al tiro**, antes de guardar. Lo que depende de esto se
+  calcula con funciones puras que la página repite: `resolver_rubro` (nota,
+  tema y tope del rubro con los niveles de hoy), `calcular_tope`,
+  `resolver_monto`, `_pesos` y `_acotar` (con el redondeo al par de Python).
+  Cada oportunidad lleva en `vivo` lo que no depende de los niveles: qué temas
+  nombra y dónde, cuánto restan excluir y la historia en cada caso
+  (`ajustes.altoNombre`, `altoDescripcion`, `otro`), la región, las dos notas
+  del monto (bajo y sobre el máximo) y el monto en pesos. La visita guarda
+  `porRegion` [a, b]: su nota es a + b · puntos de la región. Lo que depende
+  de esto va a `descartar` pero no a `descartarFijo`. Una frase nueva no se
+  ve hasta la próxima actualización (hay que buscar fichas). La prueba
+  `test_con_ajustes_la_pagina_calcula_igual_que_python` compara las dos.
+- **Nivel `no`**: un tema de «No es lo nuestro» en el nombre descarta, salvo
+  que un tema bueno también esté en el nombre («Calderas y climatización»
+  sigue). Una región en 0 descarta («No trabajamos en …»); un máximo puesto
+  a mano descarta lo que lo pasa (el de la historia solo orienta).
+- **Guardar**: el tablero no tiene la carpeta del equipo. Manda los ajustes al
+  Portal (`postMessage`, `quempin-ajustes-oportunidades`), que deja un
+  `ajustes-oportunidades` en el buzón y le contesta. Fuera del Portal no se
+  puede guardar, y la página lo dice. Lo guardado queda en este navegador
+  (`quempin_op_ajustes_pendiente`) hasta que el tablero lo trae aplicado.
+- **Aplicar**: `atender_ajustes` (en `revisar`, antes de evaluar; `status` no
+  lo hace) toma los del buzón en orden, gana el último completo
+  (`limpiar_ajustes` ignora temas y regiones que no existen), publica
+  `oportunidades-ajustes.json` con el historial y archiva. `revisar` pone
+  esos ajustes encima de `oportunidades_config.json` (`aplicar_ajustes`): el
+  archivo versionado no se toca (la carpeta principal queda limpia).
+  `publicacion` lleva en `rubro` todo lo editable y los últimos cambios.
+- **Contar y proponer frases (2026-11-26, pedido del usuario: agregar y quitar
+  palabras clave, y que proponga otras «indicando con un número la cantidad de
+  coincidencias con publicaciones en el mercado público»)**: `revisar` devuelve
+  aparte `buscar` (`para_buscar`), que el build pone en el tablero y no en
+  `oportunidades.json`: las raíces de cada licitación publicada hoy
+  (`raices_publicadas`, con «no confundir» aplicado; unas 5.000 líneas, ~100 KB
+  más de tablero) y las propuestas (`sugerencias`). Cada frase de un tema abierto
+  lleva su número, y al escribir una nueva aparece «N publicadas hoy» antes de
+  agregarla. `raicesTexto` y `cuentaPublicadas` de la página repiten `raices` y
+  `cuenta_publicadas` (prueba de paridad en Chromium). Las compras ágiles no
+  cuentan: solo se traen las que nombran el rubro.
+  - Propuestas: el catálogo `rubro.sugerencias` (por tema) y frases de 1 a 3
+    palabras de los títulos de la Planilla que salen en 4 o más y son 10 veces
+    más comunes ahí que en lo publicado (`REALCE_SUGERENCIA`), con el tema que
+    más nombran esos títulos. Se muestran solo las que hoy tienen coincidencias
+    y que ninguna frase actual ya encuentra; un trozo de una frase actual
+    («caliente») no se propone. Tocar una la agrega a su tema (cambio sin
+    guardar, como los demás). El 2026-11-26 la Planilla no aportó ninguna nueva:
+    lo que repite ya está en los temas.
+- **Temas nuevos (2026-11-26, pedido del usuario)**: «+ Nuevo tema» al pie de
+  cada columna. Viajan en los mismos ajustes, con `nombre` y un id `nuevo-…`
+  que pone la página; `limpiar_ajustes` exige nombre y al menos una frase (la
+  página no manda los que no tienen), hasta `MAX_TEMAS_NUEVOS`. `aplicar_ajustes`
+  los agrega después de los del archivo con `nuevo: true`, y solo esos se pueden
+  eliminar (la versión siguiente no los trae; el historial dice «se eliminó el
+  tema»). Como una frase nueva, un tema nuevo cambia la lista desde la próxima
+  actualización.
+- Se agregaron a excluir «coffee break», «catering», «banquetería» y
+  «cóctel»: un servicio de café en la calle «Benigno Caldera» salía Buena.
 
 **Decisiones medidas contra los datos reales (2026-10-13):**
 - **No se corta a raíces de 6 letras**, solo se pasa a singular. Con el corte,
@@ -132,6 +236,16 @@ Lo que se encontró y se cambió:
   nota sin separar nada; ejecución incluso iba al revés en todas las épocas.
   Nuevos pesos: rubro 30, monto 10, dificultad 15, visita 5, ubicación 15,
   comprador 15, plazo 5, ejecución 5.
+- **Pesos por orden (2026-11-18, pedido del usuario: «no se entiende bien, ¿qué
+  pasa si le pongo a todo 100?»; eligió la maqueta C)**: la pestaña «Cómo se
+  evalúa» ya no tiene deslizadores. Cada persona ordena los 8 criterios de más
+  a menos importante (arrastrar o ↑ ↓) y cada puesto trae un peso fijo: los
+  del equipo de mayor a menor, que ahora son todos distintos (rubro 30,
+  dificultad 18, ubicación 15, comprador 12, monto 10, visita 7, plazo 5,
+  ejecución 3; AUC 0,791 contra 0,789 de antes). Así el reparto siempre suma
+  100 % y todo cambio de orden se nota. El orden queda en el navegador
+  (`quempin_op_orden`); los pesos de los deslizadores viejos
+  (`quempin_op_pesos`) se pasan a un orden y se borran.
 - **Exclusiones nuevas**: «aditivo» (por «Provisión de sal y aditivos para
   caldera», que tenía 88), «granel» y «petróleo para calderas de
   calefacción» (combustible). También vehículos y muebles («radiador de
@@ -226,7 +340,13 @@ puntos más relevantes, luego de eso envías el correo».
   (`_leer_visitas_bases`, `consultas.fichaBases`: una cada 2 s, como mucho
   4 minutos; las que faltan siguen en la próxima) y guarda `visitaBases`
   (`resumen_visita`) en la ficha de la caché, que se vuelve a leer al
-  refrescarse la de la API. `visitas_de_la_ficha` es la regla única del tablero
+  refrescarse la de la API. Desde el 2026-11-27 guarda también la pauta de
+  evaluación (`criterios`: nombre y ponderación); una `visitaBases` sin ella se
+  vuelve a leer una vez. `bases.pauta_adjudicacion` la ordena y le pone las
+  notas del correo (precio que pesa poco, experiencia que pesa mucho): sale en
+  cada oportunidad como `adjudica`. `resumen_tareas` (solo reglas, sin IA, pedido
+  del usuario) arma `resumen` = una frase y tareas cortas con el servicio, los
+  equipos y los recintos que nombra la descripción; si no reconoce nada, None. `visitas_de_la_ficha` es la regla única del tablero
   y del correo: es visita una fecha del comprador que la nombra, o cualquiera
   que no sea otro hito (firma, adjudicación...) si un criterio o cláusula
   trata de la visita (hay bases con una fecha por recinto). Con varias fechas

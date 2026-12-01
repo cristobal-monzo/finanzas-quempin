@@ -689,7 +689,7 @@ def test_los_campos_del_tablero_son_columnas_manuales_de_proyectos():
     de "Proyectos" -- nunca una fórmula ni Cliente/Categoría."""
     assert set(pf.COLUMNAS_ESCRIBIBLES.values()) <= set(af.NOMBRES_COLUMNAS_MANUALES_PROYECTOS)
     assert set(af.NOMBRES_COLUMNAS_MANUALES_PROYECTOS) - set(pf.COLUMNAS_ESCRIBIBLES.values()) == {
-        "TAG proyecto", "Nombre del proyecto"}
+        "TAG proyecto", "Nombre del proyecto"}  # el apodo, desde 2026-11-09, desde el Portal y el Formulador
 
 
 def test_el_procesador_atiende_los_mismos_tipos_que_este_modulo():
@@ -858,6 +858,23 @@ def test_run_ingreso_en_conflicto_no_escribe_nada_y_se_confirma(entorno):
     assert _celda(entorno["af"], "% Avance").value == 0.5
 
 
+def test_run_cambia_el_apodo_y_respeta_el_que_se_vio(entorno):
+    """2026-11-09: el nombre que se ve se cambia desde el Portal o el Formulador
+    (solo el apodo). Un apodo que alguien cambió entre medio no se pisa."""
+    _enviar(entorno["raiz"], _datos(valores={"Apodo": "  H2   Green "}, reemplaza={"Apodo": None}))
+    _correr(entorno)
+    assert _celda(entorno["af"], "Apodo").value == "H2 Green"
+    _enviar(entorno["raiz"], _datos(id_="tablero02", valores={"Apodo": "Otro"}, reemplaza={"Apodo": "Viejo"}))
+    resumen = _correr(entorno)
+    assert resumen["intercambio"]["pendiente"]
+    assert _celda(entorno["af"], "Apodo").value == "H2 Green"
+    _enviar(entorno["raiz"], _datos(id_="tablero03", valores={"Apodo": ""}, reemplaza={"Apodo": "H2 Green"}))
+    _correr(entorno)
+    assert _celda(entorno["af"], "Apodo").value is None                        # vacío = se ve el nombre
+    assert pf.validar_datos(_datos(valores={"Apodo": "x" * 61}))
+    assert pf.validar_datos(_datos(valores={"Apodo": 5}))
+
+
 def test_cargar_archivo_deja_el_envio_en_el_buzon_una_sola_vez(entorno, tmp_path):
     archivo = tmp_path / "descargado.json"
     archivo.write_text(json.dumps(_datos()), encoding="utf-8")
@@ -872,3 +889,108 @@ def test_cargar_archivo_deja_el_envio_en_el_buzon_una_sola_vez(entorno, tmp_path
     malo = tmp_path / "malo.json"
     malo.write_text(json.dumps(_datos(valores={"% Avance": 40})), encoding="utf-8")
     assert pf.cargar_archivo(entorno["raiz"], malo)[0] is False
+
+
+# ── UNA FICHA, UNA CARPETA, UN N° (mismo_proyecto, 2026-11-03) ───────────────
+# Caso real: la ficha UMAG es «UMAG Linea de H2» (carpeta «UMAG», 45 facturas);
+# el presupuesto del N° 280 «UMAG - Conexión y PH Lab 1», que tiene su propia
+# carpeta, le pisó los proyectados.
+
+CARPETAS_UMAG = [{"nombre": "UMAG", "req": None, "documentos": 45},
+                 {"nombre": "280. UMAG - Conexión y PH Lab 1", "req": "280", "documentos": 1}]
+
+
+def _plan_carpetas(mensajes, estado=None, filas=None, nombres=None):
+    filas = filas if filas is not None else {"UMAG": 2}
+    actuales = {t: {**{c: None for c in pf.CATEGORIAS}, pf.CLAVE_VENTA: None, pf.COLUMNA_REQ: None} for t in filas}
+    return pf.planificar(mensajes, filas, actuales, estado or {"valores": {}, "confirmados": []},
+                         nombres_por_tag=nombres if nombres is not None else {"UMAG": "UMAG"},
+                         carpetas_cc=CARPETAS_UMAG)
+
+
+def test_un_presupuesto_del_n_de_otra_carpeta_queda_pendiente():
+    m = _mensaje(tag="UMAG", fuente={"codigo": "280. UMAG - Conexión y PH Lab 1", "version": 1, "titulo": "x"})
+    [d] = _plan_carpetas([m])
+    assert d["accion"] == "pendiente"
+    assert "proyectos distintos" in d["detalle"][0] and "280. UMAG" in d["detalle"][0]
+
+
+def test_una_venta_o_un_n_ingresado_a_la_ficha_de_otra_carpeta_quedan_pendientes():
+    venta = _venta(tag="UMAG", proyecto={"tag": "UMAG", "req": "280"})
+    datos = _datos(tag="UMAG", valores={pf.COLUMNA_REQ: 280}, id_="tablero02")
+    assert [d["accion"] for d in _plan_carpetas([venta, datos])] == ["pendiente", "pendiente"]
+
+
+def test_la_ficha_de_su_propia_carpeta_y_la_que_se_crea_si_se_aplican():
+    nueva = _datos(id_="tablero03", proyecto={"tag": "UML1", "nombre": "UMAG - Conexión y PH Lab1", "crear": True},
+                   valores={pf.COLUMNA_REQ: 280, "Materiales": 100000})
+    presupuesto = _mensaje(id_="envio280", tag="UML1", enviado="2026-11-03T10:00:00-03:00",
+                           fuente={"codigo": "280. UMAG - Conexión y PH Lab 1", "version": 1, "titulo": "x"})
+    acciones = [d["accion"] for d in _plan_carpetas([nueva, presupuesto])]
+    assert acciones[0] == "crear" and acciones[1] in ("aplicar", "pendiente")
+    assert "proyectos distintos" not in " ".join(_plan_carpetas([nueva, presupuesto])[1]["detalle"])
+
+
+def test_sin_n_en_el_envio_o_confirmado_no_se_frena():
+    sin_n = _mensaje(tag="UMAG")
+    con_n = _mensaje(id_="envio002", tag="UMAG", fuente={"codigo": "280. UMAG - Conexión y PH Lab 1", "version": 1, "titulo": "x"})
+    estado = {"valores": {}, "confirmados": ["envio002"]}
+    assert [d["accion"] for d in _plan_carpetas([sin_n])] == ["aplicar"]
+    assert [d["accion"] for d in _plan_carpetas([con_n], estado=estado)] == ["aplicar"]
+
+
+def test_una_carpeta_vacia_con_el_nombre_de_la_ficha_no_es_otro_proyecto():
+    """KPH2 «Instalación H2 KeyProcess»: su carpeta quedó vacía y las facturas
+    están en «289. KeyProcess». Es el mismo proyecto."""
+    carpetas = [{"nombre": "Instalación H2 KeyProcess", "req": None, "documentos": 0},
+                {"nombre": "289. KeyProcess", "req": "289", "documentos": 8}]
+    venta = _venta(tag="KPHX", proyecto={"tag": "KPHX", "req": "289"})
+    [d] = pf.planificar([venta], {"KPHX": 2}, {"KPHX": {pf.CLAVE_VENTA: None, pf.COLUMNA_REQ: None}},
+                        {"valores": {}, "confirmados": []},
+                        nombres_por_tag={"KPHX": "Instalación H2 KeyProcess"}, carpetas_cc=carpetas)
+    assert d["accion"] == "aplicar"
+
+
+
+def test_un_tag_antiguo_cae_en_su_n_de_la_planilla():
+    """Desde el 2026-11-05 el TAG es el N° de la Planilla: un Formulador o un
+    Portal que guardó la sigla vieja sigue llegando a su proyecto."""
+    assert pf.normalizar_tag("quos") == "303"
+    assert pf.normalizar_tag("UML1") == "280"
+    assert pf.normalizar_tag(303) == "303"
+    assert pf.normalizar_tag(303.0) == "303"
+    assert pf.normalizar_tag("UMAG") == "UMAG"
+
+
+def test_se_sugiere_el_tag_por_el_n_del_codigo():
+    item = {"datos": {"codigo": "303. Cotización Osorno [303]", "titulo": "Cotización Osorno", "cliente": ""}}
+    assert pf.sugerir_tag(item, [{"tag": "303", "nombre": "Incinerador", "req": 303}]) == "303"
+    assert pf.sugerir_tag(item, [{"tag": "OTRO", "nombre": "x", "req": "303"}]) == "OTRO"
+    assert pf.sugerir_tag(item, []) == "303"
+
+
+def test_la_etiqueta_es_tag_y_apodo():
+    """Pedido del usuario (2026-11-05): «270 - Caldera Valdivia» en tableros y menús."""
+    assert pf._etiqueta("270", "Caldera Valdivia", None) == "270 - Caldera Valdivia"
+    assert pf._etiqueta("303", "SERVICIOS DE MANTENIMIENTO", "Incinerador Osorno") == "303 - Incinerador Osorno"
+    assert af.etiqueta_proyecto("UMAG", "UMAG", "Línea H2 Punta Arenas") == "UMAG - Línea H2 Punta Arenas"
+    assert af.etiqueta_proyecto("", "Sin TAG", "") == "Sin TAG"
+
+
+def test_la_ficha_que_lleva_el_n_manda_sobre_el_tag_que_recuerda_la_formulacion(tmp_path):
+    # Caso real del 2026-11-18: el Formulador unió «314. UA Reactor» con CANT («Calderas Antofagasta») y
+    # «312. Casinos UV» con JUNJ («Junji's Valparaiso»). La ficha 312 lleva el N° solo como TAG.
+    raiz = tmp_path / "intercambio"
+    ic.publicar(raiz, pf.PUBLICACION, "analisis-financiero", {"proyectos": [
+        {"tag": "CANT", "nombre": "Calderas Antofagasta", "req": None, "proyectados": {}},
+        {"tag": "JUNJ", "nombre": "Junji's Valparaiso", "req": None, "proyectados": {}},
+        {"tag": "314", "nombre": "UA Reactor", "req": "314", "proyectados": {}},
+        {"tag": "312", "nombre": "Casinos UV_Sello verde", "req": None, "proyectados": {}},
+    ]}, validar=False)
+    _presupuesto(raiz, uid="ua0000000314", codigo="314. UA Reactor",
+                 vinculos={"requerimiento": {"numero": "314"}, "analisisFinanciero": {"tag": "CANT"}})
+    _presupuesto(raiz, uid="uv0000000312", codigo="312.Casinos UV_Sello verde",
+                 vinculos={"analisisFinanciero": {"tag": "JUNJ"}})
+    filas = {f["item"]["uid"]: f for f in pf.adjudicados_para_af(raiz, tmp_path / "estado.json")}
+    assert filas["ua0000000314"]["tag"] == "314"
+    assert filas["uv0000000312"]["tag"] == "312"

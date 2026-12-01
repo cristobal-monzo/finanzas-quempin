@@ -14,7 +14,10 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "Sistema Analisis Financiero" / "Reportes"))
+sys.path.insert(0, str(RAIZ / "Visualizador Web"))
 import brand  # noqa: E402
+import candado  # noqa: E402
+import marca  # noqa: E402
 
 OFICIALES = {
     "orange": "#ff5100",   # Pantone Orange 021 C
@@ -28,6 +31,12 @@ NARANJO_PROFUNDO_OSCURO = "#ff8a4d"
 PAGINAS = (sorted(RAIZ.glob("*/Visualizador Web/template.html"))
            + sorted(RAIZ.glob("Peru/*/Visualizador Web/template.html"))
            + [RAIZ / "Visualizador Web" / "index.html", RAIZ / "Visualizador Web" / "portal" / "index.html"])
+
+
+def _texto(ruta):
+    """La página con lo que enlaza junto a ella: el Portal está partido en portal.css y js/ (2026-11-18)."""
+    partes = [ruta, ruta.parent / "portal.css", *sorted((ruta.parent / "js").glob("*.js"))] if ruta.parent.name == "portal" else [ruta]
+    return "\n".join(p.read_text(encoding="utf-8") for p in partes if p.exists())
 
 
 def test_brand_py_trae_los_colores_del_manual():
@@ -44,7 +53,7 @@ def test_estan_todas_las_paginas():
 
 @pytest.mark.parametrize("ruta", PAGINAS, ids=lambda p: str(p.relative_to(RAIZ).parent))
 def test_cada_pagina_usa_los_colores_del_manual(ruta):
-    texto = ruta.read_text(encoding="utf-8")
+    texto = _texto(ruta)
 
     def valores(variable):
         return {v.lower() for v in re.findall(rf"--brand-{variable}:\s*(#[0-9a-fA-F]{{6}})", texto)}
@@ -54,3 +63,22 @@ def test_cada_pagina_usa_los_colores_del_manual(ruta):
     assert valores("orange") == {OFICIALES["orange"]} and valores("black") == {OFICIALES["black"]}
     tinta = valores("orange-ink")
     assert NARANJO_PROFUNDO in tinta and tinta <= {NARANJO_PROFUNDO, NARANJO_PROFUNDO_OSCURO}, tinta
+
+
+@pytest.mark.parametrize("ruta", PAGINAS, ids=lambda p: str(p.relative_to(RAIZ).parent))
+def test_las_paginas_no_llevan_copias_de_las_fuentes_ni_del_logo(ruta):
+    """Una sola copia, en marca/ (2026-10-30): cada plantilla llevaba 161 KB de base64."""
+    assert not re.search(r"base64,[A-Za-z0-9+/=]{200,}", _texto(ruta))
+
+
+def test_candado_incrustar_pone_fuentes_y_logos():
+    html = candado.incrustar(f"{marca.MARCADOR_FUENTES}|{marca.MARCADOR_LOGO}|{marca.MARCADOR_FAVICON}|"
+                             f"{candado.MARCADOR_JS}|__X__", "__X__", "{}", "clave")
+    assert "__MARCA_" not in html
+    assert html.count("@font-face") == 3
+    assert html.count("data:image/png;base64,") == 2
+
+
+def test_brand_usa_la_misma_copia():
+    assert brand.cargar_font_face_lato() == marca.fuentes()
+    assert brand.cargar_logo_base64() == marca.logo()

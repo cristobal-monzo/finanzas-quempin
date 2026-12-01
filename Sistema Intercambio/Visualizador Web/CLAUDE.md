@@ -3,7 +3,7 @@
 Ver el doc maestro compartido en
 [`../../Visualizador Web/CLAUDE.md`](../../Visualizador%20Web/CLAUDE.md)
 (rol, manual de marca, política de datos, hosting) y el motor en
-[`../CLAUDE.md`](../CLAUDE.md) § Oportunidades de negocio.
+[`../docs/oportunidades.md`](../docs/oportunidades.md).
 
 Pedido del usuario (2026-10-13): «realiza mejoras en UX/UI, que sea más claro
 cuáles son las oportunidades más relevantes, y publica en GitHub con
@@ -16,15 +16,17 @@ QUEMPIN». Reemplazó a la página suelta que se dejaba junto a la Planilla.
   snapshot en `data/oportunidades.json` y la página en `build/index.html`
   (ambos gitignoreados: llevan la historia de la Planilla). Sin respuesta de
   Mercado Público usa la caché y lo avisa. `--sin-red` arma solo la página.
+  Mientras consulta marca la API en uso (`mercado_publico.usando_api`, 2026-11-11):
+  el procesador corre cada 5 minutos y deja su turno de Mercado Público para después.
 - **Publicado** en `oportunidades/` de gh-pages, clave `op` de
   `Visualizador Web/publicar.py`. Se actualiza **a diario** (desde el
   2026-10-14): la tarea «Oportunidades Mercado Publico QUEMPIN», a las 09:00,
   corre `Actualizar_Finanzas/driver.py oportunidades`, que lo arma y lo publica
   solo si Mercado Público respondió (el build termina con código 3 cuando usó
   la caché). `/Actualizar_Finanzas run` también lo regenera con los demás.
-- **Marca**: fuentes Lato y logo desde `brand.py` de Análisis Financiero.
+- **Marca**: fuentes Lato y logo con `__MARCA_FUENTES__` y `__MARCA_LOGO__` (`Visualizador Web/marca.py`).
   Tokens de color, cabecera, gate, navegación y menús iguales a los demás
-  tableros. Pestaña «Oportunidades» en los 7 templates; solo existe para Chile
+  tableros. Pestaña «Oportunidades» en todas las plantillas; solo existe para Chile
   (`SOLO_CHILE`).
 - **Lo más relevante primero** (el pedido):
   - Los 4 KPIs: prioritarias, cuántas cierran en 5 días o menos, nuevas desde
@@ -38,8 +40,24 @@ QUEMPIN». Reemplazó a la página suelta que se dejaba junto a la Planilla.
   el cierre, el criterio plazo y una visita que ya pasó, con las tablas de
   `DATA.reglas` (las mismas de `oportunidades_config.json`). Una licitación que
   ya cerró no se muestra. `categoria()` y `evaluar()` del JS repiten
-  `Evaluador.categoria` y los tramos del plazo:
+  `Evaluador.categoria` (con el `op.tope` que calcula Python: tema, nota del
+  rubro, monto mínimo; 2026-11-13) y los tramos del plazo:
   `tests/test_tablero_oportunidades.py` las compara en Chromium.
+- **«Qué buscamos»** (2026-11-16, variante D1 elegida por el usuario): pestaña con
+  los temas en 4 columnas que se arrastran (o «Mover a»), regiones y montos. La lista
+  se recalcula al tiro con `resolverRubro`, `calcularTope` y `resolverMonto`, gemelas
+  de Python (ver `../docs/oportunidades.md`). Guardar va por el Portal
+  (`quempin-ajustes-oportunidades`): sin Portal, el botón queda apagado y lo dice.
+  Desde el 2026-11-26 cada frase muestra cuántas licitaciones publicadas hoy la nombran
+  (también la que se escribe) y hay «Frases propuestas» con ese número (`DATA.buscar`).
+  El equipo puede crear temas («+ Nuevo tema») y eliminar los que creó.
+- **Detalle de una oportunidad** (2026-11-27, maqueta F4 elegida por el usuario
+  entre 6 + 4): datos en chips y la nota con su desglose en la ⓘ (formato de la
+  ventana de cifras del Formulador); **línea de tiempo** en días (hoy → visita →
+  cierre al 78 % → contrato en trazos; en el teléfono la visita va sobre la
+  línea); «Cómo adjudica el comprador» (`op.adjudica`, de la ficha de las bases)
+  junto a «Para ganar»; abajo «Qué hay que hacer» (`op.resumen`, por reglas) con
+  la descripción original plegada, y «Más datos de la ficha» al final.
 - **Visita a terreno** (2026-10-15): viene de la ficha de las bases (la API no
   la trae). Con varias fechas, `visitaDelDia` muestra la próxima y la da por
   pasada solo cuando pasaron todas. Sin dato dice «sin confirmar», no «no».
@@ -49,7 +67,7 @@ QUEMPIN». Reemplazó a la página suelta que se dejaba junto a la Planilla.
   (validador: ΔE 10,4 < 15). Hay leyenda y la tabla como gemela. Cada punto
   tiene un área de toque de 24 px, tooltip con el puntaje primero y abre su
   fila al tocarlo. Los rótulos #1 a #3 eligen un lado libre, para no pisarse.
-- **Por persona, en el navegador**: los pesos (`quempin_op_pesos`), el tema
+- **Por persona, en el navegador**: el orden de los criterios (`quempin_op_orden`, que fija los pesos), el tema
   (`op_viz_theme`) y qué códigos ya vio (`quempin_op_vistas`). Con eso se
   marca «Nueva» durante 24 horas lo que aparece desde la visita anterior; la
   primera visita no marca nada.
@@ -78,5 +96,5 @@ QUEMPIN». Reemplazó a la página suelta que se dejaba junto a la Planilla.
   contrato muestran el plazo de entrega. La prueba en Chromium cubre una que
   cierra en 10 horas (viva) y otra en 3 (descartada).
 - Las oportunidades con nota 85 o más llegan además **por correo**
-  (`../alertas_oportunidades.py`, ver `../CLAUDE.md`): el correo enlaza a
+  (`../alertas_oportunidades.py`, ver `../docs/oportunidades.md`): el correo enlaza a
   este tablero.

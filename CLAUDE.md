@@ -1,6 +1,6 @@
 # CLAUDE.md — Finanzas QUEMPIN
 
-Repositorio público (nada de datos reales) con los módulos financieros de
+Repositorio público con los módulos financieros de
 QUEMPIN SpA: herramientas Python/openpyxl que mantienen un Excel al día desde
 sus documentos fuente, cada una con su tablero web. **Antes de tocar un módulo
 lee su `CLAUDE.md`** (carga solo al leer archivos de esa carpeta).
@@ -13,7 +13,7 @@ lee su `CLAUDE.md`** (carga solo al leer archivos de esa carpeta).
 | `Flujo de Caja/` | Proyección de caja, solo Chile; consumidor puro de CC, Sistema QUEMPIN, Planilla y AF |
 | `Sistema Intercambio/` | Protocolo entre herramientas, procesador, Planilla, Oportunidades de Mercado Público |
 | `Visualizador Web/` | Reglas comunes de los tableros, hub, Portal QUEMPIN, candado y publicación |
-| `Peru/` | Tableros de Perú (CC, AF, Cotizador) con `template.html` propio: un cambio en un tablero de Chile suele valer también allí |
+| `Peru/` | Tableros de Perú. AF y el Cotizador comparten la plantilla de Chile; **CC tiene la suya**, que ya divergió |
 | `docs/` | `actualizar-un-modulo.md` (procedimiento común de las skills), `specs/` (diseños), `plans/` (ya ejecutados; no leer salvo que se pida) |
 
 ## Entorno y ramas
@@ -25,25 +25,31 @@ lee su `CLAUDE.md`** (carga solo al leer archivos de esa carpeta).
 - Pruebas: `py -3.14 -m pytest` desde esta raíz (`pytest.ini` junta todas las
   suites). Corre la suite completa antes de dar algo por bueno: por probar
   carpeta por carpeta se coló una divergencia entre el tablero y el Excel.
-- Rama de trabajo: la del árbol principal, `auditoria-proceso-errores`
-  (`master` quedó atrás el 2026-10-20). Las otras sesiones trabajan en
-  `.worktrees/<rama>` y mergean aquí.
-- **Las 4 tareas programadas corren el código de este árbol** (`Sistema
-  Intercambio/tarea_procesador.cmd` y `tarea_planilla.cmd`,
+- Tronco: `master` (desde el 2026-11-09; `auditoria-proceso-errores` quedó
+  fusionada). La carpeta principal no cambia de rama: cada tema va en
+  `.worktrees/<rama>` desde `master` y entra con merge cuando pasan las pruebas.
+- **Las 5 tareas programadas corren el código de este árbol** (`Sistema
+  Intercambio/tarea_procesador.cmd`, `tarea_pedidos.cmd` y `tarea_planilla.cmd`,
   `.claude/skills/Actualizar_Finanzas/tarea_programada.cmd` y
   `tarea_oportunidades.cmd`). Un cambio de código se prueba en un worktree;
   aquí solo entra terminado.
 
 ## Skills: solo con «/»
 
-Pedido del usuario: las 9 skills se invocan únicamente si escribe su nombre con
+Pedido del usuario: las 10 skills se invocan únicamente si escribe su nombre con
 «/». Si describe la intención con palabras («actualiza el centro de costos»,
 «¿cuánto debería costar un taladro?»), pregunta «¿Te refieres a
 `/Registro_Centro_de_Costos`?» y espera el sí; vale también para las de solo
 lectura. Las frases-gatillo de cada `SKILL.md` sirven para saber cuál ofrecer,
-no para invocar. Un nombre antiguo (`/Actualizar_CC`,
+no para invocar. **Excepción** (pedido del usuario, 2026-11-09): «actualiza
+finanzas», «actualizar finanzas», «actualiza las finanzas», «actualiza todo» o
+«actualizar todo», en cualquier mayúscula, corren `/Actualizar_Finanzas` directo,
+sin preguntar. Un nombre antiguo (`/Actualizar_CC`,
 `/Actualizar_Base_de_Datos`, `/Actualizar_AF`, `/Actualizar_Cotizador`) es la
-skill nueva: dilo en una línea y sigue.
+skill nueva: dilo en una línea y sigue. Las skills mecánicas (Actualizar_Finanzas,
+Registro_Centro_de_Costos, Registro_Flujo_de_Caja, Sugerencias_Requerimientos)
+llevan `model: sonnet` en su `SKILL.md`; las que piden criterio quedan en el modelo
+de la sesión.
 
 | Cuándo | Skill |
 |---|---|
@@ -55,6 +61,7 @@ skill nueva: dilo en una línea y sigue.
 | Cuánto debería costar algo hoy; publicar el tablero del Cotizador | `/Cotizador_Historico` |
 | Flujo de caja (Excel y tablero) | `/Registro_Flujo_de_Caja` |
 | Sugerencias del Formulador para la Planilla de Ingreso | `/Sugerencias_Requerimientos` |
+| Errores y observaciones que el equipo reporta en el Portal | `/Observaciones_Portal` |
 | Reorganizar las carpetas de un proyecto | `/Organizar_Proyecto` |
 
 Cada skill de registro publica su tablero al terminar (URL fija, nunca un link
@@ -64,8 +71,14 @@ agrega solo lo propio.
 
 ## `/Actualizar_Finanzas`
 
-`py -3.14 ".claude/skills/Actualizar_Finanzas/driver.py" status|run`. `run`
-corre, cada módulo en **su propio proceso** (los `build_visualizador.py` y
+`py -3.14 ".claude/skills/Actualizar_Finanzas/driver.py" status|run`. **Siempre
+empieza por las facturas del Centro de Costos que faltan por registrar** (pedido
+del usuario, 2026-11-05): el agente las completa con el Paso 2 de
+`/Registro_Centro_de_Costos`, y `run` se detiene sin escribir nada (código 3) si
+queda alguna sin datos, salvo `--con-pendientes`. La tarea programada (lunes a viernes,
+10:00, desde el 2026-11-19) abre antes Claude Code sin pantalla para que lea las facturas
+nuevas con las reglas de `corrida_programada.md`, y después corre `run --con-pendientes`.
+Después `run` corre, cada módulo en **su propio proceso** (los `build_visualizador.py` y
 `driver.py` homónimos chocan en `sys.modules`): entregas de presupuestos,
 Centro de Costos (encadena AF y los tableros de CC y AF); en paralelo el
 tablero del Cotizador, el estado de los PDF y los presupuestos del Formulador;

@@ -3,15 +3,17 @@
 requerimientos.py -- La Planilla de Ingreso de Requerimientos, vista por las
 demás herramientas.
 
-La planilla es de las personas: la lleva a mano el equipo comercial en la
-raíz de la biblioteca «Formulación de proyectos - Documentos». Su N° es lo
-primero que se asigna a un proyecto y ya prefija las carpetas de SharePoint
-(«280. UMAG - …»), así que es la **clave común de proyecto** del intercambio
-(plan de integración, 2026-09-30, §5.2).
+Vive en la raíz de la biblioteca «Formulación de proyectos - Documentos». Desde
+el 2026-10-29 se ingresa y se cambia en la vista «Planilla de Ingreso» del
+Portal QUEMPIN, y este Excel queda de respaldo, al día en los dos sentidos. Su
+N° es lo primero que se asigna a un proyecto y ya prefija las carpetas de
+SharePoint («280. UMAG - …»), así que es la **clave común de proyecto** del
+intercambio (plan de integración, 2026-09-30, §5.2).
 
 Este módulo hace dos cosas, y ninguna escribe la planilla (lo único que se
-escribe en ella, con Excel, está en ``planilla_escritura.py``: los N° fijos y
-los proyectos nuevos del Formulador, desde el 2026-10-26):
+escribe en ella, con Excel, está en ``planilla_escritura.py``: los N° fijos,
+los proyectos nuevos del Formulador y del Portal, y lo que se cambia en el
+Portal):
 
 1. **Publica** una copia de solo lectura en ``publicado/requerimientos.json``
    (``publicar``), para que el Formulador cree proyectos desde un
@@ -56,6 +58,7 @@ COLUMNAS = {
     "capt": "captador",
     "eval": "evaluador",
     "titulo": "titulo",
+    "cliente": "cliente",
     "ubicacion": "ubicacion",
     "id o referencia": "referencia",
     "apertura": "apertura",
@@ -72,9 +75,13 @@ NUMERICAS = {"presupuesto", "valorOfertado", "valorAdjudicado", "entregaDias", "
 # Lo que la planilla y una sugerencia comparten (clave de la sugerencia ->
 # clave de la planilla publicada).
 CAMPOS_SUGERIBLES = {"estado": "estado", "valorOfertado": "valorOfertado", "valorAdjudicado": "valorAdjudicado"}
-ENCABEZADO_DE = {v: k for k, v in COLUMNAS.items()}
 TITULO_COLUMNA = {"estado": "Estado", "valorOfertado": "Valor ofertado (IVA inc)",
                   "valorAdjudicado": "Valor adjudicado (IVA inc)"}
+# Los estados de un requerimiento: los mismos del esquema editar-requerimiento y del Portal (PQ_ESTADOS). «Cerrado»
+# (2026-11-09, pedido del usuario): un proyecto adjudicado que ya se entregó; lo pone el Portal o el procesador cuando
+# su carpeta pasa a «0 Proyectos Entregados» (cierre_entregados.py). Para quien pregunta si se ganó, cuentan los dos.
+ESTADOS = ("Evaluación", "Ofertado", "Adjudicado", "Cerrado", "No adjudicado", "Descartado")
+ESTADOS_GANADOS = ("Adjudicado", "Cerrado")
 
 _ERROR_EXCEL = re.compile(r"^#(VALUE|REF|N/A|NAME|DIV/0|NUM|NULL|SPILL|CALC)[!?]?$", re.IGNORECASE)
 
@@ -125,9 +132,84 @@ def _numero(valor) -> int | None:
 
 # ── LECTURA ──────────────────────────────────────────────────────────────────
 
+_NS_HOJA = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_NS_RICO = "{http://schemas.microsoft.com/office/spreadsheetml/2017/richdata}"
+_NS_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+
+
+def _columna_n(ref: str) -> int:
+    n = 0
+    for c in re.match(r"[A-Z]+", ref).group():
+        n = n * 26 + ord(c) - 64
+    return n
+
+
+def entidades_vinculadas(ruta: Path, hoja: str = HOJA) -> dict[tuple, str]:
+    """{(fila, columna): nombre} de las celdas con un tipo de dato vinculado de Excel.
+
+    «Ubicación» se escribe casi siempre como dato geográfico (Datos › Geografía): Excel la muestra
+    como «Valparaíso», pero en el archivo la celda guarda el error #VALUE! y apunta (atributo vm)
+    a xl/richData, donde está el nombre. openpyxl no sigue ese puntero, así que hasta el 2026-10-29
+    se publicaban vacías 256 de 323 ubicaciones. Camino: vm → metadata.xml (valueMetadata → futureMetadata
+    XLRICHVALUE) → rdrichvalue.xml → su estructura en rdrichvaluestructure.xml → la clave _DisplayString."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+
+    try:
+        z = zipfile.ZipFile(ruta)
+    except (OSError, zipfile.BadZipFile):
+        return {}
+    with z:
+        nombres = set(z.namelist())
+        if not {"xl/metadata.xml", "xl/richData/rdrichvalue.xml", "xl/richData/rdrichvaluestructure.xml"} <= nombres:
+            return {}
+        libro = ET.fromstring(z.read("xl/workbook.xml"))
+        rid = next((s.get(_NS_REL + "id") for s in libro.iter(_NS_HOJA + "sheet") if s.get("name") == hoja), None)
+        rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
+        destino = next((r.get("Target") for r in rels if r.get("Id") == rid), None)
+        if not destino:
+            return {}
+        parte = destino.lstrip("/") if destino.startswith("/") else "xl/" + destino
+        estructuras = [[k.get("n") for k in s] for s in ET.fromstring(z.read("xl/richData/rdrichvaluestructure.xml"))]
+        nombres_rv = []
+        for rv in ET.fromstring(z.read("xl/richData/rdrichvalue.xml")):
+            claves = estructuras[int(rv.get("s"))] if int(rv.get("s", -1)) < len(estructuras) else []
+            valores = dict(zip(claves, (x.text for x in rv)))
+            nombres_rv.append((valores.get("_DisplayString") or "").strip() or None)
+        meta = ET.fromstring(z.read("xl/metadata.xml"))
+        tipos = [t.get("name") for t in meta.iter(_NS_HOJA + "metadataType")]
+        futuro = []
+        for fm in meta.iter(_NS_HOJA + "futureMetadata"):
+            if fm.get("name") == "XLRICHVALUE":
+                futuro = [next((int(x.get("i")) for x in bk.iter(_NS_RICO + "rvb")), None) for bk in fm.iter(_NS_HOJA + "bk")]
+        valor_meta = []
+        for vm in meta.iter(_NS_HOJA + "valueMetadata"):
+            for bk in vm.iter(_NS_HOJA + "bk"):
+                rc = bk.find(_NS_HOJA + "rc")
+                ok = rc is not None and 0 < int(rc.get("t")) <= len(tipos) and tipos[int(rc.get("t")) - 1] == "XLRICHVALUE"
+                valor_meta.append(int(rc.get("v")) if ok else None)
+        salida = {}
+        with z.open(parte) as f:
+            for _, c in ET.iterparse(f):
+                if c.tag != _NS_HOJA + "c":
+                    continue
+                vm = c.get("vm")
+                if vm and vm.isdigit() and 0 < int(vm) <= len(valor_meta):
+                    k = valor_meta[int(vm) - 1]
+                    i = futuro[k] if k is not None and k < len(futuro) else None
+                    nombre = nombres_rv[i] if i is not None and i < len(nombres_rv) else None
+                    if nombre:
+                        ref = c.get("r")
+                        salida[(int(re.search(r"\d+", ref).group()), _columna_n(ref))] = nombre
+                c.clear()
+        return salida
+
+
 def leer_planilla(ruta: Path, avisos: list | None = None) -> list[dict]:
     """Una fila por requerimiento con N°. Solo lectura (read_only + valores).
-    Un N° repetido se queda con la primera fila y lo dice en 'avisos'."""
+    Un N° repetido se queda con la primera fila. Lo que por eso no llega a las
+    herramientas (la fila repetida, una fila con datos y sin N°) lo dice en
+    'avisos': el Portal lo muestra, porque esas filas solo se ven en el Excel."""
     import openpyxl
 
     libro = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
@@ -142,20 +224,29 @@ def leer_planilla(ruta: Path, avisos: list | None = None) -> list[dict]:
                 indices[clave] = i
         if "numero" not in indices:
             raise ValueError(f"la hoja «{hoja.title}» no tiene la columna N°")
+        vinculadas = entidades_vinculadas(ruta, hoja.title)
         salida, vistos = [], set()
-        for fila in filas:
+        for n_fila, fila in enumerate(filas, start=2):
             numero = _numero(fila[indices["numero"]] if indices["numero"] < len(fila) else None)
+            titulo = _valor(fila[indices["titulo"]], "titulo") if "titulo" in indices and indices["titulo"] < len(fila) else None
             if numero is None:
+                estado = _valor(fila[indices["estado"]], "estado") if "estado" in indices and indices["estado"] < len(fila) else None
+                if (titulo or estado) and avisos is not None:
+                    avisos.append(f"La fila {n_fila} «{titulo or estado}» no tiene N° en la planilla: no se ve en las herramientas.")
                 continue
             if numero in vistos:
                 if avisos is not None:
-                    avisos.append(f"El N° {numero} aparece más de una vez en la planilla: se usa la primera fila.")
+                    avisos.append(f"El N° {numero} aparece más de una vez en la planilla: se usa la primera fila; "
+                                  f"la fila {n_fila} «{titulo or ''}» no se ve en las herramientas.")
                 continue
             vistos.add(numero)
             registro = {"numero": numero}
             for clave, i in indices.items():
                 if clave != "numero":
-                    registro[clave] = _valor(fila[i] if i < len(fila) else None, clave)
+                    valor = _valor(fila[i] if i < len(fila) else None, clave)
+                    if valor is None and (n_fila, i + 1) in vinculadas and clave not in NUMERICAS:
+                        valor = vinculadas[(n_fila, i + 1)]
+                    registro[clave] = valor
             for clave in ("estado", "titulo"):
                 registro.setdefault(clave, None)
             salida.append(registro)
@@ -169,7 +260,7 @@ def resumen(requerimientos: list[dict]) -> dict:
     for r in requerimientos:
         estado = r.get("estado") or "(sin estado)"
         por_estado[estado] = por_estado.get(estado, 0) + 1
-    adjudicados = por_estado.get("Adjudicado", 0)
+    adjudicados = sum(por_estado.get(e, 0) for e in ESTADOS_GANADOS)
     perdidos = por_estado.get("No adjudicado", 0)
     return {
         "total": len(requerimientos),
@@ -241,13 +332,64 @@ class PlanillaRenumerada(RuntimeError):
             "a sus N° (o se acepte con aceptar_renumeracion=True).")
 
 
-def publicar(raiz_intercambio: Path, ruta_planilla: Path, aceptar_renumeracion: bool = False) -> Path:
+def eliminados_vigentes(previos: dict, nuevos: list[dict], recientes: list[dict] | None = None) -> list[dict]:
+    """[{numero, titulo, fecha, usuario}] de los N° que alguien eliminó a propósito desde el Portal
+    (``eliminar-requerimiento``, 2026-11-25): los de la publicación anterior más los recién eliminados, mientras su N°
+    siga sin requerimiento. Cuando el Portal le da ese N° a uno nuevo, sale de la lista."""
+    numeros = {r["numero"] for r in nuevos}
+    salida: dict = {}
+    for d in list(previos.get("eliminados") or []) + list(recientes or []):
+        if isinstance(d, dict) and isinstance(d.get("numero"), int) and d["numero"] not in numeros:
+            salida[d["numero"]] = {k: d.get(k) for k in ("numero", "titulo", "fecha", "usuario")}
+    return [salida[n] for n in sorted(salida)]
+
+
+def desaparecidos(previos: dict, nuevos: list[dict], hoy: str) -> list[dict]:
+    """[{numero, titulo, desde}] de los N° que estaban publicados y ya no están
+    en la Planilla, ni con otro N° (eso es `renumerados`).
+
+    El freno de renumeración no ve una fila borrada: el N° desaparecía en
+    silencio y con él el cruce con carpetas, Formulador y AF (2026-11-09). Se
+    arrastran de una publicación a la siguiente, con la fecha en que faltaron,
+    hasta que el N° vuelva: si no, el aviso duraría una sola vuelta."""
+    numeros = {r["numero"] for r in nuevos}
+    claves = {_clave_fila(r) for r in nuevos}
+    salida = {}
+    for d in previos.get("desaparecidos") or []:
+        if isinstance(d, dict) and isinstance(d.get("numero"), int) and d["numero"] not in numeros:
+            salida[d["numero"]] = d
+    for r in previos.get("requerimientos") or []:
+        n = r.get("numero")
+        if n in numeros or n in salida or (_clave_fila(r)[0] and _clave_fila(r) in claves):
+            continue
+        salida[n] = {"numero": n, "titulo": r.get("titulo"), "desde": hoy}
+    return [salida[n] for n in sorted(salida)]
+
+
+def aviso_desaparecido(d: dict) -> str:
+    return (f"N° {d['numero']} «{(d.get('titulo') or '').strip()[:50]}» ya no está en la Planilla "
+            f"(falta desde el {d['desde']}): si se borró la fila, ese N° deja de cruzar con sus carpetas, "
+            "el Formulador y el AF. Restáurala o confirma que se eliminó a propósito.")
+
+
+def publicar(raiz_intercambio: Path, ruta_planilla: Path, aceptar_renumeracion: bool = False,
+             eliminados: list[dict] | None = None) -> Path:
     datos = datos_publicacion(ruta_planilla)
     previa = intercambio.leer_publicacion(raiz_intercambio, PUBLICACION)
+    previos = (previa or {}).get("datos") or {}
     if previa and not aceptar_renumeracion:
-        movidos = renumerados((previa.get("datos") or {}).get("requerimientos") or [], datos["requerimientos"])
+        movidos = renumerados(previos.get("requerimientos") or [], datos["requerimientos"])
         if len(movidos) >= UMBRAL_RENUMERADOS:
             raise PlanillaRenumerada(movidos)
+    borrados = eliminados_vigentes(previos, datos["requerimientos"], eliminados)
+    if borrados:
+        datos["eliminados"] = borrados
+    # Un N° eliminado a propósito no es una fila perdida
+    adrede = {d["numero"] for d in borrados}
+    faltan = [d for d in desaparecidos(previos, datos["requerimientos"], datetime.now().date().isoformat()) if d["numero"] not in adrede]
+    if faltan:
+        datos["desaparecidos"] = faltan
+        datos["avisos"] = datos["avisos"] + [aviso_desaparecido(d) for d in faltan]
     sobre = {"esquema": intercambio.ESQUEMA, "herramienta": HERRAMIENTA, "generado": intercambio.ahora_iso(), "datos": datos}
     errores = esquemas.validar_publicacion(PUBLICACION, sobre)
     if errores:
@@ -286,6 +428,9 @@ def decidir_sugerencia(mensaje: dict, requerimiento: dict | None) -> dict:
     for clave, nuevo in mensaje["cambios"].items():
         actual = requerimiento.get(CAMPOS_SUGERIBLES[clave])
         if _igual(actual, nuevo):
+            continue
+        # «Adjudicado» ya quedó atrás: el proyecto se entregó y está «Cerrado»
+        if clave == "estado" and nuevo == "Adjudicado" and actual in ESTADOS_GANADOS:
             continue
         falta[clave] = nuevo
         if clave in reemplaza and not _igual(actual, reemplaza[clave]):

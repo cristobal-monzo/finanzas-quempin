@@ -119,6 +119,9 @@ tmp/
 # mercado (datos públicos), regenerable.
 **/oportunidades_estado*.json
 **/oportunidades_destinatarios.json
+# Rendiciones (2026-11-18): a quién va el correo y qué correos ya salieron
+**/rendiciones_destinatarios.json
+**/rendiciones_estado_correos.json
 **/*.ticket
 
 # Flujo de Caja: saldo de caja y ajustes a mano (dato de la empresa)
@@ -128,3 +131,7 @@ tmp/
 # datos (Visualizador Web/candado.py). Si se versiona, el cifrado no protege nada.
 **/.contrasena_tableros*
 **/planilla_escritura_estado*.json
+
+# Resumen cifrado del Portal en el teléfono (resumen_movil.py): se arma y se sube a gh-pages, no se versiona
+**/resumen_movil/
+**/resumen_movil_estado*.json

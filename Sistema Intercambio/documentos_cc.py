@@ -22,6 +22,14 @@ como «nombre (2).pdf».
 
 También publica ``centro-costos-carpetas.json``: las carpetas de proyecto
 que existen, para que el Portal ofrezca dónde subir.
+
+Rendiciones (2026-11-18): un ``documento-cc`` que trae ``rendicion`` viene de
+«Rendiciones» del Portal, con lo que una persona revisó de cada documento.
+Además de copiar los archivos, el procesador agrega esos datos a
+``rendiciones.json``, con el nombre con que quedó cada archivo en la carpeta,
+para que ``/Registro_Centro_de_Costos`` los use al registrar
+(``driver.py rendiciones``). Un documento de la rendición que no viene en
+``archivos`` rechaza el mensaje.
 """
 
 import hashlib
@@ -38,10 +46,13 @@ import intercambio
 TIPO = "documento-cc"
 DESTINO = "centro-costos"
 PUBLICACION = "centro-costos-carpetas"
+PUBLICACION_RENDICIONES = "rendiciones"
+CARPETA_PDF_RENDICIONES = "rendiciones"      # publicado/rendiciones/<N°>.pdf: el PDF que va en el correo
+MAX_RENDICIONES = 300
 CARPETA_ADJUNTOS = "adjuntos"
 DIAS_ESPERA = 7
 EXTENSIONES = {".pdf", ".png", ".jpg", ".jpeg", ".heic"}   # las de auditor_centro_costos.EXTENSIONES_VALIDAS
-_CON_NUMERO = re.compile(r"^\s*(\d{1,4})\s*[.\-_)]")
+_CON_NUMERO = re.compile(r"^\s*(\d{1,4}t?)\s*[.\-_)]", re.IGNORECASE)
 
 
 def _clave(nombre: str) -> str:
@@ -140,13 +151,20 @@ def atender(raiz: Path, raices: dict[str, Path], ahora: datetime | None = None) 
         if errores:
             rechazar("mensaje inválido: " + "; ".join(errores[:3]))
             continue
+        if m.get("rendicion"):
+            nombres = {_clave(a["nombre"]) for a in m["archivos"]}
+            ajenos = [d["archivo"] for d in m["rendicion"]["documentos"] if _clave(d["archivo"]) not in nombres]
+            if ajenos:
+                rechazar("la rendición nombra documentos que no vienen en el envío: " + ", ".join(ajenos[:3]))
+                continue
         base = raices.get(m["pais"])
         if base is None or not Path(base).is_dir():
             r["esperan"] += 1      # el sitio del Centro de Costos no está sincronizado en este equipo
             continue
         enviado = _enviado(m)
         vencido = enviado is not None and ahora - enviado > timedelta(days=DIAS_ESPERA)
-        faltan = _faltantes(adjuntos, m["archivos"])
+        pdf = (m.get("rendicion") or {}).get("pdf")
+        faltan = _faltantes(adjuntos, m["archivos"] + ([pdf] if pdf else []))
         if faltan:
             if vencido:
                 rechazar(f"después de {DIAS_ESPERA} días no llegaron: " + ", ".join(faltan))
@@ -173,6 +191,14 @@ def atender(raiz: Path, raices: dict[str, Path], ahora: datetime | None = None) 
             guardados.append({"nombre": a["nombre"], "guardado": destino.name, "repetido": False})
             detalle.append(f"{a['nombre']} → {carpeta.name}/{destino.name}")
             r["archivos"] += 1
+        if m.get("rendicion"):
+            # Los documentos ya están en su carpeta: si la publicación falla, se archiva igual (quien registra lee la
+            # foto, como con cualquier documento) y el detalle lo dice.
+            try:
+                ruta_pdf = guardar_pdf(raiz, m, adjuntos) if pdf else None
+                publicar_rendicion(raiz, m, carpeta.name, guardados, ruta_pdf)
+            except (OSError, ValueError, intercambio.PublicacionInvalida) as e:
+                detalle.append(f"rendiciones.json no se actualizó: {e}")
         intercambio.archivar(raiz, m, "aplicado", detalle,
                              {"carpeta": f"{Path(base).name}/{carpeta.name}", "archivos": guardados})
         shutil.rmtree(adjuntos, ignore_errors=True)
@@ -180,6 +206,54 @@ def atender(raiz: Path, raices: dict[str, Path], ahora: datetime | None = None) 
 
     _limpiar_huerfanos(raiz, ahora)
     return r
+
+
+# ── LAS RENDICIONES, PARA EL REGISTRO DEL CENTRO DE COSTOS ──────────────────
+
+def guardar_pdf(raiz: Path, mensaje: dict, adjuntos: Path) -> str:
+    """Deja el PDF de la rendición en publicado/rendiciones/<N°>.pdf (va adjunto en el correo y el Portal lo abre desde
+    el registro). Devuelve su ruta relativa a publicado/."""
+    ren = mensaje["rendicion"]
+    nombre = re.sub(r"[^\w\- ]+", "_", ren.get("numero") or ren["id"]).strip(" _")[:80] or ren["id"]
+    carpeta = raiz / intercambio.CARPETA_PUBLICADO / CARPETA_PDF_RENDICIONES
+    carpeta.mkdir(parents=True, exist_ok=True)
+    _copiar(adjuntos / ren["pdf"]["nombre"], carpeta / f"{nombre}.pdf", ren["pdf"]["sha256"])
+    return f"{CARPETA_PDF_RENDICIONES}/{nombre}.pdf"
+
+
+def publicar_rendicion(raiz: Path, mensaje: dict, carpeta: str, guardados: list[dict], pdf: str | None = None) -> None:
+    """Agrega a rendiciones.json los documentos de un documento-cc con «rendicion», con el nombre con que quedó
+    cada uno en la carpeta. Idempotente: un archivo de la carpeta ya publicado no se repite (un reenvío trae los
+    mismos archivos, que el paso anterior informa como repetidos con su nombre en la carpeta)."""
+    previo = intercambio.leer_publicacion(raiz, PUBLICACION_RENDICIONES)
+    lista = list(((previo or {}).get("datos") or {}).get("rendiciones") or [])
+    ren = mensaje["rendicion"]
+    entrada = next((x for x in lista if x.get("id") == ren["id"]), None)
+    if entrada is None:
+        entrada = {c: ren[c] for c in ("id", "numero", "tipo", "deudor", "periodo", "unidad", "total", "cantidad") if c in ren}
+        origen = mensaje.get("origen") or {}
+        if origen.get("usuario"):
+            entrada["usuario"] = origen["usuario"]
+        if origen.get("enviado"):
+            entrada["enviado"] = origen["enviado"]
+        entrada["documentos"] = []
+        lista.append(entrada)
+    if pdf:
+        entrada["pdf"] = pdf
+    guardado = {_clave(g["nombre"]): g for g in guardados}
+    ya = {(d.get("pais"), _clave(d.get("carpeta", "")), _clave(d.get("archivo", ""))) for d in entrada["documentos"]}
+    for doc in ren["documentos"]:
+        g = guardado.get(_clave(doc["archivo"]))
+        if g is None or (mensaje["pais"], _clave(carpeta), _clave(g["guardado"])) in ya:
+            continue
+        nuevo = {"pais": mensaje["pais"], "carpeta": carpeta, "archivo": g["guardado"], "mensaje": mensaje["id"]}
+        if g.get("repetido"):
+            nuevo["repetido"] = True
+        nuevo.update({c: doc[c] for c in ("n", "tipo", "numero", "fecha", "proveedor", "rut", "detalle", "valor") if c in doc})
+        entrada["documentos"].append(nuevo)
+    entrada["documentos"].sort(key=lambda d: (d.get("n") or 0, d["archivo"]))
+    lista.sort(key=lambda x: x.get("enviado") or "", reverse=True)
+    intercambio.publicar(raiz, PUBLICACION_RENDICIONES, "procesador", {"rendiciones": lista[:MAX_RENDICIONES]})
 
 
 def _limpiar_huerfanos(raiz: Path, ahora: datetime) -> None:
@@ -210,7 +284,7 @@ def listar(base: Path | None) -> list[dict]:
             documentos = sum(1 for f in h.rglob("*") if f.is_file() and f.suffix.lower() in EXTENSIONES)
         except OSError:
             documentos = 0
-        salida.append({"nombre": h.name, "req": str(int(n.group(1))) if n else None, "documentos": documentos})
+        salida.append({"nombre": h.name, "req": (n.group(1).lower() if n.group(1)[-1:].lower() == "t" else str(int(n.group(1)))) if n else None, "documentos": documentos})
     return salida
 
 

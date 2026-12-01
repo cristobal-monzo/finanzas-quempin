@@ -27,8 +27,10 @@ Reglas:
 
 import importlib
 import json
+import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 import unicodedata
@@ -73,30 +75,51 @@ RUTA_ERRORES_MD = RAIZ_MODULO / ".claude" / "skills" / "Registro_Centro_de_Costo
 RUTA_LOGS = RAIZ / "logs"
 RAIZ_VISUALIZADOR_WEB = RAIZ_MODULO / "Visualizador Web"
 RAIZ_ANALISIS_FINANCIERO = RAIZ_MODULO.parent / "Sistema Analisis Financiero"
+PROCESADOR_INTERCAMBIO = RAIZ_MODULO.parent / "Sistema Intercambio" / "procesar.py"
+# Quien ya corre el procesador despues (Actualizar_Finanzas) lo apaga con esta
+# variable para no darle dos vueltas: ver actualizar_intercambio().
+VARIABLE_SIN_INTERCAMBIO = "QUEMPIN_SIN_INTERCAMBIO"
 # Perú no tiene codigo propio (ver spec maestro): solo aloja Excel/respaldos/
 # JSON/dashboards. El codigo de arriba (este archivo) es compartido.
 RAIZ_PERU = RAIZ_MODULO.parent / "Peru" / "Centro de Costos"
 
+# El TAG de un proyecto es su N° de la Planilla de Ingreso (pedido del usuario
+# 2026-11-05): «261. FACH 1» -> 261. Solo los proyectos sin N° conservan su
+# sigla de letras. La sigla anterior de cada uno esta en TAGS_ANTIGUOS
+# (Sistema Analisis Financiero/Sistema/presupuestos_formulador.py), que la
+# traduce si todavia llega en un mensaje. Una carpeta nueva «N°. Nombre» toma
+# su N° sola (_numero_de_carpeta).
 PREFIJOS_PROYECTO = {
-    "UMAG": "UMAG",
+    "UMAG": "UMAG",                          # UMAG Linea de H2 (entregado en 2026), sin N°
+    "UMAG - Conexión y PH Lab1": "280",      # carpeta «280. UMAG - Conexión y PH Lab 1»: otro proyecto
     "Cesfam Limache": "CFLI",
     "Cesfam Constitución": "CCON",
     "Gastos Generales": "GGEN",
     "Microturbina LER": "MLER",
-    "Fiscalía Quilpué y Quintero": "FQYQ",
+    "Fiscalía Quilpué y Quintero": "40",     # N° 40 en la Planilla (la carpeta dice «036.»)
     "ESFOCAR": "ESFO",
     "CONAF Puerto Montt": "CPMO",
     "Bomba Wilo Conchalí": "BWIL",
-    "CESFAM Chillán": "CCHI",
-    "Caldera Valdivia": "CVAL",
+    "CESFAM Chillán": "175",
+    "Caldera Valdivia": "270",
     "Calderas Antofagasta": "CANT",
     "Comisaría Conchalí": "COMC",
-    "Cremación Concepción": "CREM",
+    "Cremación Concepción": "31",            # N° 31 «Mantención hornos crematorios»
     "Junji's Valparaiso": "JUNJ",
     "Putaendo Hospital Pinel": "HPIN",
-    "FACH2": "FCH2",
-    "FACH1": "FCH1",
+    "FACH2": "259",
+    "FACH1": "261",
     "Limache Estanque 600L": "LIMA",
+    "Catedral": "250",
+    "USACH": "286",                          # N° 286 (la carpeta dice «283.»)
+    "Quimetal -Flujómetros": "327",          # N° 327 «Medidores en Quimetal» (la carpeta dice «317.»)
+    "Fuga quintero": "320",                  # N° 320 «Reparación de fuga de refrigerante» (la carpeta dice «319.»)
+    "Llay llay Caldera CESFAM": "296",
+    "KeyProcess": "289",                     # N° 289 «Instalación H2 KeyProcess»
+    "UA Reactor": "314",
+    "Licanten Caldera Nueva": "284",
+    "H2 Green": "281",
+    "SERVICIOS DE MANTENIMIENTO CORRECTIVO PARA INCINERADOR": "303",
 }
 # "Junji V2" (JUN2) existio entre el 2026-09-10 y el 2026-09-11: era el
 # reingreso de facturas que en "Junji's Valparaiso" se habian cargado cortadas,
@@ -476,7 +499,8 @@ LEYENDA_PROYECTO = [
     "⚠️ Vista de sólo lectura: ninguna celda es editable. Editar los ítems en la hoja Detalle.",
 ]
 
-PATRON_NREF = re.compile(r"^[A-Za-zÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑ0-9]*-\d+$")
+# Prefijo de letras o N° de la Planilla (303-001, desde el 2026-11-05).
+PATRON_NREF = re.compile(r"^[A-Za-zÁÉÍÓÚÑ0-9]+-\d+$")
 
 # ── TIPO DE DOCUMENTO: UNA SOLA FUENTE DE VERDAD ────────────────────────────
 # El tipo lo escribe un agente al extraer el documento, asi que la misma cosa
@@ -670,6 +694,7 @@ def leer_master(ws_master):
             "fecha": ws_master.cell(row=r, column=4).value,
         })
 
+    registrar_duenos_prefijo(filas)
     return filas, max_seq, docs_registrados
 
 
@@ -733,11 +758,13 @@ def guardar_reconciliacion(mapeo, ruta=None):
 def backup_mas_reciente(ruta_backups=None):
     """El backup mas reciente que YA existia (por mtime), antes de que esta
     corrida cree el suyo. Es el punto de comparacion para detectar ediciones
-    manuales hechas desde la corrida anterior."""
+    manuales hechas desde la corrida anterior. Salta los que no son un
+    .xlsx valido (un libro truncado por un corte, 01-12-2026, botaba 'run'
+    con BadZipFile en el PASO 2B)."""
     ruta_backups = ruta_backups or RUTA_BACKUPS
     if not ruta_backups.exists():
         return None
-    archivos = list(ruta_backups.rglob("*.xlsx"))
+    archivos = [p for p in ruta_backups.rglob("*.xlsx") if zipfile.is_zipfile(p)]
     if not archivos:
         return None
     return max(archivos, key=lambda p: p.stat().st_mtime)
@@ -1946,10 +1973,36 @@ def suprimir_aviso_numero_texto(ruta_excel, hojas_columnas):
         return
 
     ruta_tmp = str(ruta_excel) + ".tmp"
-    with zipfile.ZipFile(ruta_tmp, "w", zipfile.ZIP_DEFLATED) as zout:
-        for info in infos:
-            zout.writestr(info, cambiados.get(info.filename, contenidos[info.filename]))
-    shutil.move(ruta_tmp, str(ruta_excel))
+    try:
+        with zipfile.ZipFile(ruta_tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+            for info in infos:
+                zout.writestr(info, cambiados.get(info.filename, contenidos[info.filename]))
+        os.replace(ruta_tmp, str(ruta_excel))
+    finally:
+        if os.path.exists(ruta_tmp):
+            os.remove(ruta_tmp)
+
+
+def guardar_libro_atomico(wb, ruta_excel):
+    """Guarda wb sin dejar nunca el libro a medio escribir: escribe un
+    temporal en la misma carpeta y lo cambia por el original con os.replace
+    (un solo paso). Si el proceso muere a mitad del guardado (el PC se apaga,
+    se cierra la consola), el libro sigue entero y solo queda un temporal.
+    Caso real: 30-11-2026 17:21 el PC se apago durante wb.save() y el libro
+    quedo truncado (113 KB de 375 KB); se restauro del respaldo de las 17:20.
+    Si el libro esta abierto en Excel, os.replace levanta PermissionError
+    como antes."""
+    ruta_excel = str(ruta_excel)
+    carpeta, nombre = os.path.split(ruta_excel)
+    ruta_tmp = os.path.join(carpeta, f"~guardando_{os.getpid()}_{nombre}")
+    try:
+        wb.save(ruta_tmp)
+        with open(ruta_tmp, "ab") as f:  # fsync en Windows pide modo escritura
+            os.fsync(f.fileno())
+        os.replace(ruta_tmp, ruta_excel)
+    finally:
+        if os.path.exists(ruta_tmp):
+            os.remove(ruta_tmp)
 
 
 def _guardar_y_suprimir_aviso(wb, ruta_excel):
@@ -1967,7 +2020,7 @@ def _guardar_y_suprimir_aviso(wb, ruta_excel):
     quedaba mal atribuida al mensaje de "wb.save() fallo" de cada llamador
     y hacia perder el resultado ya guardado con exito. Ahora se advierte y
     se sigue -- el dato real ya quedo en disco antes de este paso."""
-    wb.save(str(ruta_excel))
+    guardar_libro_atomico(wb, ruta_excel)
     try:
         suprimir_aviso_numero_texto(ruta_excel, _hojas_columna_n_documento(wb))
     except Exception as e:
@@ -1979,14 +2032,80 @@ def _guardar_y_suprimir_aviso(wb, ruta_excel):
         )
 
 
+# Prefijo de N Ref -> proyecto que ya lo usa en Master (lo llena leer_master).
+# Un prefijo es el TAG del proyecto en Analisis Financiero, el Portal y el
+# Formulador: dos proyectos con el mismo prefijo suman sus costos como si
+# fueran uno. Paso real (2026-11-03): la carpeta «280. UMAG - Conexion y PH
+# Lab 1» derivaba «UMAG», el prefijo del proyecto «UMAG» (UMAG Linea de H2,
+# entregado), y el Portal le mostraba los costos de ese otro proyecto.
+_DUENOS_PREFIJO: dict = {}
+_DERIVADOS: dict = {}
+
+
+def registrar_duenos_prefijo(filas):
+    """Anota que proyecto usa cada prefijo segun las filas de Master
+    (leer_master), para que un proyecto nuevo nunca derive uno ajeno."""
+    _DUENOS_PREFIJO.clear()
+    _DERIVADOS.clear()
+    for f in filas:
+        n_ref, proyecto = f.get("n_ref"), f.get("proyecto")
+        if isinstance(n_ref, str) and "-" in n_ref and proyecto:
+            _DUENOS_PREFIJO.setdefault(n_ref.rsplit("-", 1)[0], str(proyecto))
+
+
+def _n_de_nombre_carpeta(nombre):
+    """N° del comienzo del nombre de una carpeta: «036. Fiscalía» -> '36'; «330 - Escuela Naval» -> '330'; «001t. Hospital» -> '001t'
+    (N° temporal de un proyecto sin N° de la Planilla, 2026-11-09); None si no lleva."""
+    m = re.match(r"^(\d{3,4}t)\s*[.\-_]", nombre, re.IGNORECASE)
+    if m:
+        return m.group(1).lower()
+    m = re.match(r"^0*(\d+)\s*[.\-_]", nombre)
+    return m.group(1) if m else None
+
+
+def _numero_de_carpeta(proyecto):
+    """N° de la Planilla de la carpeta «N°. Nombre» del proyecto, sin ceros a la
+    izquierda («036. Fiscalía» -> '36'), o '' si su carpeta no lleva N°."""
+    try:
+        carpetas = [h.name for h in RAIZ_DOCS.iterdir() if h.is_dir()]
+    except OSError:
+        return ""
+    for nombre in carpetas:
+        n = _n_de_nombre_carpeta(nombre)
+        if n and normalizar_nombre_proyecto(nombre) == proyecto:
+            return n
+    return ""
+
+
 def prefijo_para_proyecto(proyecto):
     if proyecto in PREFIJOS_PROYECTO:
         return PREFIJOS_PROYECTO[proyecto]
-    letras = re.sub(r"[^A-Za-zÁÉÍÓÚÑ]", "", proyecto).upper()
-    derivado = (letras[:4] or "PROY")
+    if proyecto in _DERIVADOS:
+        return _DERIVADOS[proyecto]
+    # Ya tiene documentos con un prefijo derivado: lo sigue usando.
+    propio = sorted(p for p, dueno in _DUENOS_PREFIJO.items() if dueno == proyecto)
+    if propio:
+        _DERIVADOS[proyecto] = propio[0]
+        return propio[0]
+    numero = _numero_de_carpeta(proyecto)
+    if numero:
+        # Proyecto con N° de la Planilla: ese N° es su TAG (nunca se repite).
+        _DERIVADOS[proyecto] = numero
+        return numero
+    ocupados = {p for nombre, p in PREFIJOS_PROYECTO.items() if nombre != proyecto}
+    ocupados |= {p for p, dueno in _DUENOS_PREFIJO.items() if dueno != proyecto}
+    ocupados |= {p for nombre, p in _DERIVADOS.items() if nombre != proyecto}
+    letras = re.sub(r"[^A-Za-zÁÉÍÓÚÑ]", "", proyecto).upper() or "PROY"
+    candidatos = ([letras[:4]] + [letras[:3] + str(n) for n in range(2, 10)]
+                  + [letras[:2] + str(n) for n in range(10, 100)])
+    derivado = next(c for c in candidatos if c not in ocupados)
+    if derivado != letras[:4]:
+        print(f"  [WARN] El prefijo '{letras[:4]}' ya es de otro proyecto: '{proyecto}' "
+              f"es un proyecto aparte y no puede compartirlo.")
     print(f"  [WARN] Proyecto '{proyecto}' no tiene prefijo de N Ref definido en "
           f"PREFIJOS_PROYECTO. Usando '{derivado}' derivado automaticamente -- "
           f"agregalo a PREFIJOS_PROYECTO si no es el que quieres.")
+    _DERIVADOS[proyecto] = derivado
     return derivado
 
 
@@ -2005,7 +2124,7 @@ def normalizar_nombre_proyecto(nombre_carpeta):
     (numero de proyecto/cliente) no aporta nada al usuario en dashboards/Excel.
     Ademas, si 'Nombre' termina en 'palabra espacio numero' (ej. 'FACH 2'),
     junta el espacio ('FACH2') -- pedido del usuario 2026-09-03."""
-    nombre = re.sub(r"^\d+[.\-_]\s*", "", nombre_carpeta).strip()
+    nombre = re.sub(r"^\d+t?[.\-_]\s*", "", nombre_carpeta, flags=re.IGNORECASE).strip()
     nombre = re.sub(r"^(\S.*\S|\S)\s+(\d+)$", r"\1\2", nombre)
     return nombre or nombre_carpeta
 
@@ -2105,6 +2224,197 @@ def separar_documento_combinado(proyecto_fisico, archivo, cantidad, raiz_docs=No
     ruta_original.unlink()
 
     return destinos
+
+
+# ── RECORTE DE DOCUMENTOS COMBINADOS (pedido del usuario, 2026-11-25) ────────
+#
+# Reemplaza a las copias completas de separar_documento_combinado() cuando las
+# facturas se pueden encuadrar: cada factura queda en su propio archivo, solo
+# con su parte de la hoja, y la hoja con varias se respalda y se borra. El
+# agente mira la vista con cuadricula (vista_con_cuadricula) y da una caja por
+# factura en fracciones de la pagina (0 = arriba/izquierda, 1 = abajo/derecha).
+
+PATRON_RECORTE = re.compile(
+    r"^\s*(?:(?P<pagina>\d+)\s*(?::\s*|$))?"
+    r"(?P<caja>-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+\s*,\s*-?[\d.]+)?\s*$"
+)
+
+
+def interpretar_recorte(texto):
+    """'2:0,0.5,1,1' -> {'pagina': 2, 'caja': (0, 0.5, 1, 1)}. Sin pagina es la
+    1; sin caja es la pagina entera ('3' = toda la pagina 3, para un PDF con
+    una factura por pagina). La caja es x0,y0,x1,y1 en fracciones de la pagina
+    tal como se ve, con el origen arriba a la izquierda."""
+    m = PATRON_RECORTE.match(str(texto))
+    if not m or (m.group("pagina") is None and m.group("caja") is None):
+        raise ValueError(f"Recorte no valido: {texto!r} (formato: 'pagina:x0,y0,x1,y1' o 'pagina')")
+    pagina = int(m.group("pagina")) if m.group("pagina") else 1
+    if pagina < 1:
+        raise ValueError(f"Recorte no valido: {texto!r} (la pagina parte en 1)")
+    caja = (0.0, 0.0, 1.0, 1.0)
+    if m.group("caja"):
+        caja = tuple(float(v) for v in m.group("caja").split(","))
+        x0, y0, x1, y1 = caja
+        if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+            raise ValueError(
+                f"Recorte no valido: {texto!r} (cada valor entre 0 y 1, y x0<x1, y0<y1)")
+    return {"pagina": pagina, "caja": caja}
+
+
+def _abrir_imagen(ruta):
+    """Abre una foto (HEIC incluido) ya enderezada segun su EXIF, en RGB."""
+    from PIL import Image, ImageOps
+    if ruta.suffix.lower() == ".heic":
+        import pillow_heif
+        pillow_heif.register_heif_opener()
+    with Image.open(ruta) as img:
+        img.load()
+        return ImageOps.exif_transpose(img).convert("RGB")
+
+
+def _recortar_imagen(ruta_original, recortes, destinos):
+    img = _abrir_imagen(ruta_original)
+    ancho, alto = img.size
+    for recorte, destino in zip(recortes, destinos):
+        if recorte["pagina"] != 1:
+            raise ValueError(f"{ruta_original.name} es una imagen: solo tiene pagina 1")
+        x0, y0, x1, y1 = recorte["caja"]
+        caja = (round(x0 * ancho), round(y0 * alto), round(x1 * ancho), round(y1 * alto))
+        parte = img.crop(caja)
+        if destino.suffix.lower() in (".jpg", ".jpeg"):
+            parte.save(destino, quality=95)
+        else:
+            parte.save(destino)
+
+
+def _recortar_pdf(ruta_original, recortes, destinos):
+    """Cada recorte = un PDF de una pagina con la caja como MediaBox/CropBox:
+    el texto sigue siendo texto (no se rasteriza). Una pagina girada (/Rotate)
+    se endereza antes, para que la caja se lea tal como se ve la pagina."""
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.generic import RectangleObject
+
+    n_paginas = len(PdfReader(str(ruta_original)).pages)
+    for recorte, destino in zip(recortes, destinos):
+        if recorte["pagina"] > n_paginas:
+            raise ValueError(
+                f"{ruta_original.name} tiene {n_paginas} pagina(s); no existe la {recorte['pagina']}")
+    for recorte, destino in zip(recortes, destinos):
+        # Un lector nuevo por recorte: dos recortes de la misma pagina no
+        # deben compartir el objeto pagina (la caja del segundo pisaria al primero).
+        lector = PdfReader(str(ruta_original))
+        escritor = PdfWriter()
+        escritor.add_page(lector.pages[recorte["pagina"] - 1])
+        pagina = escritor.pages[0]
+        if pagina.rotation:
+            pagina.transfer_rotation_to_content()
+        caja_visible = pagina.cropbox
+        izq, abajo = float(caja_visible.left), float(caja_visible.bottom)
+        ancho, alto = float(caja_visible.width), float(caja_visible.height)
+        x0, y0, x1, y1 = recorte["caja"]
+        nueva = RectangleObject([
+            izq + x0 * ancho, abajo + (1 - y1) * alto,
+            izq + x1 * ancho, abajo + (1 - y0) * alto,
+        ])
+        pagina.mediabox = nueva
+        pagina.cropbox = nueva
+        with open(destino, "wb") as f:
+            escritor.write(f)
+
+
+def recortar_documento_combinado(proyecto_fisico, archivo, recortes, raiz_docs=None,
+                                 ruta_backups=None):
+    """Separa un archivo PENDIENTE que trae varias facturas/boletas en un
+    archivo por documento, cada uno con SOLO su recorte: '<nombre>_1.<ext>',
+    '<nombre>_2.<ext>'... (HEIC sale como .jpg). Despues respalda el original
+    en Excel/Respaldos/<Mes Año>/ y lo borra de la carpeta compartida, igual que
+    separar_documento_combinado().
+
+    'recortes': lista de textos ('1:0,0,1,0.5') o de dicts ya interpretados.
+    Valida todo y escribe en una carpeta temporal antes de tocar la carpeta del
+    proyecto: si un recorte falla, no queda nada a medias."""
+    raiz_docs = raiz_docs if raiz_docs is not None else RAIZ_DOCS
+    ruta_backups = ruta_backups if ruta_backups is not None else RUTA_BACKUPS
+    recortes = [r if isinstance(r, dict) else interpretar_recorte(r) for r in recortes]
+    if len(recortes) < 2:
+        raise ValueError(f"Hacen falta 2 recortes o mas (recibido: {len(recortes)})")
+
+    carpeta = raiz_docs / proyecto_fisico
+    ruta_original = carpeta / archivo
+    if not ruta_original.exists():
+        raise FileNotFoundError(f"No existe el documento a separar: {ruta_original}")
+
+    stem = ruta_original.stem
+    ext = ruta_original.suffix
+    ext_lower = ext.lower()
+    if ext_lower not in EXTENSIONES_VALIDAS:
+        raise ValueError(f"Extension no soportada para recortar: {ext}")
+    ext_salida = ".jpg" if ext_lower == ".heic" else ext
+    destinos = [carpeta / f"{stem}_{n}{ext_salida}" for n in range(1, len(recortes) + 1)]
+    ya_existentes = [d for d in destinos if d.exists()]
+    if ya_existentes:
+        nombres = ", ".join(d.name for d in ya_existentes)
+        raise FileExistsError(f"Ya existe(n) archivo(s) destino: {nombres}")
+
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        temporales = [Path(tmp) / d.name for d in destinos]
+        if ext_lower == ".pdf":
+            _recortar_pdf(ruta_original, recortes, temporales)
+        else:
+            _recortar_imagen(ruta_original, recortes, temporales)
+        for temporal, destino in zip(temporales, destinos):
+            shutil.move(str(temporal), str(destino))
+
+    ahora = datetime.now()
+    carpeta_respaldo = carpeta_mes(ruta_backups, ahora)
+    marca = ahora.strftime("%Y-%m-%d %H%M")
+    respaldo = carpeta_respaldo / f"{stem} - documento combinado - backup {marca}{ext}"
+    shutil.copy2(ruta_original, respaldo)
+    ruta_original.unlink()
+
+    return destinos
+
+
+def _paginas_como_imagenes(ruta, escala=2.0):
+    """Las paginas de un PDF (o la foto) como imagenes PIL, tal como se ven."""
+    if ruta.suffix.lower() != ".pdf":
+        return [_abrir_imagen(ruta)]
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(str(ruta))
+    try:
+        return [doc[i].render(scale=escala).to_pil().convert("RGB") for i in range(len(doc))]
+    finally:
+        doc.close()
+
+
+def vista_con_cuadricula(ruta, carpeta_salida, divisiones=10):
+    """Guarda un PNG por pagina con una cuadricula rotulada 0.0..1.0, para que
+    el agente lea en que fracciones de la pagina empieza y termina cada
+    factura antes de recortar. Devuelve las rutas de los PNG."""
+    from PIL import ImageDraw
+    ruta = Path(ruta)
+    carpeta_salida = Path(carpeta_salida)
+    carpeta_salida.mkdir(parents=True, exist_ok=True)
+    salidas = []
+    for i, img in enumerate(_paginas_como_imagenes(ruta), start=1):
+        lado = 1600
+        if max(img.size) > lado:
+            img.thumbnail((lado, lado))
+        dibujo = ImageDraw.Draw(img)
+        ancho, alto = img.size
+        for k in range(1, divisiones):
+            f = k / divisiones
+            x, y = round(f * ancho), round(f * alto)
+            dibujo.line([(x, 0), (x, alto)], fill=(220, 0, 0), width=1)
+            dibujo.line([(0, y), (ancho, y)], fill=(220, 0, 0), width=1)
+            rotulo = f"{f:.1f}"
+            dibujo.text((x + 2, 2), rotulo, fill=(220, 0, 0))
+            dibujo.text((2, y + 2), rotulo, fill=(220, 0, 0))
+        salida = carpeta_salida / f"{ruta.stem} - pagina {i}.png"
+        img.save(salida)
+        salidas.append(salida)
+    return salidas
 
 
 def eliminar_documento(n_ref, ws_master, ws_detalle, raiz_docs=None, ruta_backups=None,
@@ -2693,11 +3003,102 @@ def cargar_datos_json(ruta_json):
         return json.load(f)
 
 
-def buscar_dato_por_archivo(datos, proyecto, archivo):
+def buscar_dato_por_archivo(datos, proyecto, archivo, ya_registradas=None):
+    """La entrada del JSON de un archivo pendiente, por (proyecto, nombre).
+
+    `ya_registradas` (de entradas_ya_registradas()) son entradas cuyo documento
+    ya esta en Master: se saltan. El nombre de un archivo no es unico en el
+    tiempo: 'run' renombra cada documento registrado y el nombre original queda
+    libre, asi que el siguiente 'Documento (1).pdf' que alguien sube a la misma
+    carpeta calzaba con la entrada vieja y se registraba con los datos de OTRA
+    factura (2026-11-06: dos facturas distintas quedaron como copias de la
+    primera del proyecto). Sin entrada libre, el archivo queda sin datos y el
+    Paso 2 lo lee."""
     for d in datos:
         if d.get("archivo") == archivo and d.get("proyecto") == proyecto:
+            if ya_registradas and id(d) in ya_registradas:
+                continue
             return d
     return None
+
+
+def _clave_contenido(proyecto, n_documento, proveedor, fecha, neto):
+    """Lo que identifica a un documento por su contenido, igual en Master y en
+    el JSON. Con N Documento real basta el numero por emisor (no depende de
+    una fecha o un neto corregidos despues); sin numero (peajes 'N/A', 'S/N')
+    hacen falta la fecha y el neto, y sin neto no hay clave."""
+    tag = clave_tipo_documento(generar_tag_proveedor(str(proveedor or "")))
+    if es_n_documento_real(n_documento):
+        return ("n", proyecto, tag, normalizar_n_documento(str(n_documento).strip()))
+    if neto is None or fecha is None:
+        return None
+    return ("s", proyecto, tag, fecha.strftime("%Y-%m-%d"), round(neto))
+
+
+def entradas_ya_registradas(datos, ws_master, ws_detalle=None):
+    """{id(entrada): [N Ref, ...]} de las entradas del JSON cuyo documento ya
+    esta en Master, para que buscar_dato_por_archivo() no se las de a un
+    archivo nuevo que llego con el mismo nombre.
+
+    Una entrada esta usada cuando Master tiene AL MENOS tantos documentos con
+    su contenido como entradas con ese contenido hay en el JSON. Dos entradas
+    iguales con un solo registro (la misma compra fotografiada dos veces)
+    siguen libres: esa copia la resuelve validar_corpus() como copia exacta.
+    Sin ws_detalle no hay netos y solo se evaluan los documentos con numero."""
+    netos = {}
+    if ws_detalle is not None:
+        for r in range(2, ultima_fila_datos(ws_detalle) + 1):
+            n_ref = ws_detalle.cell(row=r, column=1).value
+            valor = ws_detalle.cell(row=r, column=10).value
+            if isinstance(n_ref, str) and isinstance(valor, (int, float)):
+                netos[n_ref] = netos.get(n_ref, 0) + valor
+
+    en_master = {}
+    for r in range(2, ultima_fila_datos(ws_master) + 1):
+        n_ref = ws_master.cell(row=r, column=1).value
+        if not isinstance(n_ref, str) or not PATRON_NREF.match(n_ref):
+            continue
+        fecha, _ = _fecha_documento(ws_master.cell(row=r, column=4).value)
+        clave = _clave_contenido(
+            ws_master.cell(row=r, column=2).value,
+            ws_master.cell(row=r, column=5).value,
+            ws_master.cell(row=r, column=8).value or ws_master.cell(row=r, column=7).value,
+            fecha, netos.get(n_ref) if ws_detalle is not None else None)
+        if clave:
+            en_master.setdefault(clave, []).append(n_ref)
+
+    por_clave = {}
+    for d in datos:
+        fecha, _ = _fecha_documento(d.get("fecha"))
+        clave = _clave_contenido(
+            d.get("proyecto"), d.get("n_documento"), d.get("proveedor"), fecha,
+            _neto_entrada(d) if ws_detalle is not None else None)
+        if clave:
+            por_clave.setdefault(clave, []).append(d)
+
+    usadas = {}
+    for clave, entradas in por_clave.items():
+        refs = en_master.get(clave, [])
+        if refs and len(refs) >= len(entradas):
+            for d in entradas:
+                usadas[id(d)] = refs
+    return usadas
+
+
+def nombres_ya_usados(pendientes, datos, ya_registradas):
+    """[(info, [N Ref])] de los pendientes que no tienen entrada libre pero si
+    una usada con su nombre: un archivo nuevo con el nombre de un documento
+    ya registrado. Sirve para decir por que quedo sin datos."""
+    resultado = []
+    for info in pendientes:
+        if buscar_dato_por_archivo(datos, info["proyecto"], info["archivo"], ya_registradas):
+            continue
+        refs = [r for d in datos
+                if d.get("archivo") == info["archivo"] and d.get("proyecto") == info["proyecto"]
+                and id(d) in ya_registradas for r in ya_registradas[id(d)]]
+        if refs:
+            resultado.append((info, sorted(set(refs))))
+    return resultado
 
 
 def total_sin_iva_items(items):
@@ -4271,9 +4672,11 @@ def sincronizar_registro_errores(ws_master, datos, pendientes=None, hoy=None,
     """
     if pendientes is None:
         pendientes, _omitidos = inventario_actual(ws_master)
+    ya_registradas = entradas_ya_registradas(datos, ws_master, ws_detalle)
     sin_datos = [
         info for info in pendientes
-        if not (buscar_dato_por_archivo(datos, info["proyecto"], info["archivo"]) or {}).get("items")
+        if not (buscar_dato_por_archivo(datos, info["proyecto"], info["archivo"],
+                                        ya_registradas) or {}).get("items")
     ]
     hallazgos, copias_exactas = validar_corpus(datos, archivos_sin_datos=sin_datos)
 
@@ -4589,8 +4992,7 @@ def _nombre_carpeta_publicado(req, proyectos):
         for tipo in ("ejecucion", "oferta"):
             for ruta in carpetas.get(tipo) or []:
                 nombre = re.split(r"[\\/]", str(ruta))[-1].strip()
-                m = re.match(r"^0*(\d+)[.\-_]", nombre)
-                if m and m.group(1) == req:
+                if _n_de_nombre_carpeta(nombre) == req:
                     return nombre
         if p.get("titulo"):
             return f"{req}. {p['titulo']}"
@@ -4607,11 +5009,10 @@ def carpeta_para_oc(raiz_docs, oc, proyectos=()):
     tag = str(proyecto.get("tag") or "").strip()
     subcarpetas = (sorted(h for h in raiz_docs.iterdir() if h.is_dir() and not h.name.startswith(("_", ".")))
                    if raiz_docs.is_dir() else [])
-    if req.isdigit():
-        req = str(int(req))
+    if req.isdigit() or re.fullmatch(r"\d{3,4}t", req, re.IGNORECASE):
+        req = str(int(req)) if req.isdigit() else req.lower()
         for h in subcarpetas:
-            m = re.match(r"^0*(\d+)[.\-_]", h.name)
-            if m and m.group(1) == req:
+            if _n_de_nombre_carpeta(h.name) == req:
                 return h, True
         nombre = _nombre_carpeta_publicado(req, proyectos)
         if nombre:
@@ -5303,6 +5704,44 @@ def actualizar_analisis_financiero(pais="CL"):
         return False
 
 
+def actualizar_intercambio(pais="CL"):
+    """PASO 12e (pedido del usuario, 2026-11-09): cada 'run' del Centro de
+    Costos termina con una vuelta del procesador del Intercambio
+    ('procesar.py --forzar'), para que lo recien registrado se vea en el
+    Portal («Proyectos en ejecucion», Planilla, estado.json) sin esperar la
+    vuelta de cada 5 minutos. Corre aparte (subproceso) porque el procesador es
+    otra herramienta con su propio candado: si ya hay una vuelta en curso,
+    espera a que termine (hasta 10 minutos, procesar.ESPERA_FORZADA_SEG). Solo Chile: el Intercambio no tiene datos
+    de Peru. Si falla, no aborta el run, solo advierte."""
+    if pais != "CL":
+        print(f"  [INFO] El Intercambio solo publica datos de Chile -- paso omitido para {pais}.")
+        return False
+    if os.environ.get(VARIABLE_SIN_INTERCAMBIO) == "1":
+        print("  [INFO] Omitido: quien llamo este run corre el procesador despues.")
+        return False
+    if not PROCESADOR_INTERCAMBIO.exists():
+        print(f"  [WARN] No existe {PROCESADOR_INTERCAMBIO}, se omite este paso.")
+        return False
+    try:
+        proceso = subprocess.run(
+            [sys.executable, str(PROCESADOR_INTERCAMBIO), "--forzar"],
+            cwd=str(PROCESADOR_INTERCAMBIO.parent), capture_output=True, text=True,
+            encoding="utf-8", errors="replace",
+        )
+    except OSError as e:
+        print(f"  [WARN] No se pudo correr el procesador del Intercambio ({e}).")
+        return False
+    salida = ((proceso.stdout or "") + (proceso.stderr or "")).rstrip()
+    for linea in salida.splitlines():
+        print(f"  {linea}")
+    if proceso.returncode != 0:
+        print(f"  [WARN] El procesador del Intercambio termino con codigo {proceso.returncode}. "
+              "El Centro de Costos si quedo guardado; correr 'py -3.14 procesar.py --forzar' "
+              "en Sistema Intercambio despues.")
+        return False
+    return True
+
+
 # --- MAIN ---------------------------------------------------------------------
 
 def _imprimir_lista_truncada(items, formatear, limite=15):
@@ -5650,10 +6089,17 @@ def main(pais="CL"):
     # bloqueado main() hacia 'return' antes de llegar al informe y la corrida
     # terminaba sin reportar un solo hallazgo. Validar aca cierra las dos.
     _paso("PASO 5B", "Validar documentos (antes de escribir)")
+    ya_registradas = entradas_ya_registradas(datos_json, ws_master, ws_detalle)
     sin_datos_en_json = [
         info for info in pendientes
-        if buscar_dato_por_archivo(datos_json, info["proyecto"], info["archivo"]) is None
+        if buscar_dato_por_archivo(datos_json, info["proyecto"], info["archivo"],
+                                   ya_registradas) is None
     ]
+    nombre_usado = {}
+    for info, refs in nombres_ya_usados(pendientes, datos_json, ya_registradas):
+        nombre_usado[clave_documento(info["proyecto"], info["archivo"])] = refs
+        print(f"  [WARN] {info['proyecto']}\\{info['archivo']}: ese nombre ya es de "
+              f"{', '.join(refs)}; no se reusan sus datos (falta leer este archivo).")
     hallazgos, copias_exactas = validar_corpus(datos_json, archivos_sin_datos=sin_datos_en_json)
     registro_errores = cargar_registro_errores()
     nuevos_hallazgos, reabiertos, desaparecidos = fusionar_hallazgos(registro_errores, hallazgos)
@@ -5710,12 +6156,19 @@ def main(pais="CL"):
     reconciliacion_actualizada = False
     for info in pendientes:
         clave = clave_documento(info["proyecto"], info["archivo"])
-        dato = buscar_dato_por_archivo(datos_json, info["proyecto"], info["archivo"])
+        dato = buscar_dato_por_archivo(datos_json, info["proyecto"], info["archivo"],
+                                       ya_registradas)
         if not dato:
+            refs_usadas = nombre_usado.get(clave)
             limitaciones.append({
                 "archivo": info["archivo"], "proyecto": info["proyecto"],
-                "detalle": "No se encontraron datos extraidos en el JSON para este archivo.",
-                "accion": "Agregar manualmente los datos (con items) al JSON y re-ejecutar.",
+                "detalle": (f"El nombre ya es de {', '.join(refs_usadas)} (registrado): sus datos "
+                            f"no sirven para este archivo." if refs_usadas else
+                            "No se encontraron datos extraidos en el JSON para este archivo."),
+                "accion": ("Renombrar el archivo, leerlo y agregar su entrada con el nombre nuevo; "
+                           "si es una copia del ya registrado, moverlo a Duplicados/."
+                           if refs_usadas else
+                           "Agregar manualmente los datos (con items) al JSON y re-ejecutar."),
             })
             print(f"  [WARN] Sin datos para: {info['proyecto']}\\{info['archivo']}")
             continue
@@ -5930,6 +6383,9 @@ def main(pais="CL"):
 
     _paso("PASO 12d", "Actualizar Análisis Financiero")
     actualizar_analisis_financiero(pais=pais)
+
+    _paso("PASO 12e", "Actualizar Intercambio (procesador)")
+    actualizar_intercambio(pais=pais)
 
     _paso("PASO 13", "Verificaciones aritmeticas (sobre todo el JSON)")
     inconsistencias = verificar_aritmetica(datos_json)

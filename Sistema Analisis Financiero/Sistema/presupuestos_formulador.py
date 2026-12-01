@@ -84,6 +84,7 @@ RAIZ_SISTEMA_INTERCAMBIO = RAIZ_FINANZAS / "Sistema Intercambio"
 if str(RAIZ_SISTEMA_INTERCAMBIO) not in sys.path:
     sys.path.insert(0, str(RAIZ_SISTEMA_INTERCAMBIO))
 import intercambio  # noqa: E402
+import mismo_proyecto  # noqa: E402
 
 import ubicacion  # noqa: E402
 
@@ -141,6 +142,8 @@ CATEGORIAS = tuple(COLUMNA_POR_CATEGORIA)
 CLAVE_VENTA = "Monto de Venta"
 COLUMNA_VENTA = "Monto de Venta (sin IVA)"
 COLUMNA_REQ = "N° Requerimiento"
+COLUMNA_APODO = "Apodo"
+LARGO_APODO = 60
 COLUMNAS_INTERCAMBIO = {**COLUMNA_POR_CATEGORIA, CLAVE_VENTA: COLUMNA_VENTA}
 # Lo que escribe el tablero: clave del mensaje -> (columna de "Proyectos",
 # tipo de valor). Costos y venta usan la misma clave que el Formulador: así
@@ -155,6 +158,10 @@ CAMPOS_TABLERO = {
     **{c: (col, "pesos") for c, col in COLUMNA_POR_CATEGORIA.items()},
     "Mano de Obra Real": ("Mano de Obra Real", "pesos"),
     COLUMNA_REQ: (COLUMNA_REQ, "entero"),
+    # 2026-11-09 (pedido del usuario): el nombre que se ve, editable desde el
+    # Seguimiento del Portal y desde el Formulador. Solo el apodo: el
+    # «Nombre del proyecto» y la Planilla no cambian.
+    COLUMNA_APODO: (COLUMNA_APODO, "texto"),
 }
 # Toda columna que puede escribir este canal, venga de donde venga el envío.
 COLUMNAS_ESCRIBIBLES = {clave: columna for clave, (columna, _) in CAMPOS_TABLERO.items()}
@@ -220,8 +227,28 @@ def _pesos(valor) -> str:
     return "(vacío)" if valor is None else f"«{valor}»"
 
 
+# Siglas que el TAG tuvo antes de ser el N° de la Planilla (2026-11-05). Un
+# Formulador o un Portal que guardo la sigla vieja sigue cayendo en su proyecto.
+TAGS_ANTIGUOS = {
+    "UML1": "280", "FQYQ": "40", "CCHI": "175", "CVAL": "270", "CREM": "31",
+    "FCH2": "259", "FCH1": "261", "CATE": "250", "USAC": "286", "QUIM": "327",
+    "FUGQ": "320", "LLAY": "296", "LLYC": "296", "KPH2": "289", "KEYP": "289",
+    "UARE": "314", "LICA": "284", "H2GN": "281", "QUOS": "303",
+}
+
+
+def _etiqueta(tag, nombre, apodo) -> str:
+    """Espejo de analisis_financiero.etiqueta_proyecto (este módulo no lo importa)."""
+    texto = str(apodo or "").strip() or str(nombre or "").strip()
+    tag = str(tag or "").strip()
+    return f"{tag} - {texto}" if tag and texto else (tag or texto)
+
+
 def normalizar_tag(tag) -> str:
-    return str(tag or "").strip().upper()
+    if isinstance(tag, float) and tag.is_integer():
+        tag = int(tag)
+    t = str(tag if tag is not None else "").strip().upper()
+    return TAGS_ANTIGUOS.get(t, t)
 
 
 def _legible(clave: str, valor) -> str:
@@ -231,6 +258,8 @@ def _legible(clave: str, valor) -> str:
     valor = _normalizar(clave, valor)
     if valor is None:
         return "(vacío)"
+    if tipo == "texto":
+        return f"«{valor}»"
     if isinstance(valor, float) and tipo == "fraccion":
         return f"{valor * 100:.1f}".replace(".", ",") + " %"
     if isinstance(valor, float) and tipo == "entero":
@@ -245,6 +274,9 @@ def _normalizar(clave: str, valor):
     número (float) o 'AAAA-MM-DD' para las fechas. Vacío -> None. Un texto
     que no es número ni fecha se devuelve tal cual: cuenta como valor
     escrito a mano."""
+    if TIPO_DE_CAMPO.get(clave) == "texto":
+        texto = " ".join(str(valor if valor is not None else "").split())
+        return texto or None
     if TIPO_DE_CAMPO.get(clave) == "fecha":
         if valor is None or (isinstance(valor, str) and not valor.strip()):
             return None
@@ -279,6 +311,8 @@ def _valor_celda(clave: str, valor):
     tipo = TIPO_DE_CAMPO.get(clave, "pesos")
     if valor is None:
         return None
+    if tipo == "texto":
+        return _normalizar(clave, valor)
     if tipo == "fecha":
         return datetime.strptime(valor, "%Y-%m-%d")
     if tipo == "fraccion":
@@ -384,6 +418,11 @@ def validar_datos(mensaje: dict) -> list[str]:
             errores.append(f"campo desconocido: {clave}")
         elif valor is None:
             continue
+        elif tipo == "texto":
+            if not isinstance(valor, str):
+                errores.append(f"{clave}: debe ser un texto")
+            elif len(valor.strip()) > LARGO_APODO:
+                errores.append(f"{clave}: hasta {LARGO_APODO} letras")
         elif tipo == "fecha":
             try:
                 datetime.strptime(str(valor), "%Y-%m-%d")
@@ -418,7 +457,9 @@ def valores_mensaje(mensaje: dict) -> dict:
         salida = {}
         for clave, valor in mensaje["valores"].items():
             tipo = TIPO_DE_CAMPO[clave]
-            if valor is None or tipo == "fecha":
+            if tipo == "texto":
+                salida[clave] = _normalizar(clave, valor)
+            elif valor is None or tipo == "fecha":
                 salida[clave] = valor
             elif tipo == "fraccion":
                 salida[clave] = float(valor)
@@ -464,7 +505,19 @@ def valores_actuales(ws, fila: int, columnas: dict) -> dict:
             for c, col in COLUMNAS_ESCRIBIBLES.items() if col in columnas}
 
 
-def planificar(mensajes: list[dict], filas_por_tag: dict, actuales_por_tag: dict, estado: dict) -> list[dict]:
+def req_del_mensaje(mensaje: dict) -> str | None:
+    """El N° de la Planilla del que habla el envío: el que escribe un ingreso
+    del tablero, el ``proyecto.req`` de una venta o presupuesto, o el N° de
+    adelante del código de su oferta («280. UMAG - …»)."""
+    if mensaje.get("tipo") == TIPO_DATOS:
+        valor = (mensaje.get("valores") or {}).get(COLUMNA_REQ)
+        return mismo_proyecto._req(valor)
+    req = mismo_proyecto._req((mensaje.get("proyecto") or {}).get("req"))
+    return req or mismo_proyecto.req_de_carpeta((mensaje.get("fuente") or {}).get("codigo"))
+
+
+def planificar(mensajes: list[dict], filas_por_tag: dict, actuales_por_tag: dict, estado: dict,
+               nombres_por_tag: dict | None = None, carpetas_cc: list[dict] | None = None) -> list[dict]:
     """Una decisión por mensaje ('aplicar', 'crear', 'sin-cambios',
     'pendiente', 'reemplazado' o 'rechazado'). Función pura: no escribe
     nada. 'mensajes' viene ordenado por fecha de envío y se decide en ese
@@ -472,7 +525,15 @@ def planificar(mensajes: list[dict], filas_por_tag: dict, actuales_por_tag: dict
     ingreso del tablero ve lo que acaba de aplicar otro). De varios del
     Formulador del mismo tipo para el mismo TAG solo cuenta el último (un
     presupuesto y una venta del mismo TAG son independientes: escriben
-    columnas distintas); los del tablero se aplican todos."""
+    columnas distintas); los del tablero se aplican todos.
+
+    nombres_por_tag y carpetas_cc (las carpetas del Centro de Costos de Chile,
+    centro-costos-carpetas): un envío del N° X a una ficha que es otro
+    proyecto, porque cada uno tiene su carpeta (mismo_proyecto), queda
+    pendiente. Caso real del 2026-11-02: el presupuesto del 280 «UMAG -
+    Conexión y PH Lab 1» pisó los proyectados de la ficha UMAG, que es «UMAG
+    Linea de H2»."""
+    nombres_por_tag = {normalizar_tag(t): n for t, n in (nombres_por_tag or {}).items()}
     decisiones = []
     vigentes = []
     ultimo: dict[tuple[str, str], dict] = {}
@@ -499,14 +560,43 @@ def planificar(mensajes: list[dict], filas_por_tag: dict, actuales_por_tag: dict
                 "detalle": [f"Llegó un envío más reciente para {tag} ({fuente_legible(ultimo[(tag, tipo)])})."],
             })
             continue
+        otro = _otro_proyecto(mensaje, tag, filas, nombres_por_tag, carpetas_cc, estado)
+        if otro:
+            decisiones.append(otro)
+            continue
         decidir = _decidir_datos if tipo == TIPO_DATOS else _decidir
         d = decidir(mensaje, tag, filas, actuales, estado)
+        if d["accion"] == "crear":
+            nombres_por_tag[tag] = d.get("nombre")
         decisiones.append(d)
         if d["accion"] in ("aplicar", "crear"):
             filas.setdefault(tag, None)
             for clave, _antes, despues in d["cambios"]:
                 actuales.setdefault(tag, {})[clave] = despues
     return decisiones
+
+
+def _otro_proyecto(mensaje, tag, filas_por_tag, nombres_por_tag, carpetas_cc, estado) -> dict | None:
+    """La decisión 'pendiente' si el envío es de un N° que tiene su carpeta en
+    el Centro de Costos y la ficha 'tag' tiene otra con facturas; si no, None.
+    Un 'confirmar' por consola lo deja pasar (la persona sabe que es el mismo)."""
+    if not carpetas_cc or mensaje["id"] in estado.get("confirmados", []):
+        return None
+    req = req_del_mensaje(mensaje)
+    if not req:
+        return None
+    nombre = nombres_por_tag.get(tag)
+    if nombre is None and tag not in filas_por_tag and mensaje["proyecto"].get("crear"):
+        nombre = mensaje["proyecto"].get("nombre")
+    ajena = mismo_proyecto.carpeta_ajena(nombre, req, carpetas_cc)
+    if not ajena:
+        return None
+    return {"mensaje": mensaje, "accion": "pendiente", "tag": tag, "costos": {}, "detalle": [
+        mismo_proyecto.motivo(tag, nombre, req, ajena),
+        f"No se aplica a {tag}: descártalo (driver.py intercambio descartar {mensaje['id']}) y vuelve a "
+        f"enviarlo eligiendo la ficha del N° {req}. Si de verdad son el mismo proyecto: "
+        f"driver.py intercambio confirmar {mensaje['id']}.",
+    ]}
 
 
 def _decidir_datos(mensaje, tag, filas_por_tag, actuales_por_tag, estado) -> dict:
@@ -804,6 +894,9 @@ def publicar_catalogo(raiz_intercambio: Path, proyectos_af: list[dict], estado: 
         venta = _numero(p.get("venta"))
         proyectos.append({
             "tag": p["tag"], "nombre": _json_simple(p.get("nombre")),
+            # «270 - Caldera Valdivia»: como lo muestran los tableros y menús.
+            "apodo": _json_simple(p.get("apodo")),
+            "etiqueta": _etiqueta(p["tag"], p.get("nombre"), p.get("apodo")),
             "cliente": _json_simple(p.get("cliente")), "categoria": _json_simple(p.get("categoria")),
             "avance": _json_simple(p.get("avance")),
             "proyectados": {c: _json_simple(_numero(p["proyectados"].get(c))) for c in CATEGORIAS},
@@ -923,10 +1016,38 @@ def _palabras(texto) -> set:
     return {w for w in re.split(r"[^a-z0-9]+", plano) if len(w) >= 3 and not w.isdigit() and w not in _COMUNES}
 
 
+def _numero_de(item: dict) -> str:
+    """N° de la Planilla de una formulación: su vínculo, o el del código («303. Cotización Osorno»)."""
+    d = item["datos"]
+    req = (d.get("vinculos") or {}).get("requerimiento")
+    req = req.get("numero") if isinstance(req, dict) else req
+    texto = str(req if req is not None else "").strip()
+    if texto.endswith(".0"):
+        texto = texto[:-2]
+    if texto.isdigit() and int(texto) > 0:
+        return str(int(texto))
+    m = re.match(r"^\s*0*(\d+)\s*[.\-_]", str(d.get("codigo") or ""))
+    return m.group(1) if m else ""
+
+
+def _ficha_del_numero(numero: str, proyectos_af: list[dict]) -> str:
+    """La ficha del Análisis Financiero que lleva ese N°, como TAG o en «N° Requerimiento»."""
+    for p in proyectos_af:
+        if normalizar_tag(p.get("tag")) == numero or str(p.get("req") or "").strip().lstrip("0") == numero:
+            return normalizar_tag(p.get("tag"))
+    return ""
+
+
 def sugerir_tag(item: dict, proyectos_af: list[dict]) -> str:
     """TAG del Análisis Financiero más parecido (título y cliente), si hay uno
-    claro. La misma idea que usa el Formulador al enviar costos."""
+    claro. La misma idea que usa el Formulador al enviar costos. Desde el
+    2026-11-05 el TAG es el N° de la Planilla: si el código de la formulación
+    lleva N° («303. Cotización Osorno») gana la ficha con ese TAG o ese N° de
+    requerimiento, y sin ficha se sugiere el N° mismo (ficha nueva)."""
     d = item["datos"]
+    numero = _numero_de(item)
+    if numero:
+        return _ficha_del_numero(numero, proyectos_af) or numero
     mias = _palabras(f"{d.get('titulo')} {d.get('cliente')}")
     if not mias:
         return ""
@@ -980,6 +1101,10 @@ def adjudicados_para_af(raiz_intercambio: Path, ruta_estado: Path = RUTA_ESTADO)
             continue
         costos = _costos_af(item)
         tag = _tag_de(item, estado)
+        # La ficha que lleva el N° manda sobre el TAG que la formulación recuerda (2026-11-18): el Formulador
+        # unió «314. UA Reactor» con CANT y «312. Casinos UV» con JUNJ por palabras parecidas.
+        numero = _numero_de(item)
+        tag = (_ficha_del_numero(numero, proyectos_af) if numero else "") or tag
         fila = {"item": item, "costos": costos, "tag": tag, "sugerido": "", "proyectados": None, "detalle": ""}
         if costos is None:
             fila.update(accion="sin-resumen", detalle="lo guardó una versión anterior del Formulador: ábrelo y guárdalo de nuevo")

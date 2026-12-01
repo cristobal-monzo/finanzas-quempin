@@ -7,10 +7,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flujo de Caja — QUEMPIN</title>
-<link rel="icon" type="image/png" href="__FC_LOGO__">
+<link rel="icon" type="image/png" href="__MARCA_LOGO__">
 <style>
-__FC_FUENTES__
+__MARCA_FUENTES__
 
+  /* La barra de desplazamiento de la ventana es del <html>, no de
+     .viz-root: sin esto queda clara en modo oscuro. */
+  html { color-scheme: light dark; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  html[data-theme="light"] { color-scheme: light; }
   .viz-root {
     color-scheme: light;
     --surface-1:      #fcfcfb;
@@ -386,6 +391,14 @@ __FC_FUENTES__
   /* Separador de mes (2026-10-16): con la tabla ordenada por fecha, cada mes abre con su total. */
   #tMovs > tbody > tr.fc-mes-sep > td { background: var(--surface-1); font-weight: 700; color: var(--text-primary); padding: 9px 8px; border-bottom: 1px solid var(--baseline); }
   #tMovs > tbody > tr.fc-mes-sep > td span { font-weight: 400; color: var(--text-secondary); margin-left: 10px; }
+  /* Sin desplazamiento horizontal (pedido del usuario 2026-11-25): entre el
+     teléfono y el escritorio, encabezados en dos líneas y menos relleno. */
+  @media (min-width: 641px) and (max-width: 900px) {
+    table.viz-table { font-size: 12px; }
+    table.viz-table > thead > tr > th { white-space: normal; padding: 8px 5px; letter-spacing: 0; }
+    table.viz-table > tbody > tr > td { padding-left: 5px; padding-right: 5px; }
+    #tMovs > tbody > tr > td:nth-child(3), #tMovs > tbody > tr > td:nth-child(6) { white-space: normal; }
+  }
   .fc-supuestos > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 28px; }
   .fc-supuestos > summary::-webkit-details-marker { display: none; }
   .fc-supuestos > summary::before { content: '▸'; font-size: 12px; color: var(--brand-orange-ink); }
@@ -435,7 +448,7 @@ __FC_FUENTES__
 
 <div class="viz-gate" id="pwGate">
   <form class="viz-gate-card" id="pwForm">
-    <img src="__FC_LOGO__" alt="QUEMPIN">
+    <img src="__MARCA_LOGO__" alt="QUEMPIN">
     <h2>Flujo de Caja</h2>
     <p class="hint">Acceso restringido. Ingresa la contraseña para ver los datos.</p>
     <input id="pwInput" type="password" placeholder="Contraseña" autocomplete="off" autocapitalize="off" />
@@ -448,7 +461,7 @@ __FC_FUENTES__
   <header class="viz-header">
     <div class="viz-container">
       <div class="viz-logo">
-        <img src="__FC_LOGO__" alt="QUEMPIN">
+        <img src="__MARCA_LOGO__" alt="QUEMPIN">
         <div class="viz-wordmark">QUEMP<span class="in">IN</span></div>
       </div>
       <div class="viz-titleblock">
@@ -503,7 +516,7 @@ __FC_FUENTES__
       <p class="sub">Hacia atrás, lo pagado según Centro de Costos y las ventas que se dan por cobradas. Hacia adelante, lo comprometido y lo estimado. Abajo, el saldo acumulado desde el mes en curso.</p>
       <div class="fc-saldo">
         <label for="optSaldo">Saldo de caja al inicio de <span id="optSaldoMes"></span></label>
-        <input id="optSaldo" type="text" inputmode="numeric" autocomplete="off" aria-describedby="optSaldoNota">
+        <input id="optSaldo" type="text" inputmode="numeric" data-num="entero" autocomplete="off" aria-describedby="optSaldoNota">
         <button type="button" id="optSaldoVolver" hidden>Volver al del archivo</button>
         <span id="optSaldoNota"></span>
       </div>

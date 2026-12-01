@@ -31,15 +31,25 @@ from pathlib import Path
 HORARIO = {"dias": (0, 1, 2, 3, 4), "desde": 8.5, "hasta": 19}   # lunes=0 en Python
 DETENIDO_HORAS_HABILES = 4
 
+# Un envio que espera mas de una semana habil sube a 'alto' (2026-11-09): habia
+# 13 sugerencias para la Planilla esperando desde hacia 20 dias, informadas
+# igual que una de hoy.
+ESTANCADO_DIAS_HABILES = 5
+
 # Que hacer con lo que espera en el buzon de cada herramienta.
 ACCION_BUZON = {
-    "planilla-requerimientos": ("sugerencia(s) para la Planilla de Ingreso",
-                                "revisarlas con /Sugerencias_Requerimientos"),
+    "planilla-requerimientos": ("envio(s) para la Planilla de Ingreso",
+                                "las sugerencias: /Sugerencias_Requerimientos; lo ingresado en el Portal "
+                                "pasa solo al Excel en 10 minutos"),
     "sistema-quempin": ("envio(s) para Sistema QUEMPIN (borradores de cotizacion o registros)",
                         "abrir Sistema QUEMPIN: los toma al iniciar"),
     "analisis-financiero": ("envio(s) al Analisis Financiero",
                             "se aplican en el run del AF; los que piden decision: "
                             "'Registro_Analisis_Financiero/driver.py intercambio'"),
+    "mejora-continua": ("observacion(es) del equipo desde el Portal",
+                        "revisarlas con /Observaciones_Portal"),
+    "procesador": ("pedido(s) de actualizar datos desde el Portal",
+                   "se atienden solos en minutos; si siguen ahi, revisar la tarea «Pedidos al procesador QUEMPIN»"),
 }
 
 
@@ -65,6 +75,16 @@ def minutos_habiles(desde: datetime, hasta: datetime, horario=HORARIO) -> int:
                 total += (b - a).total_seconds() / 60
         dia += timedelta(days=1)
     return round(total)
+
+
+def dias_habiles(desde: datetime, hasta: datetime, horario=HORARIO) -> int:
+    """Dias habiles completos entre dos fechas (sin contar el dia de 'desde')."""
+    dia, total = desde.date(), 0
+    while dia < hasta.date():
+        dia += timedelta(days=1)
+        if dia.weekday() in horario["dias"]:
+            total += 1
+    return total
 
 
 def _leer_datos(raiz: Path, nombre: str):
@@ -112,9 +132,16 @@ def desde_estado(estado: dict | None, ahora: datetime) -> list[Pendiente]:
         if not n:
             continue
         que, accion = ACCION_BUZON.get(destino, (f"mensaje(s) para {destino}", ""))
+        autos = int((info or {}).get("automaticos") or 0)
+        if autos:
+            que += f" ({autos} enviados solos por el Portal al ver un error)"
         antiguo = _fecha_local((info or {}).get("masAntiguo"))
         desde = f", el mas antiguo del {antiguo:%d-%m}" if antiguo else ""
-        salida.append(Pendiente("medio", f"{n} {que} esperan{desde}.", accion))
+        dias = dias_habiles(antiguo, ahora) if antiguo else 0
+        if dias > ESTANCADO_DIAS_HABILES:
+            salida.append(Pendiente("alto", f"{n} {que} esperan{desde} ({dias} dias habiles: estancado).", accion))
+        else:
+            salida.append(Pendiente("medio", f"{n} {que} esperan{desde}.", accion))
     return salida
 
 
@@ -136,6 +163,19 @@ def sin_requerimiento(af: dict | None, documentos: dict | None) -> list[Pendient
         salida.append(Pendiente(
             "medio", f"{len(sin)} de {len(cot)} cotizacion(es) de Chile sin N° de requerimiento.",
             "Sistema QUEMPIN propone el N° al editarlas («Usar este N°»); las ventas directas no lo llevan"))
+    return salida
+
+
+def desde_cruce(proyectos: dict | None) -> list[Pendiente]:
+    """Los conflictos del registro de proyectos (proyectos.py): un N° con dos
+    TAG, o una ficha del AF que es otro proyecto (cada uno con su carpeta del
+    Centro de Costos, 2026-11-03: UMAG y el 280)."""
+    salida = []
+    for c in (proyectos or {}).get("conflictos") or []:
+        if isinstance(c, dict) and c.get("detalle"):
+            salida.append(Pendiente("medio", f"Proyectos · N° {c.get('req')}: {c['detalle']}",
+                                    "corregir el N° Requerimiento de la ficha en «Ingresar datos» del tablero del AF "
+                                    "o el TAG elegido en el Formulador"))
     return salida
 
 
@@ -172,6 +212,7 @@ def pendientes(raiz_intercambio: Path | None, extras: list[Pendiente] = (), ahor
         base += sin_requerimiento(_leer_datos(raiz_intercambio, "analisis-financiero"),
                                   _leer_datos(raiz_intercambio, "documentos-comerciales"))
         base += desde_licitaciones(_leer_datos(raiz_intercambio, "licitaciones"))
+        base += desde_cruce(_leer_datos(raiz_intercambio, "proyectos"))
     todos = base + list(extras)
     return sorted(todos, key=lambda p: 0 if p.nivel == "alto" else 1)
 

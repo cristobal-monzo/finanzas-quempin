@@ -32,12 +32,18 @@ del proyecto y expone dos comandos seguros de invocar desde un agente:
             Visualizador Web/template.html (versionado, sin datos). No
             modifica el Excel. Ver Visualizador Web/CLAUDE.md.
 
+  vista     → PNG de cada pagina de un archivo con una cuadricula 0.0-1.0,
+            para leer donde empieza y termina cada factura antes de 'separar'.
+
   separar   → Para un archivo PENDIENTE (sin registrar todavia) que trae mas
-            de 1 documento tributario distinto en el mismo encuadre (ej. 2-3
-            boletas fotografiadas juntas): genera '--cantidad' copias
-            identicas del archivo ('<nombre>_1.<ext>', '<nombre>_2.<ext>',
-            ...), respalda el original en Excel/Respaldos/<Mes Año>/ y lo
-            borra de la carpeta compartida. No toca el Excel ni
+            de 1 documento tributario distinto (ej. 2-3 boletas fotografiadas
+            juntas, o un PDF con varias facturas): con un '--recorte' por
+            factura (pedido del usuario, 2026-11-25) genera
+            '<nombre>_1.<ext>', '<nombre>_2.<ext>', ... cada uno SOLO con su
+            factura ('pagina:x0,y0,x1,y1' en fracciones; 'pagina' sola = la
+            pagina entera). '--cantidad N' queda para lo que no se puede
+            encuadrar: N copias completas. En ambos casos respalda el original
+            en Excel/Respaldos/<Mes Año>/ y lo borra de la carpeta compartida. No toca el Excel ni
             datos_extraidos.json -- despues de correrlo hay que agregar una
             entrada propia al JSON por cada copia nueva (paso 2 del skill),
             tratando cada una como un pendiente independiente.
@@ -69,6 +75,8 @@ Uso:
   python driver.py confirmar --todos
   python driver.py confirmar UMAG-014 CFLI-002
   python driver.py visualizador
+  python driver.py vista --proyecto "UMAG" --archivo "Facturas.pdf"
+  python driver.py separar --proyecto "UMAG" --archivo "Facturas.pdf" --recorte 1:0,0,1,0.5 --recorte 1:0,0.5,1,1
   python driver.py separar --proyecto "UMAG" --archivo "IMG_1234.jpg" --cantidad 3
   python driver.py eliminar UMAG-042
   python driver.py eliminar UMAG-042 --aplicar
@@ -76,6 +84,7 @@ Uso:
   python driver.py separar-registrado --plan pedido.json --aplicar
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -106,6 +115,78 @@ def _imprimir_lista_truncada(items, formatear, limite=15):
     restantes = len(items) - limite
     if restantes > 0:
         print(f"  ... y {restantes} más.")
+
+
+def rendiciones_publicadas():
+    """Las rendiciones del Portal que el procesador dejó en las carpetas (publicado/rendiciones.json, 2026-11-18),
+    o [] si el intercambio no está sincronizado. Solo lee."""
+    import json
+    try:
+        with acc._modulo_hermano_fresco(acc.RAIZ_MODULO.parent / "Sistema Intercambio", "ubicacion") as ubicacion:
+            raiz = ubicacion.ubicar_intercambio(acc.RAIZ_MODULO)
+        with open(Path(raiz) / "publicado" / "rendiciones.json", encoding="utf-8") as f:
+            return ((json.load(f).get("datos") or {}).get("rendiciones")) or []
+    except (Exception, SystemExit):
+        return []
+
+
+def _clave_nombre(s):
+    import unicodedata
+    return unicodedata.normalize("NFC", str(s or "")).strip().casefold()
+
+
+def dato_de_rendicion(rendiciones, pais, proyecto, archivo):
+    """Lo que una persona revisó en el Portal de un documento pendiente que llegó en una rendición: el documento
+    (tipo, numero, fecha DD-MM-AAAA, proveedor, rut, detalle, valor con impuestos) con 'rendicion' = número, deudor
+    y tipo de la rendición. None si el archivo no vino de una. Se busca por país, carpeta y nombre del archivo."""
+    p, a = _clave_nombre(proyecto), _clave_nombre(archivo)
+    for r in rendiciones or []:
+        for d in r.get("documentos") or []:
+            if d.get("pais") == pais and _clave_nombre(d.get("carpeta")) == p and _clave_nombre(d.get("archivo")) == a:
+                return dict(d, rendicion={c: r.get(c) for c in ("numero", "deudor", "tipo")})
+    return None
+
+
+def describir_dato_rendicion(d):
+    partes = [f"{d.get('tipo')} N° {d.get('numero')}", d.get("fecha"), d.get("detalle"), f"${int(d.get('valor') or 0):,}".replace(",", ".")]
+    if d.get("proveedor") or d.get("rut"):
+        partes.append(" ".join(x for x in (d.get("proveedor"), f"(RUT {d['rut']})" if d.get("rut") else "") if x))
+    r = d.get("rendicion") or {}
+    partes.append(f"rendición {r.get('numero')}" + (f" de {r['deudor']}" if r.get("deudor") else ""))
+    return " · ".join(str(x) for x in partes if x)
+
+
+def mostrar_datos_de_rendiciones(sin_datos, pais):
+    """Status: de los pendientes sin datos, los que llegaron en una rendición del Portal traen lo revisado allá."""
+    rendiciones = rendiciones_publicadas()
+    con_dato = []
+    for info in sin_datos:
+        d = dato_de_rendicion(rendiciones, pais, info["proyecto"], info["archivo"])
+        if d:
+            con_dato.append((info, d))
+    if con_dato:
+        print(f"\nDe esos, llegaron en una rendición del Portal (datos revisados por una persona): {len(con_dato)}")
+        _imprimir_lista_truncada(con_dato, lambda par: f"  - [{par[0]['proyecto']}] {par[0]['archivo']}: {describir_dato_rendicion(par[1])}",
+                                 limite=40)
+        print("  Usa estos datos en el Paso 2 (N°, fecha, tipo, proveedor, RUT, categoría y total); lee la foto solo para los ítems.")
+    return con_dato
+
+
+def cmd_rendiciones(pais="CL"):
+    """SOLO LECTURA: las rendiciones del Portal que llegaron a las carpetas, con sus documentos."""
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+    rendiciones = rendiciones_publicadas()
+    if not rendiciones:
+        print("No hay rendiciones publicadas (o la carpeta de intercambio no está sincronizada en este equipo).")
+        return 0
+    for r in rendiciones[:20]:
+        print(f"\nRendición {r.get('numero')} · {r.get('deudor') or 'sin deudor'} · {r.get('cantidad')} documento(s) · "
+              f"${int(r.get('total') or 0):,}".replace(",", ".") + f" · enviada {str(r.get('enviado') or '')[:10]}")
+        for d in r.get("documentos") or []:
+            if d.get("pais") != pais:
+                continue
+            print(f"  - [{d.get('carpeta')}] {d.get('archivo')}: {describir_dato_rendicion(dict(d, rendicion={}))}")
+    return 0
 
 
 def mostrar_preview_renombrados(filas_master, reconciliacion):
@@ -223,18 +304,37 @@ def cmd_status(pais="CL"):
     print(f"  En el libro o por escribir: {len(entradas_oc)} | nuevas por traer: {len(ocs_por_traer)}")
     datos_json = datos_json + entradas_oc
 
+    # Las entradas cuyo documento ya esta en Master no se le dan a un archivo
+    # nuevo con el mismo nombre (mismo criterio que 'run', PASO 5B).
+    ya_registradas = (acc.entradas_ya_registradas(datos_json, ws_master, wb["Detalle"]
+                                                  if "Detalle" in wb.sheetnames else None)
+                      if ws_master is not None else {})
     sin_datos = []
     for info in pendientes:
-        dato = acc.buscar_dato_por_archivo(datos_json, info["proyecto"], info["archivo"])
+        dato = acc.buscar_dato_por_archivo(datos_json, info["proyecto"], info["archivo"],
+                                           ya_registradas)
         if not dato or not dato.get("items"):
             sin_datos.append(info)
 
     print(f"\nPendientes SIN datos (o sin items) en el JSON (bloquean el registro): {len(sin_datos)}")
     _imprimir_lista_truncada(sin_datos, lambda info: f"  - [{info['proyecto']}] {info['archivo']}")
+    if sin_datos:
+        mostrar_datos_de_rendiciones(sin_datos, pais)
+
+    usados = acc.nombres_ya_usados(pendientes, datos_json, ya_registradas)
+    if usados:
+        print(f"\nDe ellos, archivos NUEVOS con el nombre de un documento ya registrado: {len(usados)}")
+        _imprimir_lista_truncada(
+            usados,
+            lambda par: f"  - [{par[0]['proyecto']}] {par[0]['archivo']}: el nombre ya es de "
+                        f"{', '.join(par[1])}")
+        print("  Sus datos no se reusan. Renombra cada archivo, léelo y agrega su entrada con el "
+              "nombre nuevo (Paso 2); si es una copia del ya registrado, muévelo a Duplicados/.")
 
     mezclados = []
     for info in pendientes:
-        dato = acc.buscar_dato_por_archivo(datos_json, info["proyecto"], info["archivo"])
+        dato = acc.buscar_dato_por_archivo(datos_json, info["proyecto"], info["archivo"],
+                                           ya_registradas)
         if dato and dato.get("items") and acc.numeros_documento_combinados(dato.get("n_documento")):
             mezclados.append((info, dato))
     if mezclados:
@@ -314,7 +414,12 @@ def cmd_status(pais="CL"):
     return 0
 
 
-def cmd_run(pais="CL"):
+def cmd_run(args=(), pais="CL"):
+    """'--sin-intercambio' apaga el PASO 12e (la vuelta del procesador del
+    Intercambio): lo usa Actualizar_Finanzas, que corre el procesador mas
+    tarde, despues del Cotizador."""
+    if "--sin-intercambio" in args:
+        os.environ[acc.VARIABLE_SIN_INTERCAMBIO] = "1"
     acc.main(pais=pais)
     return 0
 
@@ -344,29 +449,82 @@ def _extraer_flag(argv, nombre):
     return valor, argv
 
 
+def _extraer_flags_repetidos(argv, nombre):
+    """Todos los valores de '--<nombre> V' (puede repetirse) y argv sin ellos."""
+    argv, valores = list(argv), []
+    while nombre in argv:
+        valor, argv = _extraer_flag(argv, nombre)
+        valores.append(valor)
+    return valores, argv
+
+
+USO_SEPARAR = ("Uso: python driver.py separar --proyecto <Proyecto> --archivo <archivo> "
+               "--recorte 1:x0,y0,x1,y1 --recorte 1:x0,y0,x1,y1 [...]\n"
+               "     (o --cantidad N: copias completas, solo si las facturas no se pueden encuadrar)")
+
+
 def cmd_separar(args, pais="CL"):
     acc.configurar_pais(pais)
     try:
         proyecto, resto = _extraer_flag(args, "--proyecto")
         archivo, resto = _extraer_flag(resto, "--archivo")
-        cantidad_str, resto = _extraer_flag(resto, "--cantidad")
-        cantidad = int(cantidad_str)
+        recortes, resto = _extraer_flags_repetidos(resto, "--recorte")
+        cantidad = None
+        if "--cantidad" in resto:
+            cantidad_str, resto = _extraer_flag(resto, "--cantidad")
+            cantidad = int(cantidad_str)
+        if recortes and cantidad is not None:
+            raise ValueError("Usa --recorte o --cantidad, no los dos")
+        if not recortes and cantidad is None:
+            raise ValueError("Falta --recorte (uno por factura) o --cantidad")
+        recortes = [acc.interpretar_recorte(r) for r in recortes]
     except ValueError as e:
         print(f"[ERROR] {e}")
-        print("Uso: python driver.py separar --proyecto <Proyecto> --archivo <archivo> --cantidad N")
+        print(USO_SEPARAR)
         return 2
 
     try:
-        destinos = acc.separar_documento_combinado(proyecto, archivo, cantidad)
+        if recortes:
+            destinos = acc.recortar_documento_combinado(proyecto, archivo, recortes)
+        else:
+            destinos = acc.separar_documento_combinado(proyecto, archivo, cantidad)
     except (ValueError, FileNotFoundError, FileExistsError) as e:
         print(f"[ERROR] {e}")
         return 1
 
-    print(f"[OK] '{archivo}' separado en {len(destinos)} archivo(s):")
+    modo = "recortado" if recortes else "copiado completo"
+    print(f"[OK] '{archivo}' separado en {len(destinos)} archivo(s) ({modo}); "
+          "el original quedo respaldado y se borro de la carpeta:")
     for destino in destinos:
-        print(f"  - {destino.name}")
-    print("Agrega una entrada propia en datos_extraidos.json por cada archivo de arriba "
-          "(mismo 'proyecto', 'archivo' = nombre nuevo) antes de correr 'run'.")
+        print(f"  - {destino}")
+    print("Abre cada archivo y revisa que traiga una sola factura completa. Despues agrega "
+          "una entrada propia en datos_extraidos.json por cada uno (mismo 'proyecto', "
+          "'archivo' = nombre nuevo) antes de correr 'run'.")
+    return 0
+
+
+def cmd_vista(args, pais="CL"):
+    """PNG con cuadricula 0.0-1.0 de cada pagina, para elegir los recortes."""
+    import tempfile
+    acc.configurar_pais(pais)
+    try:
+        proyecto, resto = _extraer_flag(args, "--proyecto")
+        archivo, resto = _extraer_flag(resto, "--archivo")
+        salida = Path(tempfile.gettempdir()) / "cc-vista-recortes"
+        if "--salida" in resto:
+            salida_str, resto = _extraer_flag(resto, "--salida")
+            salida = Path(salida_str)
+    except ValueError as e:
+        print(f"[ERROR] {e}")
+        print("Uso: python driver.py vista --proyecto <Proyecto> --archivo <archivo> [--salida DIR]")
+        return 2
+
+    ruta = acc.RAIZ_DOCS / proyecto / archivo
+    if not ruta.exists():
+        print(f"[ERROR] No existe: {ruta}")
+        return 1
+    for png in acc.vista_con_cuadricula(ruta, salida):
+        print(png)
     return 0
 
 
@@ -479,11 +637,11 @@ def cmd_visualizador(pais="CL"):
 
 def main():
     comandos = ("status", "run", "confirmar", "visualizador", "separar", "eliminar",
-                "separar-registrado")
+                "separar-registrado", "rendiciones", "vista")
     if len(sys.argv) < 2 or sys.argv[1] not in comandos:
-        print("Uso: python driver.py [status|run|confirmar [--todos|N_REF ...]|visualizador|"
-              "separar --proyecto P --archivo A --cantidad N|eliminar N_REF ... [--aplicar]|"
-              "separar-registrado --plan pedido.json [--aplicar]] [--pais CL|PE]")
+        print("Uso: python driver.py [status|rendiciones|run|confirmar [--todos|N_REF ...]|visualizador|"
+              "vista --proyecto P --archivo A|separar --proyecto P --archivo A --recorte R [--recorte R ...]|eliminar N_REF ... [--aplicar]|"
+              "separar-registrado --plan pedido.json [--aplicar]|run [--sin-intercambio]] [--pais CL|PE]")
         return 2
 
     comando = sys.argv[1]
@@ -497,11 +655,15 @@ def main():
         return cmd_visualizador(pais=pais)
     if comando == "separar":
         return cmd_separar(resto, pais=pais)
+    if comando == "vista":
+        return cmd_vista(resto, pais=pais)
     if comando == "eliminar":
         return cmd_eliminar(resto, pais=pais)
     if comando == "separar-registrado":
         return cmd_separar_registrado(resto, pais=pais)
-    return cmd_run(pais=pais)
+    if comando == "rendiciones":
+        return cmd_rendiciones(pais=pais)
+    return cmd_run(resto, pais=pais)
 
 
 if __name__ == "__main__":

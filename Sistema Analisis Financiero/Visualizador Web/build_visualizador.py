@@ -22,6 +22,7 @@ design.md para el diseno original.
 import importlib.util
 import io
 import json
+import re
 import sys
 from datetime import date, datetime
 from pathlib import Path
@@ -135,6 +136,8 @@ def _req(valor) -> str | None:
     if isinstance(valor, (int, float)):
         return str(int(valor)) if float(valor).is_integer() and valor > 0 else None
     texto = str(valor).strip()
+    if re.fullmatch(r"\d{3,4}t", texto, re.IGNORECASE):     # N° temporal «001t» (2026-11-09)
+        return texto.lower()
     return texto if texto.isdigit() else None
 
 
@@ -152,6 +155,13 @@ def leer_proyectos(ws_proyectos) -> list[dict]:
         p = {"fila": fila}
         p.update({clave: valores[encabezado] for encabezado, clave in CLAVE_POR_ENCABEZADO.items()})
         p["req"] = _req(ws_proyectos.cell(row=fila, column=col_req).value) if col_req else None
+        # Pedido del usuario (2026-11-05): el tablero muestra «270 - Caldera
+        # Valdivia» (TAG + apodo) en gráficos, tablas y menús; el nombre del
+        # Excel queda en 'nombre_proyecto'.
+        col_apodo = af.HEADERS_PROYECTOS.index("Apodo") + 1
+        p["apodo"] = ws_proyectos.cell(row=fila, column=col_apodo).value
+        p["nombre_proyecto"] = p["nombre"]
+        p["nombre"] = af.etiqueta_proyecto(p["tag"], p["nombre"], p["apodo"])
         proyectos.append(p)
     return proyectos
 
@@ -189,7 +199,7 @@ def sumar_costos_reales_por_bucket(ws_detalle, tag: str) -> dict:
     en el cache de la formula."""
     sumas = {"Materiales": 0.0, "Equipos": 0.0, "Otros": 0.0}
     for fila in range(2, ws_detalle.max_row + 1):
-        fila_tag = ws_detalle.cell(row=fila, column=1).value
+        fila_tag = af.tag_de_celda(ws_detalle.cell(row=fila, column=1).value)
         bucket = ws_detalle.cell(row=fila, column=3).value
         total = ws_detalle.cell(row=fila, column=4).value
         if fila_tag == tag and bucket in sumas and total is not None:
@@ -205,7 +215,7 @@ def leer_detalle_subcategorias(ws_detalle) -> dict[str, list[dict]]:
     Excel, aunque acá sea un literal y no una fórmula)."""
     filas_por_tag: dict[str, list[dict]] = {}
     for fila in range(2, ws_detalle.max_row + 1):
-        tag = ws_detalle.cell(row=fila, column=1).value
+        tag = af.tag_de_celda(ws_detalle.cell(row=fila, column=1).value)
         total = ws_detalle.cell(row=fila, column=4).value
         if not tag or total is None:
             continue
@@ -369,7 +379,7 @@ def calcular_categorias(kpis_proyectos_completos: list[dict]) -> list[dict]:
 # N° Requerimiento sale de la pestaña (pedido del usuario, 2026-10-05: «no
 # aporta»). El canal lo sigue aceptando: lo completan los envíos del
 # Formulador (`proyecto.req`) y un `datos-proyecto` que lo traiga.
-FUERA_DE_LA_PESTANA = {af.pf.COLUMNA_REQ}
+FUERA_DE_LA_PESTANA = {af.pf.COLUMNA_REQ, af.pf.COLUMNA_APODO}
 ROTULOS_INGRESO = {
     "% Avance": ("Avance y plazos", "% Avance"),
     "Fecha de inicio": ("Avance y plazos", "Inicio"),
