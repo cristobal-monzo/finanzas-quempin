@@ -51,7 +51,7 @@ const ESTILO_INCRUSTADO = [
   'html[data-en-portal="formulador"] .viz-header .viz-theme-toggle:hover { background: var(--gridline); }',
   // En un navegador que no abre la carpeta del equipo (el teléfono, 2026-11-18, pedido del usuario: lo que no se puede
   // hacer ahí ni siquiera aparece): lo que guarda a través del Portal o de la carpeta. «Ingresar datos» del Análisis
-  // Financiero, «Qué buscamos» de Oportunidades y «Llevar a un proyecto» del Cotizador.
+  // Financiero, «Qué buscamos» de Oportunidades y «Exportar a un proyecto» del Cotizador.
   'html[data-portal-solo-ver] #tabBtnIngreso, html[data-portal-solo-ver] [data-tab="tabBuscamos"],' +
     ' html[data-portal-solo-ver] #btnLlevarProyecto { display: none !important; }'
 ].join('\n');

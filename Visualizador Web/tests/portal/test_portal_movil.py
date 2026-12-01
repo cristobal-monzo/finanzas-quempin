@@ -250,7 +250,7 @@ def test_en_safari_de_iphone_tambien(navegador, sitio_movil):
 
 
 def test_en_el_telefono_las_herramientas_no_muestran_lo_que_guarda_por_la_carpeta(navegador, sitio_movil):
-    """«Ingresar datos» del Análisis Financiero, «Qué buscamos» de Oportunidades y «Llevar a un proyecto» del Cotizador
+    """«Ingresar datos» del Análisis Financiero, «Qué buscamos» de Oportunidades y «Exportar a un proyecto» del Cotizador
     guardan por la carpeta del equipo: en el teléfono la hoja que el Portal pone en cada herramienta los esconde. Los
     selectores existen en cada plantilla (si una cambia, esto avisa)."""
     for plantilla, pieza in (("Sistema Analisis Financiero", 'id="tabBtnIngreso"'),

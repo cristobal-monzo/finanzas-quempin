@@ -43,11 +43,29 @@ def test_backup_mas_reciente_devuelve_none_si_carpeta_vacia(tmp_path):
 def test_backup_mas_reciente_elige_el_de_mtime_mas_reciente(tmp_path):
     viejo = tmp_path / "Centro de Costos - backup 2026-07-16 1000.xlsx"
     nuevo = tmp_path / "Centro de Costos - backup 2026-07-17 1000.xlsx"
-    viejo.write_bytes(b"x")
+    _zip_valido(viejo)
     time.sleep(0.05)
-    nuevo.write_bytes(b"x")
+    _zip_valido(nuevo)
 
     assert acc.backup_mas_reciente(tmp_path) == nuevo
+
+
+def _zip_valido(ruta):
+    import zipfile
+    with zipfile.ZipFile(ruta, "w") as z:
+        z.writestr("x", "x")
+
+
+def test_backup_mas_reciente_salta_un_respaldo_danado(tmp_path):
+    """01-12-2026: un libro truncado por un corte quedó como el respaldo más
+    reciente y 'run' cayó con BadZipFile en el PASO 2B."""
+    sano = tmp_path / "Centro de Costos - backup 2026-11-30 1720.xlsx"
+    danado = tmp_path / "Centro de Costos - danado 2026-11-30 1721.xlsx"
+    _zip_valido(sano)
+    time.sleep(0.05)
+    danado.write_bytes(b"PK truncado")
+
+    assert acc.backup_mas_reciente(tmp_path) == sano
 
 
 # ── detectar_correcciones_manuales ───────────────────────────────────────

@@ -1033,13 +1033,16 @@ def _cotizacion(moneda="CLP"):
                  "ref": "", "categoria": "Equipos-Herramientas", "compra": "", "nRef": ""}]}
 
 
+JS_LL_CATS = "() => [...document.querySelectorAll('#llLineas .ll-cat')].map((s) => s.value)"
+
+
 JS_LL_GRUPOS = """() => Object.fromEntries([...document.querySelectorAll('#llLista .ll-grupo')].map((s) =>
     [s.querySelector('h3').textContent, [...s.querySelectorAll('.ll-item')].map((b) => b.dataset.clave)]))"""
 
 
 def _llevar(navegador, sitio, datos=None, cambiar=None, **kw):
     """El portal con la carpeta de prueba de «Proyectos en ejecución», el Cotizador abierto aquí dentro y su carrito
-    recién mandado con «Llevar a un proyecto…»: el diálogo ya muestra los proyectos."""
+    recién mandado con «Exportar a un proyecto…»: el diálogo ya muestra los proyectos."""
     pagina, errores = _abrir_portal(navegador, sitio, **kw)
     if not pagina.evaluate("typeof showDirectoryPicker === 'function'"):
         pagina.context.close()

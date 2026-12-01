@@ -38,7 +38,7 @@ Partido el 2026-11-18 (fase B de `docs/plans/2026-11-18-mejoras-portal.md`; ante
 | Rendiciones (`rendiciones`): fotos de boletas → tabla → PDF y Centro de Costos | `#vistaRendir` | `rendiciones.js` | `rd*`, `rd` | [docs/rendiciones.md](docs/rendiciones.md) |
 | Requerimientos, antes «Planilla de Ingreso» (`planilla`) | `#vistaPlanilla` | `planilla.js` | `pq*`, `pq` | [docs/planilla.md](docs/planilla.md) |
 | Proyectos en ejecución (`ejecucion`) | `#vistaEjecucion` | `ejecucion.js` | `ej*`, `ej` | [docs/ejecucion.md](docs/ejecucion.md) |
-| Llevar la cotización a un proyecto (diálogo, no está en el registro) | `#dlgLlevar` | `llevar.js` | `ll*`, `ll` | [docs/llevar-cotizacion.md](docs/llevar-cotizacion.md) |
+| Exportar la cotización a un proyecto (diálogo, no está en el registro) | `#dlgLlevar` | `llevar.js` | `ll*`, `ll` | [docs/llevar-cotizacion.md](docs/llevar-cotizacion.md) |
 | Buscador (Ctrl K) | `#buscar` | `buscador.js` | `resultados` | [docs/interfaz.md](docs/interfaz.md) |
 | Clic derecho (menú del portal) y reportar errores y observaciones (`observaciones`); los errores de JavaScript se envían solos | `#menuCtx`, `#dlgObs`, `#vistaObservaciones` | `observaciones.js` | `ctx*`, `obs*`, `obs`, `er*`, `er` | [docs/observaciones.md](docs/observaciones.md) |
 | Tema y lo que el Portal esconde de cada herramienta | `#btnTema` | `tema.js` | `ESTILO_INCRUSTADO` | [docs/interfaz.md](docs/interfaz.md) |

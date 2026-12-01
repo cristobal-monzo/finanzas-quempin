@@ -35,10 +35,11 @@ aquí: [`HISTORIA.md`](HISTORIA.md). URL fija: `https://cristobal-monzo.github.i
   máximo 8).
 - **Exportar es copiar, no descargar**: un `<textarea>` que se reconstruye en cada `renderCart()` y «Copiar tabla para
   Excel». Promedio, más barato y su proveedor salen de `MARKET_STATS[hoja]`, contra todas las compras de esa hoja.
-- **«Copiar para el Formulador»** (`Descripción · Unidad · Cantidad · Costo neto`, lo que entiende «Pegar desde Excel») y
-  **«Llevar a un proyecto…»** (`datosParaProyecto()`, `postMessage` tipo `quempin-cotizacion` al Portal,
-  [`portal/docs/llevar-cotizacion.md`](../../Visualizador%20Web/portal/docs/llevar-cotizacion.md)): `test_template.py` los
-  exige en los dos países.
+- **«Exportar a un proyecto…»** (`datosParaProyecto()`, `postMessage` tipo `quempin-cotizacion` al Portal,
+  [`portal/docs/llevar-cotizacion.md`](../../Visualizador%20Web/portal/docs/llevar-cotizacion.md)): desde el 2026-10-30
+  reemplaza a «Copiar para el Formulador»; cada línea lleva la categoría del Centro de Costos del ítem (vacía si nunca
+  tuvo: el Portal le pone Materiales) y el proyecto y la categoría se eligen en el diálogo del Portal. `test_template.py`
+  lo exige.
 - **Factura de una compra**: ícono junto al N° Ref. (`refConDocumento`), un enlace por documento en `DATA.documentos`, con
   la regla única de `../../Visualizador Web/documentos.py`. El carrito no lo lleva: su foco atrapado solo recorre botones y
   campos.

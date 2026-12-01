@@ -906,18 +906,15 @@
 <!-- El carrito del Cotizador Histórico: sus líneas a un proyecto en formulación o en ejecución (2026-10-29) -->
 <dialog id="dlgLlevar" aria-labelledby="dlgLlevarTit">
   <form class="dlg" id="llForm" novalidate>
-    <h2 id="dlgLlevarTit">Llevar la cotización a un proyecto</h2>
+    <h2 id="dlgLlevarTit">Exportar la cotización a un proyecto</h2>
     <button class="dlg-x" id="llX" type="button" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <p id="llResumen"></p>
-    <details class="ll-lineas"><summary id="llLineasSum">Ver las líneas</summary>
-      <div class="ej-previa"><table><thead><tr><th scope="col">Descripción</th><th scope="col" class="ej-num">Cantidad</th><th scope="col" class="ej-num">Precio unit.</th><th scope="col" class="ej-num">Total</th></tr></thead><tbody id="llLineas"></tbody></table></div>
-    </details>
-    <div class="ej-campo"><span class="ej-et" id="llCatEt">Categoría de todas</span><div class="pl-vistas ej-cats" id="llCat" role="radiogroup" aria-labelledby="llCatEt"></div></div>
+    <div class="ej-previa ll-lineas"><table><thead><tr><th scope="col">Ítem</th><th scope="col">Categoría</th></tr></thead><tbody id="llLineas"></tbody></table></div>
     <label class="pl-campo" id="llBuscarCampo"><span>Proyecto</span><input id="llBuscar" type="search" autocomplete="off" placeholder="Busca por N°, nombre, lugar o responsable"></label>
     <div class="ll-lista" id="llLista"></div>
     <div class="rc-vacio ll-vacio" id="llVacio" hidden></div>
     <p class="ej-dlg-pista" id="llPista" aria-live="polite"></p>
-    <div class="dlg-acc"><button class="cx-enlace" id="llCancelar" type="button">Cancelar</button><button class="btn-pri" id="llLlevar" type="submit" disabled>Llevar</button></div>
+    <div class="dlg-acc"><button class="cx-enlace" id="llCancelar" type="button">Cancelar</button><button class="btn-pri" id="llLlevar" type="submit" disabled>Exportar</button></div>
   </form>
 </dialog>
 
