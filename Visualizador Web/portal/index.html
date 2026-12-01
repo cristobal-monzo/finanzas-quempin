@@ -546,6 +546,15 @@
                 <button class="cx-boton" id="accGuardar" type="button">Guardar accesos</button>
               </div>
             </section>
+            <!-- Leer desde SharePoint con Microsoft Graph (2026-12-01, fase 1, js/graph.js): prueba, solo un administrador -->
+            <section class="cx-panel acc-panel" id="gxPanel" aria-labelledby="gxTit" hidden>
+              <h2 id="gxTit">SharePoint (prueba) <span class="info" data-etiqueta="Qué hace">Sin la carpeta conectada (el teléfono, otro computador), el Portal lee los datos directo de SharePoint con tu cuenta, al día, en vez del resumen de cada 30 minutos. Solo lee. Vale para este navegador.</span></h2>
+              <label class="gx-fila"><input type="checkbox" id="gxEncender"> Leer los datos desde SharePoint en este navegador</label>
+              <div class="acc-pie">
+                <span class="acc-estado" id="gxEstado"></span>
+                <button class="cx-boton" id="gxPermiso" type="button" hidden>Dar permiso en Microsoft</button>
+              </div>
+            </section>
             <div class="cx-arriba">
               <section class="cx-panel" aria-labelledby="cxNecesitaTit">
                 <h2 id="cxNecesitaTit">Qué necesita cada herramienta</h2>
@@ -1240,6 +1249,7 @@ if (window.top !== window.self) {
 <script src="js/conexiones.js"></script>
 <script src="js/resumen.js"></script>
 <script src="js/accesos.js"></script>
+<script src="js/graph.js"></script>
 <script src="js/recorrido.js"></script>
 <script src="js/inicio.js"></script>
 <script src="js/planificacion.js"></script>

@@ -30,6 +30,7 @@ Partido el 2026-11-18 (fase B de `docs/plans/2026-11-18-mejoras-portal.md`; ante
 | Lo común: utilidades, estado, menú, pestañas y marcos, al día sin F5, usuario, diálogos | — | `base.js` | `ad*`, `estado` | [docs/interfaz.md](docs/interfaz.md) |
 | La cuenta Microsoft 365 («Entrar con Microsoft») y los accesos de cada persona; «Accesos del equipo» en Conexiones | `#entrada`, `#accPanel` | `accesos.js` | `acc*`, `acc` | [docs/interfaz.md](docs/interfaz.md) |
 | Configuración y conexiones (`conexiones`) | `#vistaConexiones` | `conexiones.js` | `portal-conexiones` | [docs/interfaz.md](docs/interfaz.md) |
+| Sin la carpeta: leer SharePoint con Microsoft Graph y la cuenta (prueba, fase 1); «SharePoint (prueba)» en Conexiones | `#gxPanel` | `graph.js` | `gx*`, `gx`, `GX` | Abajo, «Sin la carpeta» |
 | Sin la carpeta (el teléfono): el resumen cifrado, solo para leer | `#mvFranja` | `resumen.js` | `mv*`, `mv`, `soloLectura()`, `mvNoSe()` | Abajo, «Datos» |
 | Inicio, las herramientas por área | `#vistaInicio` | `inicio.js` | `ini*`, `ini` | [docs/interfaz.md](docs/interfaz.md) |
 | Recorrido (`recorrido`) | `#vistaRecorrido` | `recorrido.js` | `rc*`, `rc` | [docs/recorrido.md](docs/recorrido.md) |
@@ -93,6 +94,13 @@ tocar. Una vista nueva lleva su documento ahí, no un bloque en este archivo.
   (`html[data-portal-solo-ver]`). Siguen operativos: el usuario, el tema, los filtros, las calculadoras y los tableros. Pruebas: `tests/portal/test_portal_movil.py`, también en Safari
   de iPhone emulado si está WebKit (`py -3.14 -m playwright install webkit`; el CI no lo instala y esa prueba se salta).
   Safari necesita iOS 16.4 o más nuevo (`DecompressionStream`); en uno más viejo se ve el aviso de siempre.
+  **SharePoint con Graph** (2026-12-01, fase 1, pedido del usuario; `js/graph.js`): si en ese navegador está encendido
+  «SharePoint (prueba)» (`quempin_portal_graph`, lo ve solo un administrador en Conexiones), `mvAbrir` lee primero los
+  mismos archivos que el resumen directo de la carpeta en SharePoint (`GX.drive`/`GX.carpeta`) con
+  `QuempinCuenta.token('…/Files.Read.All')` y arma la misma `mvCarpeta` (`mv.fuente = 'sharepoint'`, franja «Solo
+  lectura · SharePoint»). Sin permiso o sin red, sigue con el resumen. Lo que lee es `PARTES` de `resumen_movil.py`:
+  un cambio allá va también en `GX`. Fases siguientes: escribir (Planificación y Ejecución) y retirar el resumen.
+  Pruebas: `tests/portal/test_portal_graph.py` (Graph de mentira).
 - **Escritura en la carpeta**: un archivo por navegador
   (`quempin_portal_dispositivo`), para que OneDrive nunca junte dos versiones; se
   une todo y en cada casilla manda el cambio más reciente (`t`), también si es

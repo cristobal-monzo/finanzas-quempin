@@ -3510,3 +3510,7 @@ html.sin-cuenta #portal { visibility: hidden; }
   .acc-tabla thead th:first-child, .acc-tabla tbody th { width: 30%; }
   .acc-nivel, .acc-correo { font-size: 16px; }
 }
+
+/* ---- SharePoint (prueba) en Conexiones (2026-12-01, js/graph.js) ---- */
+.gx-fila { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 14px; cursor: pointer; }
+.gx-fila input { width: 18px; height: 18px; }

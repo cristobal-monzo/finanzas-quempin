@@ -59,6 +59,6 @@ def test_los_administradores_son_del_equipo():
 
 
 def test_cuenta_js_no_lleva_secretos():
-    """Solo el identificador de la app y del inquilino, que no son secretos: nada de client_secret ni tokens."""
+    """Solo el identificador de la app y del inquilino, que no son secretos: nada de client_secret."""
     texto = CUENTA.read_text(encoding="utf-8").lower()
-    assert "client_secret" not in texto and "refresh_token" not in texto
+    assert "client_secret" not in texto

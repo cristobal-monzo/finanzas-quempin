@@ -65,6 +65,7 @@ def _semana_vale(nombre: str, hoy: date) -> bool:
     return hoy - timedelta(weeks=SEMANAS_ATRAS) <= lunes <= hoy + timedelta(weeks=SEMANAS_ADELANTE)
 
 
+# El Portal lee lo mismo directo de SharePoint con Graph (2026-12-01, portal/js/graph.js, GX): un cambio aquí, allá también.
 def _base(raiz: Path, hoy: date):
     pub = raiz / "publicado"
     for n in ("requerimientos", "proyectos", "analisis-financiero", "licitaciones", "accesos"):
