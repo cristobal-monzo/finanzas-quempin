@@ -3460,3 +3460,53 @@ dialog[open] { max-height: calc(100dvh - 32px); overflow: hidden; display: flex;
   .pl-doc-hoja { page: plVertical; }
   .pl-doc-tabla + .pl-doc-hoja, .pl-doc-hoja + .pl-doc-hoja { break-before: page; }
 }
+
+/* ---- La cuenta Microsoft 365 y los accesos (2026-11-26, js/accesos.js) ---------------------------------------- */
+html.sin-cuenta #portal { visibility: hidden; }
+.entrada {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px;
+  background: var(--page-plane); color: var(--text-primary);
+}
+.entrada[hidden] { display: none; }
+.entrada-caja {
+  width: min(380px, 100%); padding: 32px 28px; text-align: center;
+  background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: 16px; box-shadow: var(--sombra);
+}
+.entrada-marca { font-size: 30px; font-weight: 900; letter-spacing: 0.04em; }
+.entrada-marca .in { color: var(--brand-orange); }
+.entrada h1 { margin: 6px 0 4px; font-size: 18px; font-weight: 900; }
+.entrada p { margin: 0 0 20px; color: var(--text-secondary); font-size: 14px; }
+.entrada-boton {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 44px;
+  padding: 0 16px; border: 1px solid var(--baseline); border-radius: 8px; cursor: pointer;
+  background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: 15px; font-weight: 700;
+}
+.entrada-boton:hover { border-color: var(--brand-gray-7); }
+.entrada-boton:focus-visible { outline: 3px solid var(--brand-orange); outline-offset: 2px; }
+.entrada-boton:disabled { opacity: 0.6; cursor: default; }
+.entrada .entrada-error { margin: 14px 0 0; color: var(--estado-bad); font-size: 13px; }
+.usr-cuenta { display: grid; gap: 2px; padding: 4px 4px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--gridline); }
+.usr-cuenta[hidden] { display: none; }
+.usr-cuenta-nom { font-weight: 900; }
+.usr-cuenta-correo { font-size: 12.5px; color: var(--texto-suave); overflow-wrap: anywhere; }
+.acc-tabla { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+.acc-tabla th, .acc-tabla td { padding: 6px 4px; border-top: 1px solid var(--gridline); text-align: left; vertical-align: middle; }
+.acc-tabla thead th { border-top: 0; font-size: 12px; font-weight: 700; color: var(--texto-suave); }
+.acc-tabla thead th:first-child, .acc-tabla tbody th { width: 26%; }
+.acc-tabla tbody th { font-weight: 700; overflow-wrap: anywhere; }
+.acc-tabla .acc-per { text-align: center; }
+.acc-tabla td { text-align: center; }
+.acc-nivel, .acc-correo { width: 100%; min-width: 0; font: inherit; font-size: 13px; padding: 4px; border-radius: 6px;
+  border: 1px solid var(--gridline); background: var(--surface-card); color: var(--text-primary); }
+.acc-nivel[data-nivel="ver"] { border-color: var(--estado-warn); }
+.acc-nivel[data-nivel="oculto"] { border-color: var(--estado-bad); color: var(--texto-suave); }
+.acc-todo { font-size: 12.5px; color: var(--texto-suave); }
+.acc-admin input { width: 18px; height: 18px; }
+.acc-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+.acc-estado { margin-right: auto; font-size: 13px; color: var(--texto-suave); }
+.cx-boton.cx-boton-sec { background: transparent; color: var(--text-primary); border: 1px solid var(--baseline); }
+@media (max-width: 640px) {
+  .acc-tabla { font-size: 13px; }
+  .acc-tabla thead th:first-child, .acc-tabla tbody th { width: 30%; }
+  .acc-nivel, .acc-correo { font-size: 16px; }
+}

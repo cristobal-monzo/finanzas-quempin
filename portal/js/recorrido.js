@@ -691,6 +691,7 @@ function rcCargar(forzar) {
     rc.leido = Date.now();
     rc.sinDatos = null;
     rc.dir = dir;      // la Planificación semanal lee y guarda en la misma carpeta
+    await accLeer(dir);      // quién ve y edita qué (js/accesos.js)
   })().catch((e) => { console.error(e); rcSinDatos('error'); }).then(() => {
     if (!vigente()) return;
     rc.leyendo = null;

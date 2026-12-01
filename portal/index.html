@@ -17,11 +17,27 @@
 <script src="../numeros.js"></script>
 <!-- Abre el resumen cifrado cuando no hay carpeta (js/resumen.js): el mismo candado de los tableros -->
 <script src="../candado.js"></script>
-<link rel="stylesheet" href="portal.css?v=9ef0b872d89e">
-<meta name="quempin-version" content="master@ea0fd48 2026-12-01">
+<!-- La cuenta Microsoft 365 de cada persona (2026-11-26): js/accesos.js la pide y la usa -->
+<script src="../cuenta.js"></script>
+<link rel="stylesheet" href="portal.css?v=6a2036e60cb7">
+<meta name="quempin-version" content="master@c93d40c 2026-12-01">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
+
+<!-- Entrar con la cuenta Microsoft 365 de QUEMPIN SPA (2026-11-26, js/accesos.js): tapa el Portal hasta que se entra -->
+<div class="entrada" id="entrada" role="dialog" aria-modal="true" aria-labelledby="entradaTit" hidden>
+  <div class="entrada-caja">
+    <div class="entrada-marca" aria-hidden="true">QUEMP<span class="in">IN</span></div>
+    <h1 id="entradaTit">Herramientas QUEMPIN</h1>
+    <p>Entra con tu cuenta de QUEMPIN SPA.</p>
+    <button class="entrada-boton" id="entradaBoton" type="button">
+      <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M0 0h10v10H0z"/><path fill="#7fba00" d="M11 0h10v10H11z"/><path fill="#00a4ef" d="M0 11h10v10H0z"/><path fill="#ffb900" d="M11 11h10v10H11z"/></svg>
+      Entrar con Microsoft
+    </button>
+    <p class="entrada-error" id="entradaError" role="alert" hidden></p>
+  </div>
+</div>
 
 <div class="portal" id="portal">
   <header class="cab">
@@ -56,11 +72,17 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       </button>
       <div class="pop-proyecto pop-usuario" id="popUsuario" role="dialog" aria-label="Elegir usuario" hidden>
-        <p class="pop-nota pop-nota-info">¿Quién eres? <span class="info" data-etiqueta="Para qué sirve elegir tu usuario">En el Formulador quedas como responsable de los proyectos que crees y como autor de lo que registres; aquí el Recorrido los marca.</span></p>
+        <!-- La cuenta Microsoft 365 (2026-11-26, js/accesos.js): reconocida, las iniciales no se eligen -->
+        <div class="usr-cuenta" id="usrCuenta" hidden>
+          <span class="usr-cuenta-nom" id="usrCuentaNombre"></span>
+          <span class="usr-cuenta-correo" id="usrCuentaCorreo"></span>
+        </div>
+        <p class="pop-nota pop-nota-info" id="usrElegir">¿Quién eres? <span class="info" data-etiqueta="Para qué sirve elegir tu usuario">En el Formulador quedas como responsable de los proyectos que crees y como autor de lo que registres; aquí el Recorrido los marca.</span></p>
         <ul class="usuarios" id="listaUsuarios" role="listbox" aria-label="Iniciales del equipo"></ul>
         <button class="pop-item" id="sinUsuario" type="button" role="option"><span class="t">Sin usuario</span><span class="s">Lo que hagas no queda a nombre de nadie</span></button>
         <!-- Cerrar sesión (2026-11-18): borra la clave de los tableros que recuerda este navegador. -->
         <button class="pop-item pop-salir" id="cerrarSesion" type="button" hidden><span class="t">Cerrar sesión en este equipo</span><span class="s">Todas las herramientas vuelven a pedir la contraseña</span></button>
+        <button class="pop-item pop-salir" id="salirCuenta" type="button" hidden><span class="t">Salir de tu cuenta Microsoft</span><span class="s">Para volver a entrar, el Portal la pide de nuevo</span></button>
       </div>
     </div>
   </header>
@@ -515,6 +537,16 @@
               </div>
               <ol class="cx-estado" id="cxEstado"></ol>
             </section>
+            <!-- Accesos del equipo (2026-11-26, js/accesos.js): solo un administrador lo ve y lo cambia -->
+            <section class="cx-panel acc-panel" id="accPanel" aria-labelledby="accTit" hidden>
+              <h2 id="accTit">Accesos del equipo <span class="info" data-etiqueta="Cómo funcionan los accesos">Cada persona entra con su cuenta de QUEMPIN SPA. Aquí decides qué herramientas edita, solo ve o no le aparecen. Quien administra ve y edita todo y cambia esta tabla. Ordena el trabajo del equipo; los datos los sigue protegiendo la contraseña del equipo.</span></h2>
+              <table class="acc-tabla" id="accTabla"></table>
+              <div class="acc-pie">
+                <span class="acc-estado" id="accEstado"></span>
+                <button class="cx-boton cx-boton-sec" id="accDeshacer" type="button">Deshacer</button>
+                <button class="cx-boton" id="accGuardar" type="button">Guardar accesos</button>
+              </div>
+            </section>
             <div class="cx-arriba">
               <section class="cx-panel" aria-labelledby="cxNecesitaTit">
                 <h2 id="cxNecesitaTit">Qué necesita cada herramienta</h2>
@@ -914,6 +946,7 @@
 <script type="application/json" id="portal-registro">
 {
   "usuarios": ["NB", "ES", "LC", "CM", "MP"],
+  "administradores": ["CM"],
   "personal": ["NB", "ES", "LC", "CM", "MP", "EV", "RL"],
   "nombres": {"NB": "Nicolás Becker", "ES": "Enzo Saavedra", "CM": "Cristóbal Monzó", "LC": "Lucas Contreras", "MP": "Matías Pérez", "EV": "Eric Vergara", "RL": "René Loyola"},
   "vehiculos": [{"id": "quempineta", "nombre": "Quempineta", "articulo": "la"}, {"id": "ram", "nombre": "RAM", "articulo": "la"}],
@@ -1204,11 +1237,12 @@ if (window.top !== window.self) {
 </script>
 <!-- El código del Portal, una parte por vista (portal/js/). El orden importa: base.js primero y
      arranque.js al final, que engancha todo. Ver portal/CLAUDE.md. -->
-<script src="js/base.js?v=28234c5ac65e"></script>
-<script src="js/conexiones.js?v=11a8a53f9ed5"></script>
-<script src="js/resumen.js?v=8e2423f5cdfd"></script>
-<script src="js/recorrido.js?v=6f5ef9060088"></script>
-<script src="js/inicio.js?v=49b6413fac2c"></script>
+<script src="js/base.js?v=cd08c14d57f7"></script>
+<script src="js/conexiones.js?v=07d6fa11d7d9"></script>
+<script src="js/resumen.js?v=ae18d28a60ec"></script>
+<script src="js/accesos.js?v=5396581122a7"></script>
+<script src="js/recorrido.js?v=158f03d3e6a9"></script>
+<script src="js/inicio.js?v=7b665c7cdbce"></script>
 <script src="js/planificacion.js?v=4348f0afcf0e"></script>
 <script src="js/subir.js?v=3edac8712d31"></script>
 <script src="js/rendiciones.js?v=13d783f10125"></script>
@@ -1218,6 +1252,6 @@ if (window.top !== window.self) {
 <script src="js/buscador.js?v=595fa169c9f2"></script>
 <script src="js/observaciones.js?v=345b2c2c555d"></script>
 <script src="js/tema.js?v=eec696a4a418"></script>
-<script src="js/arranque.js?v=c46b17abdc82"></script>
+<script src="js/arranque.js?v=05cc6e50b375"></script>
 </body>
 </html>

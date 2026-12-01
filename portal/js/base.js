@@ -667,6 +667,7 @@ function descargar(p) {
 function activar(familia) {
   if (familia !== 'inicio' && !pestanaDe(familia)) familia = 'inicio';
   estado.activa = familia;
+  accPintarSoloLectura();      // «solo ve» sigue a la herramienta a la vista (js/accesos.js)
   $('#vistaInicio').hidden = familia !== 'inicio';
   VISTAS.forEach((h) => { $('#' + h.vista).hidden = familia !== h.id; });
   let actual = null;
@@ -806,6 +807,8 @@ function abrir(id, op) {
   op = op || {};
   const h = HERR.get(id);
   if (!h) return;
+  // Lo que un administrador le ocultó a esta persona no se abre, tampoco por un enlace (js/accesos.js)
+  if (accOculta(h)) { avisar(h.nombre + ': no tienes acceso. Pídeselo a un administrador.'); return; }
   cerrarFlotantes();
   mostrarMenu(false);
   if (h.tipo === 'inicio') { activar('inicio'); return; }
@@ -1100,6 +1103,7 @@ function pintarUsuario() {
   b.classList.toggle('sin', !u);
   b.setAttribute('aria-label', u ? 'Usuario: ' + u + '. Cambiar' : 'Elegir tu usuario');
   b.title = u ? 'Trabajas como ' + u + ': lo que formules o registres queda a tu nombre' : 'Elige tus iniciales: lo que formules o registres queda a tu nombre';
+  accPintarUsuario();          // la cuenta Microsoft (js/accesos.js)
 }
 let usuarioRecien = false;
 function abrirUsuario() {
