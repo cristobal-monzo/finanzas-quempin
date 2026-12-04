@@ -594,4 +594,5 @@ function pintarConexiones() {
   armarConexiones();
   pintarEstadoConexiones();
   accPintarTabla();      // «Accesos del equipo», solo para un administrador (js/accesos.js)
+  gxPintar();            // «SharePoint (prueba)», también solo para un administrador (js/graph.js)
 }

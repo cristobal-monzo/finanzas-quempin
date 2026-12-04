@@ -15,7 +15,7 @@
 const MV_DATOS = 'datos/';
 const MV_VIEJO_MIN = 120;      // desde aquí la franja se pone ámbar: el procesador no corre o su computador está apagado
 const MV_CLAVE = 'quempin_viz_clave';
-const mv = { activo: false, indice: null, revisado: 0, falta: null, partes: new Map(), entrando: false };
+const mv = { activo: false, indice: null, revisado: 0, falta: null, partes: new Map(), entrando: false, fuente: 'resumen' };
 
 // ---- La carpeta de mentira --------------------------------------------------------------------------------------
 const mvError = (nombre, msg) => new DOMException(msg, nombre);
@@ -117,6 +117,12 @@ async function mvCargar() {
    intenta siempre; en Chrome o Edge sin la carpeta conectada, solo si el navegador ya recuerda la contraseña (si no,
    se ve lo de siempre: «conecta la carpeta»). */
 async function mvAbrir(por) {
+  // Primero SharePoint con la cuenta (js/graph.js, 2026-12-01), si está encendido: datos al día, sin la contraseña
+  if (gxEncendido()) {
+    const d = await gxAbrir();
+    if (d) { mv.activo = true; mv.fuente = 'sharepoint'; mv.falta = null; mv.revisado = Date.now(); mvPintar(); return d; }
+  }
+  mv.fuente = 'resumen';
   if (por !== 'navegador' && !mvClave()) { mv.activo = false; mvPintar(); return null; }
   const dir = await mvCargar();
   mv.activo = !!dir;
@@ -175,7 +181,7 @@ function mvPintar() {
   const viejo = mv.activo && min > MV_VIEJO_MIN;
   f.classList.toggle('viejo', viejo);
   $('#mvTexto').textContent = mv.activo
-    ? 'Solo lectura · datos ' + mvHora() + (viejo ? ' (hace ' + (min < 48 * 60 ? Math.round(min / 60) + ' h' : Math.round(min / 1440) + ' días') + ')' : '')
+    ? 'Solo lectura · ' + (mv.fuente === 'sharepoint' ? 'SharePoint, ' : '') + 'datos ' + mvHora() + (viejo ? ' (hace ' + (min < 48 * 60 ? Math.round(min / 60) + ' h' : Math.round(min / 1440) + ' días') + ')' : '')
     : 'Escribe la contraseña del equipo para ver los datos';
   $('#mvFranja').title = mv.activo
     ? 'En este navegador no se abre la carpeta del equipo: se ve un resumen que el computador del procesador sube cada media hora. '

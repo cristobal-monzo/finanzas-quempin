@@ -19,8 +19,8 @@
 <script src="../candado.js"></script>
 <!-- La cuenta Microsoft 365 de cada persona (2026-11-26): js/accesos.js la pide y la usa -->
 <script src="../cuenta.js"></script>
-<link rel="stylesheet" href="portal.css?v=6a2036e60cb7">
-<meta name="quempin-version" content="master@c93d40c 2026-12-01">
+<link rel="stylesheet" href="portal.css?v=75397c498d19">
+<meta name="quempin-version" content="master@a2f899b 2026-12-04">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -386,8 +386,13 @@
                     <input type="file" id="rdArchivo" multiple accept="image/*,.pdf,application/pdf">
                     <span class="sc-zona-ico" id="rdZonaIco"></span>
                     <span class="sc-zona-tit">Arrastra aquí las fotos o PDF, o <u>elígelos</u></span>
-                    <span class="sc-zona-sub">Un archivo por boleta o factura · en el celular puedes sacar la foto aquí</span>
+                    <span class="sc-zona-sub">Un archivo por boleta o factura</span>
                   </label>
+                  <!-- La cámara con el escáner de la página (2026-12-04, js/escaner.js): solo en pantallas táctiles -->
+                  <div class="rd-camara-fila">
+                    <label class="cx-boton rd-camara"><input type="file" id="rdCamara" accept="image/*" capture="environment"><span class="rd-camara-ico" id="rdCamaraIco"></span><span>Sacar foto</span></label>
+                    <span class="rd-camara-txt">La boleta se recorta y endereza sola, como con un escáner.</span>
+                  </div>
                   <div class="rd-tabla-c">
                     <table class="rd-tabla" id="rdTabla" hidden>
                       <thead><tr><th>#</th><th>Documento</th><th>Tipo</th><th>N°</th><th>Fecha</th><th>Proveedor</th><th>Detalle</th><th>Proyecto</th><th class="num">Valor</th><th><span class="sr">Quitar</span></th></tr></thead>
@@ -404,6 +409,7 @@
                   <dl class="rd-saldo" id="rdSaldo" hidden></dl>
                   <p class="rd-estado" id="rdEstado" aria-live="polite"></p>
                   <button class="cx-boton rd-boton" id="rdPdf" type="button" disabled>Descargar PDF</button>
+                  <button class="cx-boton rd-boton" id="rdPermiso" type="button" hidden>Dar permiso en Microsoft</button>
                   <button class="cx-enlace rd-boton" id="rdEnviar" type="button" disabled>Enviar rendición</button>
                   <p class="rd-nota" id="rdNotaEnviar"></p>
                 </section>
@@ -547,6 +553,15 @@
                 <button class="cx-boton" id="accGuardar" type="button">Guardar accesos</button>
               </div>
             </section>
+            <!-- Leer desde SharePoint con Microsoft Graph (2026-12-01, fase 1, js/graph.js): prueba, solo un administrador -->
+            <section class="cx-panel acc-panel" id="gxPanel" aria-labelledby="gxTit" hidden>
+              <h2 id="gxTit">SharePoint (prueba) <span class="info" data-etiqueta="Qué hace">Sin la carpeta conectada (el teléfono, otro computador), el Portal lee los datos directo de SharePoint con tu cuenta, al día, en vez del resumen de cada 30 minutos. Solo lee. Vale para este navegador.</span></h2>
+              <label class="gx-fila"><input type="checkbox" id="gxEncender"> Leer los datos desde SharePoint en este navegador</label>
+              <div class="acc-pie">
+                <span class="acc-estado" id="gxEstado"></span>
+                <button class="cx-boton" id="gxPermiso" type="button" hidden>Dar permiso en Microsoft</button>
+              </div>
+            </section>
             <div class="cx-arriba">
               <section class="cx-panel" aria-labelledby="cxNecesitaTit">
                 <h2 id="cxNecesitaTit">Qué necesita cada herramienta</h2>
@@ -585,11 +600,35 @@
     <div class="rd-dlg-girar">
       <button class="cx-enlace" id="rdGirarIzq" type="button">Girar a la izquierda</button>
       <button class="cx-enlace" id="rdGirarDer" type="button">Girar a la derecha</button>
+      <button class="cx-enlace" id="rdRecortar" type="button">Recortar</button>
       <button class="cx-enlace" id="rdReleer" type="button">Leer de nuevo</button>
     </div>
     <div class="rd-dlg-fotos" id="rdDlgFotos"></div>
     <div class="rd-dlg-campos" id="rdDlgCampos"></div>
     <div class="dlg-acc"><button class="btn-pri" value="ok">Listo</button></div>
+  </form>
+</dialog>
+<!-- El escáner de la página (2026-12-04, js/escaner.js): recortar y enderezar la foto de una boleta -->
+<dialog id="dlgEscaner" aria-labelledby="dlgEscanerTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dlgEscanerTit">Recortar el documento</h2>
+    <button class="dlg-x" value="" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <p class="ez-ayuda" id="ezAyuda" aria-live="polite"></p>
+    <div class="ez-caja">
+      <div class="ez-lienzo" id="ezLienzo">
+        <img id="ezFoto" alt="La foto del documento">
+        <svg class="ez-marco" id="ezMarco" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,0 100,0 100,100 0,100"/></svg>
+      </div>
+    </div>
+    <div class="ez-op">
+      <div class="rd-tipo" id="ezModo" role="group" aria-label="Cómo queda"><button type="button" data-modo="doc" aria-pressed="true">Documento</button><button type="button" data-modo="color" aria-pressed="false">Color</button></div>
+      <button class="cx-enlace" id="ezGirar" type="button">Girar</button>
+      <button class="cx-enlace" id="ezTodo" type="button">Foto completa</button>
+    </div>
+    <div class="dlg-acc">
+      <button class="cx-enlace" id="ezOtra" type="button">Usar y sacar otra</button>
+      <button class="btn-pri" value="usar">Usar</button>
+    </div>
   </form>
 </dialog>
 <dialog id="dlgRdLector" aria-labelledby="dlgRdLectorTit">
@@ -1237,21 +1276,23 @@ if (window.top !== window.self) {
 </script>
 <!-- El código del Portal, una parte por vista (portal/js/). El orden importa: base.js primero y
      arranque.js al final, que engancha todo. Ver portal/CLAUDE.md. -->
-<script src="js/base.js?v=cd08c14d57f7"></script>
-<script src="js/conexiones.js?v=07d6fa11d7d9"></script>
-<script src="js/resumen.js?v=ae18d28a60ec"></script>
+<script src="js/base.js?v=7c2636981b09"></script>
+<script src="js/conexiones.js?v=e642fac94e0f"></script>
+<script src="js/resumen.js?v=9e93223032cb"></script>
 <script src="js/accesos.js?v=5396581122a7"></script>
+<script src="js/graph.js?v=4f79b8d7c5a2"></script>
 <script src="js/recorrido.js?v=158f03d3e6a9"></script>
-<script src="js/inicio.js?v=7b665c7cdbce"></script>
+<script src="js/inicio.js?v=af7b21e4c337"></script>
 <script src="js/planificacion.js?v=4348f0afcf0e"></script>
 <script src="js/subir.js?v=3edac8712d31"></script>
-<script src="js/rendiciones.js?v=13d783f10125"></script>
+<script src="js/escaner.js?v=4d202f3b5053"></script>
+<script src="js/rendiciones.js?v=ce3542a48ebc"></script>
 <script src="js/planilla.js?v=e8dea8130447"></script>
 <script src="js/ejecucion.js?v=dd33e9e11af5"></script>
 <script src="js/llevar.js?v=b5fce5874ad7"></script>
 <script src="js/buscador.js?v=595fa169c9f2"></script>
 <script src="js/observaciones.js?v=345b2c2c555d"></script>
 <script src="js/tema.js?v=eec696a4a418"></script>
-<script src="js/arranque.js?v=05cc6e50b375"></script>
+<script src="js/arranque.js?v=72f8c8640e24"></script>
 </body>
 </html>

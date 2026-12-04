@@ -10,6 +10,11 @@
    herramientas abiertas dentro del Portal) por DIAS días; después se vuelve a entrar, casi siempre
    sin escribir nada porque Microsoft recuerda la sesión.
 
+   Graph (2026-12-01, fase 1: solo leer): token(scope) da un permiso de acceso a Microsoft Graph para leer la carpeta
+   de Intercambio en SharePoint. Se pide aparte, la primera vez que se usa (entrar({ scopes })), para que el inicio
+   de sesión de siempre no dependa de él. El permiso dura una hora (sessionStorage) y se renueva solo con el de
+   renovación (localStorage, 24 horas en una app de página única); vencido ese, se vuelve a pasar por Microsoft.
+
    Una sola copia: el Portal la enlaza (../cuenta.js, que publicar.py copia a gh-pages) y el
    Formulador lleva una copia idéntica (js/cuenta.js): tests/test_cuenta.py las compara. */
 var QuempinCuenta = (function () {
@@ -19,6 +24,9 @@ var QuempinCuenta = (function () {
   var AUTORIDAD = 'https://login.microsoftonline.com/' + INQUILINO + '/oauth2/v2.0/';
   var GUARDADA = 'quempin_cuenta';          // localStorage: la cuenta de este navegador
   var EN_CURSO = 'quempin_cuenta_pkce';     // sessionStorage: lo que la vuelta de Microsoft necesita
+  var ACCESO = 'quempin_cuenta_acceso';     // sessionStorage: {scope, token, vence} de Graph
+  var RENUEVA = 'quempin_cuenta_renueva';   // localStorage: {scope, token} para renovar el de Graph
+  var BASICO = 'openid profile email';
   var DIAS = 7;
   var ultimoError = '';
 
@@ -70,6 +78,7 @@ var QuempinCuenta = (function () {
   async function entrar(op) {
     op = op || {};
     var vuelta = op.vuelta || vueltaPorDefecto();
+    var scope = BASICO + (op.scopes && op.scopes.length ? ' offline_access ' + op.scopes.join(' ') : '');
     var verificador = azar(48);
     var estadoPedido = azar(16);
     var nonce = azar(16);
@@ -77,7 +86,7 @@ var QuempinCuenta = (function () {
     try { antes = JSON.parse(localStorage.getItem(GUARDADA) || 'null'); } catch (e) { antes = null; }
     try {
       sessionStorage.setItem(EN_CURSO, JSON.stringify({
-        estado: estadoPedido, verificador: verificador, nonce: nonce, vuelta: vuelta,
+        estado: estadoPedido, verificador: verificador, nonce: nonce, vuelta: vuelta, scope: scope,
         hash: location.hash, busqueda: location.search
       }));
     } catch (e) { ultimoError = 'Este navegador no deja guardar datos: no se puede entrar.'; throw new Error(ultimoError); }
@@ -86,7 +95,7 @@ var QuempinCuenta = (function () {
       response_type: 'code',
       redirect_uri: vuelta,
       response_mode: 'query',
-      scope: 'openid profile email',
+      scope: scope,
       state: estadoPedido,
       nonce: nonce,
       code_challenge: await desafio(verificador),
@@ -120,7 +129,7 @@ var QuempinCuenta = (function () {
     }
     var cuerpo = new URLSearchParams({
       client_id: CLIENTE, grant_type: 'authorization_code', code: codigo,
-      redirect_uri: pedido.vuelta, code_verifier: pedido.verificador, scope: 'openid profile email'
+      redirect_uri: pedido.vuelta, code_verifier: pedido.verificador, scope: pedido.scope || BASICO
     });
     return fetch(AUTORIDAD + 'token', { method: 'POST', body: cuerpo })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
@@ -139,6 +148,7 @@ var QuempinCuenta = (function () {
         };
         if (!c.correo) throw new Error('la cuenta no trae su correo');
         localStorage.setItem(GUARDADA, JSON.stringify(c));
+        guardarAcceso(pedido.scope, res.j);
         ultimoError = '';
         return c;
       })
@@ -148,11 +158,45 @@ var QuempinCuenta = (function () {
       });
   }
 
+  // El permiso de Graph que vino con la respuesta (solo si se pidió uno, además de lo básico)
+  function guardarAcceso(scope, j) {
+    var extra = String(scope || '').split(' ').filter(function (x) { return x && BASICO.indexOf(x) < 0 && x !== 'offline_access'; }).join(' ');
+    if (!extra || !j || !j.access_token) return;
+    try {
+      sessionStorage.setItem(ACCESO, JSON.stringify({ scope: extra, token: j.access_token, vence: Date.now() + (Number(j.expires_in) || 3600) * 1000 }));
+      if (j.refresh_token) localStorage.setItem(RENUEVA, JSON.stringify({ scope: extra, token: j.refresh_token }));
+    } catch (e) { /* sin almacenamiento: se pedirá de nuevo */ }
+  }
+  function leerJson(almacen, k) { try { return JSON.parse(almacen.getItem(k) || 'null'); } catch (e) { return null; } }
+  /* Un permiso de acceso a Graph para scope (p. ej. 'https://graph.microsoft.com/Files.Read.All'), o null si hay que
+     volver a pasar por Microsoft: entrar({ scopes: [scope] }). olvidar: el que se tenía ya no sirve (respondió 401). */
+  async function token(scope, olvidar) {
+    if (!actual()) return null;
+    var a = leerJson(sessionStorage, ACCESO);
+    if (olvidar) { try { sessionStorage.removeItem(ACCESO); } catch (e) { /* nada */ } a = null; }
+    if (a && a.scope === scope && a.vence - Date.now() > 120000) return a.token;
+    var r = leerJson(localStorage, RENUEVA);
+    if (!r || r.scope !== scope || !r.token) return null;
+    try {
+      var res = await fetch(AUTORIDAD + 'token', { method: 'POST', body: new URLSearchParams({
+        client_id: CLIENTE, grant_type: 'refresh_token', refresh_token: r.token, scope: BASICO + ' offline_access ' + scope
+      }) });
+      var j = await res.json();
+      if (!res.ok || !j.access_token) throw new Error(j.error_description || j.error || 'sin permiso');
+      guardarAcceso(BASICO + ' ' + scope, j);
+      return j.access_token;
+    } catch (e) {
+      try { localStorage.removeItem(RENUEVA); } catch (x) { /* nada */ }
+      ultimoError = 'Hay que volver a dar el permiso de Microsoft: ' + String(e && e.message || e).split(String.fromCharCode(10))[0];
+      return null;
+    }
+  }
+
   /* Olvida la cuenta en este navegador. op.microsoft: además cierra la sesión de Microsoft (un equipo
      compartido) y vuelve a op.vuelta. */
   function salir(op) {
     op = op || {};
-    try { localStorage.removeItem(GUARDADA); } catch (e) { /* nada */ }
+    try { localStorage.removeItem(GUARDADA); localStorage.removeItem(RENUEVA); sessionStorage.removeItem(ACCESO); } catch (e) { /* nada */ }
     if (op.microsoft) {
       location.assign(AUTORIDAD + 'logout?post_logout_redirect_uri=' + encodeURIComponent(op.vuelta || vueltaPorDefecto()));
     }
@@ -179,6 +223,7 @@ var QuempinCuenta = (function () {
     actual: actual,
     entrar: entrar,
     salir: salir,
+    token: token,
     iniciales: iniciales,
     listo: listo,                            // promesa: termina la vuelta de Microsoft, si la hubo
     error: function () { return ultimoError; },
