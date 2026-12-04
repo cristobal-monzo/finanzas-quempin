@@ -19,8 +19,8 @@
 <script src="../candado.js"></script>
 <!-- La cuenta Microsoft 365 de cada persona (2026-11-26): js/accesos.js la pide y la usa -->
 <script src="../cuenta.js"></script>
-<link rel="stylesheet" href="portal.css?v=10135a7b184d">
-<meta name="quempin-version" content="master@c135826 2026-12-04">
+<link rel="stylesheet" href="portal.css?v=5ee8fb450eb5">
+<meta name="quempin-version" content="master@549bf0f 2026-12-04">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -343,6 +343,23 @@
                 <ul class="sc-env-lista" id="scEnvios"></ul>
               </section>
             </div>
+          </div>
+        </section>
+        <!-- Pañol (2026-12-04): espejo de solo lectura del Pañol QUEMPIN (herramientas y materiales del taller, en
+             Cloudflare). Lo arma js/panol.js desde publicado/panol.json. Detalle: docs/panol.md -->
+        <section class="vista-panol sin-barra" id="vistaPanol" aria-labelledby="tituloPanol" hidden>
+          <div class="panol">
+            <header class="rc-cab">
+              <div>
+                <h1 id="tituloPanol">Pañol</h1>
+                <span class="info" data-etiqueta="Qué es el Pañol">Las herramientas y materiales del taller. Los maestros los sacan y devuelven desde su celular, escaneando el QR de cada producto y con su PIN, en la página del Pañol. Aquí se ve, sin poder cambiarlo: lo que está fuera y en qué proyecto, lo atrasado (pasó su plazo de devolución), el inventario y los últimos movimientos. Se actualiza con cada vuelta del procesador (cada 5 minutos).</span>
+              </div>
+              <div class="pn-cab-acc">
+                <span class="pn-al-dia" id="pnAlDia"></span>
+                <a class="cx-enlace" id="pnAbrir" href="https://panol-quempin.panol-quempin.workers.dev/" target="_blank" rel="noopener">Abrir el Pañol ↗</a>
+              </div>
+            </header>
+            <div class="pn-cuerpo" id="pnCuerpo"></div>
           </div>
         </section>
         <!-- Rendiciones (2026-11-18): la rendición de gastos. Cada boleta o factura se lee en el navegador (rd*), se corrige en
@@ -1047,6 +1064,10 @@
      "breve": "Facturas y boletas de un proyecto",
      "desc": "Sube facturas, boletas y comprobantes de un proyecto: el procesador los deja en la carpeta del proyecto en el Centro de Costos.",
      "claves": "subir cargar enviar documento documentos factura facturas boleta boletas comprobante foto fotos pdf centro costos gasto rendicion"},
+    {"id": "panol", "nombre": "Pañol", "grupo": "ejecutar", "tipo": "vista", "vista": "vistaPanol", "icono": "panol",
+     "breve": "Herramientas: quién las tiene",
+     "desc": "Las herramientas y materiales del taller: lo que está fuera y en qué proyecto, lo atrasado, el inventario y los últimos movimientos. Se registra desde el celular en la página del Pañol, con QR y PIN.",
+     "claves": "panol pañol herramienta herramientas taller bodega inventario material materiales prestamo prestamos devolucion salida entrada qr taladro esmeril"},
     {"id": "ingresar", "nombre": "Ingresar avance", "grupo": "oculto", "icono": "avance", "tipo": "marco",
      "ruta": "/finanzas-quempin/analisis-financiero/", "familia": "analisis", "alias": true, "proyecto": "af", "pestanaTablero": "tabIngreso",
      "breve": "Avance, fechas y mano de obra",
@@ -1131,17 +1152,17 @@
      "pasos": ["Ábrela en SharePoint y elige «Agregar acceso directo a Mis archivos»: aparece en el Explorador de archivos, dentro de «OneDrive - QUEMPIN SPA».",
                "Si usas Sistema QUEMPIN, agrega «Cotizaciones y OC» de la misma forma: las dos bibliotecas tienen que quedar en la misma carpeta.",
                "En el Formulador: Configuración › «Carpeta compartida (OneDrive)» › Conectar carpeta, y elige esta biblioteca completa, no una carpeta de adentro."],
-     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "observaciones", "cotizacion", "orden-compra"],
+     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "observaciones", "cotizacion", "orden-compra"],
      "estado": "biblioteca",
      "falta": "El Formulador no comparte los presupuestos con el equipo ni guarda el Excel en la carpeta de cada oferta, y Sistema QUEMPIN no recibe sus borradores."},
     {"id": "intercambio", "tipo": "Carpeta", "nombre": "Carpeta de intercambio", "corto": "Carpeta de intercambio",
      "para": "El buzón y la cartelera por donde las herramientas se pasan los datos: «buzon» (pedidos que esperan), «publicado» (lo que cada una publica) y «procesado» (lo ya atendido). Su LEEME.md lo explica.",
      "ruta": ["OneDrive - QUEMPIN SPA", "Formulación de proyectos - Documentos", ".HERRAMIENTAS FORMULACIÓN", "Intercambio"],
      "web": "https://quempinspa2020.sharepoint.com/sites/Licitaciones-Enproceso/Documentos compartidos/.HERRAMIENTAS FORMULACIÓN/Intercambio",
-     "pasos": ["No se conecta aparte: queda conectada al conectar la biblioteca completa en el Formulador. Requerimientos, «Ingresar avance», el Recorrido de proyectos, la Planificación semanal, «Proyectos en ejecución», «Subir documentos», Rendiciones y las observaciones usan esa misma conexión, porque están en el mismo sitio web.",
+     "pasos": ["No se conecta aparte: queda conectada al conectar la biblioteca completa en el Formulador. Requerimientos, «Ingresar avance», el Recorrido de proyectos, la Planificación semanal, «Proyectos en ejecución», «Subir documentos», Rendiciones, el Pañol y las observaciones usan esa misma conexión, porque están en el mismo sitio web.",
                "Sistema QUEMPIN y el procesador la encuentran solos cuando la biblioteca está en OneDrive.",
                "No muevas, renombres ni edites sus archivos a mano."],
-     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "observaciones", "cotizacion", "orden-compra", "procesador"],
+     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "observaciones", "cotizacion", "orden-compra", "procesador"],
      "estado": "procesador",
      "falta": "Lo que se envía queda esperando. Sin conexión, el Formulador descarga cada envío para dejarlo a mano en «buzon»."},
     {"id": "planilla", "tipo": "Excel", "nombre": "Planilla de Ingreso de Requerimientos", "corto": "Planilla de Ingreso",
@@ -1278,18 +1299,19 @@ if (window.top !== window.self) {
 </script>
 <!-- El código del Portal, una parte por vista (portal/js/). El orden importa: base.js primero y
      arranque.js al final, que engancha todo. Ver portal/CLAUDE.md. -->
-<script src="js/base.js?v=7c2636981b09"></script>
+<script src="js/base.js?v=1e5a2ec70678"></script>
 <script src="js/conexiones.js?v=e642fac94e0f"></script>
 <script src="js/resumen.js?v=9e93223032cb"></script>
 <script src="js/accesos.js?v=5396581122a7"></script>
-<script src="js/graph.js?v=4f79b8d7c5a2"></script>
-<script src="js/recorrido.js?v=158f03d3e6a9"></script>
+<script src="js/graph.js?v=553b0a2ae608"></script>
+<script src="js/recorrido.js?v=8a66e0fdad18"></script>
 <script src="js/inicio.js?v=af7b21e4c337"></script>
 <script src="js/planificacion.js?v=52ff87287f33"></script>
 <script src="js/meses.js?v=760c5c0818f7"></script>
 <script src="js/subir.js?v=3edac8712d31"></script>
 <script src="js/escaner.js?v=4d202f3b5053"></script>
 <script src="js/rendiciones.js?v=ce3542a48ebc"></script>
+<script src="js/panol.js?v=b97c01b7989b"></script>
 <script src="js/planilla.js?v=e8dea8130447"></script>
 <script src="js/ejecucion.js?v=dd33e9e11af5"></script>
 <script src="js/llevar.js?v=b5fce5874ad7"></script>
