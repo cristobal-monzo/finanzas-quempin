@@ -30,13 +30,14 @@ Partido el 2026-11-18 (fase B de `docs/plans/2026-11-18-mejoras-portal.md`; ante
 | Lo común: utilidades, estado, menú, pestañas y marcos, al día sin F5, usuario, diálogos | — | `base.js` | `ad*`, `estado` | [docs/interfaz.md](docs/interfaz.md) |
 | La cuenta Microsoft 365 («Entrar con Microsoft») y los accesos de cada persona; «Accesos del equipo» en Conexiones | `#entrada`, `#accPanel` | `accesos.js` | `acc*`, `acc` | [docs/interfaz.md](docs/interfaz.md) |
 | Configuración y conexiones (`conexiones`) | `#vistaConexiones` | `conexiones.js` | `portal-conexiones` | [docs/interfaz.md](docs/interfaz.md) |
-| Sin la carpeta: leer SharePoint con Microsoft Graph y la cuenta (prueba, fase 1); «SharePoint (prueba)» en Conexiones | `#gxPanel` | `graph.js` | `gx*`, `gx`, `GX` | Abajo, «Sin la carpeta» |
+| Sin la carpeta: SharePoint con Microsoft Graph y la cuenta: leer (prueba, fase 1; «SharePoint (prueba)» en Conexiones) y subir (`gxSubir`, las Rendiciones) | `#gxPanel` | `graph.js` | `gx*`, `gx`, `GX` | Abajo, «Sin la carpeta» |
 | Sin la carpeta (el teléfono): el resumen cifrado, solo para leer | `#mvFranja` | `resumen.js` | `mv*`, `mv`, `soloLectura()`, `mvNoSe()` | Abajo, «Datos» |
 | Inicio, las herramientas por área | `#vistaInicio` | `inicio.js` | `ini*`, `ini` | [docs/interfaz.md](docs/interfaz.md) |
 | Recorrido (`recorrido`) | `#vistaRecorrido` | `recorrido.js` | `rc*`, `rc` | [docs/recorrido.md](docs/recorrido.md) |
 | Planificación semanal (`planificacion`) | `#vistaPlan` | `planificacion.js` | `pl*`, `planif` | [docs/planificacion.md](docs/planificacion.md) |
 | Subir documentos (`subir-cc`) | `#vistaSubir` | `subir.js` | `sc*`, `sc` | Abajo y `Sistema Intercambio/documentos_cc.py` |
-| Rendiciones (`rendiciones`): fotos de boletas → tabla → PDF y Centro de Costos | `#vistaRendir` | `rendiciones.js` | `rd*`, `rd` | [docs/rendiciones.md](docs/rendiciones.md) |
+| Rendiciones (`rendiciones`): fotos de boletas → tabla → PDF y Centro de Costos; también desde el celular, por SharePoint | `#vistaRendir` | `rendiciones.js` | `rd*`, `rd` | [docs/rendiciones.md](docs/rendiciones.md) |
+| Escáner de la página: recortar y enderezar la foto de un documento («Sacar foto», «Recortar») | `#dlgEscaner` | `escaner.js` | `ez*`, `ez`, `QEscaner` | [docs/rendiciones.md](docs/rendiciones.md) |
 | Requerimientos, antes «Planilla de Ingreso» (`planilla`) | `#vistaPlanilla` | `planilla.js` | `pq*`, `pq` | [docs/planilla.md](docs/planilla.md) |
 | Proyectos en ejecución (`ejecucion`) | `#vistaEjecucion` | `ejecucion.js` | `ej*`, `ej` | [docs/ejecucion.md](docs/ejecucion.md) |
 | Exportar la cotización a un proyecto (diálogo, no está en el registro) | `#dlgLlevar` | `llevar.js` | `ll*`, `ll` | [docs/llevar-cotizacion.md](docs/llevar-cotizacion.md) |
@@ -89,18 +90,25 @@ tocar. Una vista nueva lleva su documento ahí, no un bloque en este archivo.
     escribir, con `if (rcEscribe())`; lo que no tiene otra marca, en la lista de `html.solo-lectura` de `portal.css`;
   - la función que escribe empieza con `if (mvNoSe()) return;` (o `soloLectura()` si corre sola), por si algo se cuela;
   - un diálogo con los datos de algo se abre igual para mirarlo: `mvSoloVer(dlg)` antes de `showModal()`.
-  Sin `showDirectoryPicker`, Subir, Rendiciones y lo de Sistema QUEMPIN no están en el Inicio, el menú ni el buscador
-  (`iniApagada`), y `ESTILO_INCRUSTADO` esconde en las herramientas lo que guarda por la carpeta
+  Sin `showDirectoryPicker`, Subir y lo de Sistema QUEMPIN no están en el Inicio, el menú ni el buscador
+  (`iniApagada`; Rendiciones sí, con la cuenta Microsoft 365: se envía por SharePoint, ver abajo), y `ESTILO_INCRUSTADO` esconde en las herramientas lo que guarda por la carpeta
   (`html[data-portal-solo-ver]`). Siguen operativos: el usuario, el tema, los filtros, las calculadoras y los tableros. Pruebas: `tests/portal/test_portal_movil.py`, también en Safari
   de iPhone emulado si está WebKit (`py -3.14 -m playwright install webkit`; el CI no lo instala y esa prueba se salta).
   Safari necesita iOS 16.4 o más nuevo (`DecompressionStream`); en uno más viejo se ve el aviso de siempre.
   **SharePoint con Graph** (2026-12-01, fase 1, pedido del usuario; `js/graph.js`): si en ese navegador está encendido
   «SharePoint (prueba)» (`quempin_portal_graph`, lo ve solo un administrador en Conexiones), `mvAbrir` lee primero los
   mismos archivos que el resumen directo de la carpeta en SharePoint (`GX.drive`/`GX.carpeta`) con
-  `QuempinCuenta.token('…/Files.Read.All')` y arma la misma `mvCarpeta` (`mv.fuente = 'sharepoint'`, franja «Solo
+  `QuempinCuenta.token('…/Files.ReadWrite.All')` y arma la misma `mvCarpeta` (`mv.fuente = 'sharepoint'`, franja «Solo
   lectura · SharePoint»). Sin permiso o sin red, sigue con el resumen. Lo que lee es `PARTES` de `resumen_movil.py`:
   un cambio allá va también en `GX`. Fases siguientes: escribir (Planificación y Ejecución) y retirar el resumen.
   Pruebas: `tests/portal/test_portal_graph.py` (Graph de mentira).
+  **Escribir por SharePoint** (2026-12-04, pedido del usuario: subir las rendiciones desde el celular): el permiso es
+  `Files.ReadWrite.All` (uno solo para leer y escribir; `cuenta.js` guarda uno a la vez). `gxSubir(ruta, datos)` pone un
+  archivo en la carpeta de Intercambio (Graph crea las carpetas; nunca reemplaza). Hoy lo usa **solo «Enviar rendición»**
+  (`rdModo()`: `'carpeta'` con `rcEscribe()`, si no `'sharepoint'` con la cuenta), que sigue el mismo protocolo del
+  buzón: primero los adjuntos, al final el mensaje; el procesador espera los adjuntos que OneDrive aún no baja. El resto
+  del Portal sigue en solo lectura en el teléfono. La primera vez, «Dar permiso en Microsoft» (`gxDarPermiso`). Pruebas
+  del teléfono: `test_portal_movil.py` (`test_en_el_telefono_la_rendicion_se_envia_por_sharepoint`).
 - **Escritura en la carpeta**: un archivo por navegador
   (`quempin_portal_dispositivo`), para que OneDrive nunca junte dos versiones; se
   une todo y en cada casilla manda el cambio más reciente (`t`), también si es

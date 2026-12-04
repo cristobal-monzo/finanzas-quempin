@@ -44,6 +44,8 @@ const INI_SOLO_CARPETA = new Set(['subir-cc', 'rendiciones', 'ingresar']);      
 function iniApagada(h) {
   if (accOculta(h)) return h.nombre + ': no tienes acceso. Pídeselo a un administrador.';      // js/accesos.js
   if (typeof window.showDirectoryPicker === 'function') return '';
+  // Rendiciones se envía por SharePoint con la cuenta Microsoft 365 (2026-12-04, pedido del usuario: desde el celular)
+  if (h.id === 'rendiciones' && gxHayCuenta()) return '';
   if (h.tipo === 'programa') return h.nombre + ': abre Sistema QUEMPIN, que está en los computadores de la oficina.';
   if (INI_SOLO_CARPETA.has(h.id)) return h.nombre + ': necesita un computador con Chrome o Edge y la carpeta del equipo conectada.';
   return '';

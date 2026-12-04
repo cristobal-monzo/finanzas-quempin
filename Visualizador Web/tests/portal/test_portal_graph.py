@@ -10,7 +10,7 @@ from portal_comun import *  # noqa: F401,F403
 
 DRIVE = "b!7n6BO-PLyEaoaZ05I5CSF6_hie4BPYlGoCU0USOuR0AVuWARVcwLSrt9w9nXe4D_"
 RAIZ_ID = "01CGY7XW7WDKXXLGCVVFAJOTULSKN2NQG5"
-SCOPE = "https://graph.microsoft.com/Files.Read.All"
+SCOPE = "https://graph.microsoft.com/Files.ReadWrite.All"
 DESCARGA = "https://descarga.prueba/"
 CORS = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization"}
 

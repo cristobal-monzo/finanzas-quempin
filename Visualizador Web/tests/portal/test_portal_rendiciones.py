@@ -188,15 +188,16 @@ def _rd_correo_igual(pagina, rendiciones):
 
 
 def test_rendiciones_sin_biblioteca_hace_el_pdf_y_se_guarda_en_el_navegador(navegador, sitio):
-    """En el celular (sin la carpeta del equipo) se arma y descarga el PDF; enviar al Centro de Costos espera un
-    computador. Lo que se lleva sigue ahí al volver a abrir el portal."""
+    """Sin la carpeta del equipo se arma y descarga el PDF, y lo que se lleva sigue ahí al volver a abrir el portal.
+    Enviar va por SharePoint con la cuenta (2026-12-04): sin el permiso de Microsoft, primero «Dar permiso»."""
     pagina, errores = _abrir_portal(navegador, sitio)
     _rd_librerias(pagina)
     _menu(pagina, "Rendiciones")
     _rd_subir(pagina, [RD_BOLETA], ["boleta.png"])
     assert not pagina.locator("#rdPdf").is_disabled() and pagina.locator("#rdEnviar").is_disabled()
-    nota = pagina.locator("#rdNotaEnviar").inner_text()
-    assert "Chrome o Edge" in nota or "conecta" in nota
+    pagina.wait_for_function("() => rd.permiso === 'falta'")
+    assert "permiso de Microsoft" in pagina.locator("#rdNotaEnviar").inner_text()
+    assert pagina.locator("#rdPermiso").is_visible()
     fila = pagina.locator("#rdFilas > tr").first
     fila.locator('[data-campo="proveedor"]').fill("Proveedor corregido")
     pagina.wait_for_timeout(700)          # se guarda en IndexedDB a los 400 ms

@@ -38,7 +38,7 @@ const RD_NOMBRE_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'J
 const rd = {
   cab: null, docs: [], recuperado: null, carpetas: null, envios: [], leyendoCarpeta: null, leidoCarpeta: 0,
   cola: Promise.resolve(), ocr: null, progreso: null, enviando: false, haciendoPdf: false, confirmarEnvio: false,
-  confirmarNueva: 0, abierto: null, avisoIA: false, db: null, logo: undefined
+  confirmarNueva: 0, abierto: null, avisoIA: false, db: null, logo: undefined, permiso: ''
 };
 // Punto de miles fijo, como numeros.js: no depende del idioma del navegador.
 const rdMiles = (n) => String(Math.round(Math.abs(+n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -687,6 +687,7 @@ function rdProyectoDe(txt) {
   return lista.find((o) => norm(o.carpeta) === n) || lista.find((o) => o.req && norm(o.req) === n) || null;
 }
 function rdAlMostrar() {
+  rdRevisarPermiso();
   if (!rd.recuperado) rd.recuperado = rdRecuperar().then(() => { rdPintarCab(); rdPintar(); });
   if (!rc.leyendo && (!rc.dir || !rc.leido || Date.now() - rc.leido > RC_RELEER_SEG * 1000)) rcCargar();   // al terminar llama a rdAlRecorrido
   else if (rc.dir) rdCargar();
@@ -796,6 +797,49 @@ const RD_FALTA_TXT = { valor: 'el valor', numero: 'el N°', fecha: 'la fecha', p
 
 // ---- Enviar rendición: un documento-cc por proyecto, con los datos revisados en «rendicion»; el procesador la publica
 //      en el registro (rendiciones.json) y envía el correo (correo_rendiciones.py) ------------------------------------
+/* Por dónde se envía (2026-12-04, pedido del usuario: subir las rendiciones desde el celular):
+   'carpeta' = la carpeta del equipo conectada (Chrome o Edge de escritorio); 'sharepoint' = sin ella (el celular, Safari),
+   la misma carpeta de Intercambio en SharePoint con la cuenta Microsoft 365 de la persona (js/graph.js); '' = no se puede. */
+function rdModo() {
+  if (rcEscribe()) return 'carpeta';
+  if (accSoloVer() || typeof gxHayCuenta !== 'function' || !gxHayCuenta()) return '';
+  return 'sharepoint';
+}
+// Como mvNoSe(), pero por SharePoint sí se envía aunque el resto del Portal esté en solo lectura
+function rdNoSe() {
+  if (accSoloVer() || !rdModo()) return mvNoSe() || !rdModo();
+  return false;
+}
+// En modo SharePoint: ¿ya está el permiso de Microsoft? Sin redirigir: si falta, aparece «Dar permiso en Microsoft».
+function rdRevisarPermiso() {
+  if (rdModo() !== 'sharepoint') { rd.permiso = ''; return Promise.resolve(true); }
+  return QuempinCuenta.token(GX.scope).then((t) => {
+    rd.permiso = t ? 'ok' : 'falta';
+    if (rd.cab) rdPintarResumen();
+    return !!t;
+  }, () => { rd.permiso = 'falta'; if (rd.cab) rdPintarResumen(); return false; });
+}
+// Dónde quedan los archivos y los mensajes: la carpeta del equipo o SharePoint
+async function rdEscritor() {
+  if (rdModo() === 'carpeta') {
+    const buzon = await rc.dir.getDirectoryHandle('buzon', { create: true });
+    const adjuntos = await buzon.getDirectoryHandle('adjuntos', { create: true });
+    const escribir = async (dir, nombre, datos) => {
+      const h = await dir.getFileHandle(nombre, { create: true });
+      const w = await h.createWritable();
+      await w.write(datos);
+      await w.close();
+    };
+    return {
+      adjunto: async (id, nombre, datos) => escribir(await adjuntos.getDirectoryHandle(id, { create: true }), nombre, datos),
+      mensaje: (nombre, txt) => escribir(buzon, nombre, txt)
+    };
+  }
+  return {
+    adjunto: (id, nombre, datos) => gxSubir('buzon/adjuntos/' + id + '/' + nombre, datos),
+    mensaje: (nombre, txt) => gxSubir('buzon/' + nombre, new Blob([txt], { type: 'application/json' }), 'application/json')
+  };
+}
 async function rdArchivoParaCC(d) {
   const m = d.nombre.match(/(\.[^.]+)$/);
   const ext = m ? m[1].toLowerCase() : '';
@@ -805,8 +849,8 @@ async function rdArchivoParaCC(d) {
   return { datos: await blob.arrayBuffer(), ext: '.jpg' };
 }
 async function rdEnviar() {
-  if (mvNoSe()) return;      // solo lectura (js/resumen.js)
-  if (rd.enviando || !rd.docs.length || !rc.dir || rd.cab.enviada) return;
+  if (rdNoSe()) return;      // solo lectura (js/resumen.js), salvo por SharePoint
+  if (rd.enviando || !rd.docs.length || rd.cab.enviada) return;
   if (rd.docs.some((d) => d.estado === 'leyendo' || d.estado === 'pendiente')) return;
   const faltan = rdFaltantes();
   if (faltan.length) {
@@ -826,6 +870,10 @@ async function rdEnviar() {
     return;
   }
   if (rd.haciendoPdf) return;
+  if (rdModo() === 'sharepoint' && !(await rdRevisarPermiso())) {
+    avisar('Para enviar desde aquí, da una vez el permiso de Microsoft (botón «Dar permiso en Microsoft»).');
+    return;
+  }
   // El PDF va siempre con la rendición: el correo lo lleva adjunto para la revisión. Sin PDF no se envía.
   let informe = null;
   try { informe = await rdGenerarPdf({ datos: true }); } catch (e) { console.error(e); }
@@ -947,8 +995,9 @@ function rdVerPdfCorreo() {
 }
 
 async function rdEnviarConfirmado(informe) {
-  if (mvNoSe()) return;
-  if (rd.enviando || !rd.docs.length || !rc.dir || rd.cab.enviada) return;
+  if (rdNoSe()) return;
+  if (rd.enviando || !rd.docs.length || rd.cab.enviada) return;
+  const modo = rdModo();
   rd.enviando = true;
   rd.confirmarEnvio = false;
   rdPintarResumen();
@@ -964,11 +1013,9 @@ async function rdEnviarConfirmado(informe) {
   const pais = estado.pais === 'pe' ? 'PE' : 'CL';
   const enviados = [];
   try {
-    const buzon = await rc.dir.getDirectoryHandle('buzon', { create: true });
-    const adjuntos = await buzon.getDirectoryHandle('adjuntos', { create: true });
+    const esc = await rdEscritor();
     for (const [carpeta, g] of grupos) {
       const id = scId();
-      const dir = await adjuntos.getDirectoryHandle(id, { create: true });
       const archivos = [], documentos = [], usados = new Set();
       for (const { d, n } of g.docs) {
         const { datos, ext } = await rdArchivoParaCC(d);
@@ -976,10 +1023,7 @@ async function rdEnviarConfirmado(informe) {
         while (usados.has((base + ext).toLowerCase())) base += '_';
         usados.add((base + ext).toLowerCase());
         const nombre = base + ext;
-        const h = await dir.getFileHandle(nombre, { create: true });
-        const w = await h.createWritable();
-        await w.write(datos);
-        await w.close();
+        await esc.adjunto(id, nombre, datos);
         archivos.push({ nombre, bytes: datos.byteLength, sha256: await scSha(datos) });
         const doc = { archivo: nombre, n, tipo: d.campos.tipo || 'Otro', numero: texto(d.campos.numero), fecha: rdFechaCL(d.campos.fecha), detalle: texto(d.campos.detalle) || 'Otros', valor: Math.round(d.campos.valor) };
         if (texto(d.campos.proveedor)) doc.proveedor = texto(d.campos.proveedor);
@@ -994,10 +1038,7 @@ async function rdEnviarConfirmado(informe) {
         // El PDF viaja con el primer mensaje, aparte de los documentos: no se copia a la carpeta del proyecto
         let nombrePdf = informe.nombre;
         while (usados.has(nombrePdf.toLowerCase())) nombrePdf = nombrePdf.replace(/\.pdf$/i, '_.pdf');
-        const hp = await dir.getFileHandle(nombrePdf, { create: true });
-        const wp = await hp.createWritable();
-        await wp.write(informe.datos);
-        await wp.close();
+        await esc.adjunto(id, nombrePdf, informe.datos);
         rendicion.pdf = { nombre: nombrePdf, bytes: informe.datos.byteLength, sha256: await scSha(informe.datos) };
       }
       if (texto(cab.periodo)) rendicion.periodo = texto(cab.periodo);
@@ -1009,21 +1050,23 @@ async function rdEnviarConfirmado(informe) {
       if (g.o.nueva) msg.nueva = true;
       if (g.o.req) msg.proyecto = g.o.titulo ? { req: g.o.req, titulo: g.o.titulo } : { req: g.o.req };
       const nombreMsg = enviado.slice(0, 19).replace(/[-:]/g, '').replace('T', '-') + '_portal_documento-cc_' + id + '.json';
-      const h = await buzon.getFileHandle(nombreMsg, { create: true });
-      const w = await h.createWritable();
-      await w.write(JSON.stringify(msg, null, 1));
-      await w.close();
+      await esc.mensaje(nombreMsg, JSON.stringify(msg, null, 1));
       enviados.push(carpeta);
       g.o.nueva = false;
     }
     cab.enviada = { fecha: scAhora(), id: rid, carpetas: enviados };
     rd.envios.unshift({ id: rid, numero: texto(cab.numero), deudor: texto(cab.deudor), total, cantidad: rd.docs.length, enviado: cab.enviada.fecha, usuario: estado.usuario || '', estados: [], carpetas: enviados, detalle: [], estado: 'camino',
       fechas: rd.docs.map((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.campos.fecha || '') ? d.campos.fecha.split('-').reverse().join('-') : '').filter(Boolean) });
-    avisar('Rendición enviada: queda en el registro y el correo sale en la próxima vuelta del procesador (unos minutos).');
+    avisar(modo === 'sharepoint'
+      ? 'Rendición enviada por SharePoint: queda en el registro y el correo sale cuando el procesador la recibe (unos minutos, con su computador encendido).'
+      : 'Rendición enviada: queda en el registro y el correo sale en la próxima vuelta del procesador (unos minutos).');
   } catch (err) {
     console.error(err);
     avisar('No se pudo enviar' + (enviados.length ? ' todo (ya salió lo de ' + enviados.join(', ') + ')' : '') + ': ' +
-      (err && err.name === 'NotAllowedError' ? 'falta el permiso para escribir en la carpeta del equipo.' : 'revisa que OneDrive esté funcionando y vuelve a intentarlo.'));
+      (modo === 'sharepoint'
+        ? (err && err.falta === 'permiso' ? 'tu cuenta no tiene permiso para escribir en la carpeta del equipo en SharePoint.' : 'revisa la conexión a internet y vuelve a intentarlo.')
+        : err && err.name === 'NotAllowedError' ? 'falta el permiso para escribir en la carpeta del equipo.' : 'revisa que OneDrive esté funcionando y vuelve a intentarlo.'));
+    if (modo === 'sharepoint' && err && err.falta === 'permiso') rd.permiso = 'falta';
   } finally {
     rd.enviando = false;
     rdGuardar();
@@ -1474,13 +1517,18 @@ function rdPintarResumen() {
   const bEnv = $('#rdEnviar');
   const nota = $('#rdNotaEnviar');
   nota.classList.remove('mal');
-  bEnv.disabled = !docs.length || !!leyendo || rd.enviando || rd.haciendoPdf || !!rd.cab.enviada || !rc.dir;
+  const modo = rdModo();
+  const faltaPermiso = modo === 'sharepoint' && rd.permiso === 'falta' && !rd.cab.enviada;
+  $('#rdPermiso').hidden = !faltaPermiso;
+  bEnv.disabled = !docs.length || !!leyendo || rd.enviando || rd.haciendoPdf || !!rd.cab.enviada || !modo || faltaPermiso;
   bEnv.classList.toggle('ocupado', rd.enviando);
   bEnv.textContent = rd.enviando ? 'Enviando…' : rd.cab.enviada ? 'Rendición enviada' : rd.confirmarEnvio ? 'Enviar igual, con ' + pl(dudas, 'dato', 'datos') + ' en naranjo' : 'Enviar rendición';
   if (rd.cab.enviada) {
     const f = new Date(rd.cab.enviada.fecha);
     nota.textContent = 'Enviada el ' + (isNaN(f) ? '' : f.toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ' a ' + rd.cab.enviada.carpetas.join(', ') + '. Queda en el registro; el correo sale cuando el procesador la recibe (unos minutos).';
-  } else if (!rc.dir) {
+  } else if (faltaPermiso) {
+    nota.textContent = 'Para enviar desde aquí, da una vez el permiso de Microsoft: la rendición se guarda con tu cuenta en la carpeta del equipo en SharePoint.';
+  } else if (!modo) {
     nota.textContent = rc.leyendo ? 'Leyendo la carpeta del equipo…' : rc.sinDatos === 'navegador'
       ? 'Para enviar la rendición, abre el portal en Chrome o Edge de escritorio. El PDF sí se descarga aquí.'
       : 'Para enviar la rendición, conecta la biblioteca del equipo (Configuración y conexiones). El PDF sí se descarga aquí.';
@@ -1488,7 +1536,8 @@ function rdPintarResumen() {
     const faltan = docs.length && !leyendo ? rdFaltantes() : [];
     if (faltan.length) { nota.textContent = 'Para enviar falta ' + rdFaltaTexto(faltan) + '.'; nota.classList.add('mal'); }
     else if (docs.length && !rdConApellido(rd.cab.deudor)) { nota.textContent = 'Para enviar falta el nombre y apellido de la persona.'; nota.classList.add('mal'); }
-    else nota.textContent = docs.length ? 'Queda en el registro de rendiciones, cada documento llega a la carpeta de su proyecto y sale un correo automático con el total y el PDF adjunto.' : '';
+    else nota.textContent = docs.length ? 'Queda en el registro de rendiciones, cada documento llega a la carpeta de su proyecto y sale un correo automático con el total y el PDF adjunto.' +
+      (modo === 'sharepoint' ? ' Se envía por SharePoint con tu cuenta.' : '') : '';
   }
 }
 function rdPintarEnvios() {
@@ -1527,6 +1576,12 @@ function rdPintarEnvios() {
 async function rdAbrirPdfRegistro(ruta, boton) {
   const ventana = window.open('', '_blank');
   try {
+    if (mv.activo && rdModo() === 'sharepoint') {      // en el celular el resumen no lleva los PDF
+      const url = URL.createObjectURL(new Blob([await gxBajarRuta('publicado/' + ruta)], { type: 'application/pdf' }));
+      if (ventana) ventana.location.href = url; else window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return;
+    }
     let d = await rcSub(rc.dir, 'publicado');
     const partes = ruta.split('/');
     for (const p of partes.slice(0, -1)) d = await d.getDirectoryHandle(p);
@@ -1566,6 +1621,8 @@ function rdAbrirDoc(d) {
     campos.append(l);
   });
   $('#rdReleer').disabled = d.estado === 'leyendo' || d.estado === 'pendiente';
+  $('#rdRecortar').hidden = d.esPdf;
+  $('#rdRecortar').disabled = d.estado === 'leyendo' || d.estado === 'pendiente';
   rdPintarFotos(d);
   $('#dlgRdDoc').showModal();
 }
@@ -1575,6 +1632,36 @@ function rdGirar(g) {
   d.rot = ((d.rot || 0) + g + 360) % 360;
   rdPintarFotos(d);
   if (d.paginas.length) rdCargarImagen(d.paginas[0]).then((img) => { d.mini = rdLienzo(img, { max: 160, rot: d.rot }).toDataURL('image/jpeg', 0.7); rdGuardar(); });
+}
+// La cámara del celular con el escáner de la página (2026-12-04, js/escaner.js): la foto se recorta y endereza antes de
+// entrar a la tabla. «Usar y sacar otra» vuelve a abrir la cámara en el mismo toque.
+async function rdEscanear(foto) {
+  const f = await ezEscanear(foto, { otra: () => $('#rdCamara').click() });
+  if (f) await rdAgregar([f]);
+}
+// «Recortar» en la ventana de un documento: la misma herramienta con una foto ya subida; después se vuelve a leer
+async function rdRecortar() {
+  const d = rd.abierto;
+  if (!d || d.esPdf || d.estado === 'leyendo' || d.estado === 'pendiente') {
+    if (d && d.esPdf) avisar('Un PDF no se recorta: ya viene derecho.');
+    return;
+  }
+  $('#dlgRdDoc').close();
+  const f = await ezEscanear(d.archivo);
+  if (!f || !rd.docs.includes(d)) return;
+  d.archivo = f;
+  d.nombre = d.nombre.replace(/\.[^.]+$/, '') + '.jpg';
+  d.paginas = [];
+  d.mini = '';
+  d.rot = 0;
+  d.editado = d.editado.filter((c) => c === 'proyecto');
+  d.estado = 'pendiente';
+  rd.confirmarEnvio = false;
+  if (rd.cab.enviada) rd.cab.enviada = null;
+  rdEncolar(d);
+  rdGuardar();
+  rdPintarFila(d);
+  rdPintarResumen();
 }
 function rdReleer() {
   const d = rd.abierto;

@@ -14,7 +14,7 @@ import threading
 import pytest
 
 from portal_comun import *  # noqa: F401,F403
-from portal_comun import _Silencioso, _cargar, _ejecucion_de_prueba, _sitio, _menu, _esperar_aviso, RAIZ
+from portal_comun import _Silencioso, _cargar, _ejecucion_de_prueba, _sitio, _menu, _esperar_aviso, _sobre, _rd_librerias, _rd_subir, RAIZ
 
 CONTRASENA = "clave de mentira del telefono"
 candado = _cargar("candado_para_test_movil", RAIZ / "Visualizador Web" / "candado.py")
@@ -32,6 +32,10 @@ def sitio_movil(tmp_path_factory):
         (inter / ruta).write_text(json.dumps(contenido), encoding="utf-8")
     # Lo que nunca va al teléfono
     (inter / "publicado" / "precios-referencia.json").write_text('{"datos": {"secreto": 1}}', encoding="utf-8")
+    # Las carpetas del Centro de Costos: las Rendiciones se envían desde el teléfono (2026-12-04)
+    (inter / "publicado" / "centro-costos-carpetas.json").write_text(json.dumps(_sobre("procesador", {"paises": {
+        "CL": [{"nombre": "280. Obra de ejemplo", "req": "280", "documentos": 12}, {"nombre": "Gastos Generales", "req": None, "documentos": 3}],
+        "PE": []}})), encoding="utf-8")
     resumen_movil.armar(inter, raiz / "finanzas-quempin" / "portal" / "datos", contrasena=CONTRASENA)
     servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Silencioso, directory=str(raiz)))
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
@@ -157,18 +161,19 @@ def test_con_mas_de_2_horas_la_franja_se_pone_ambar(navegador, sitio_movil):
 
 def test_en_el_telefono_no_aparece_lo_que_no_funciona_y_quedan_las_calculadoras(navegador, sitio_movil):
     """Maqueta M3 (2026-11-18): el mismo Inicio, con las calculadoras (pedido del usuario). Después de verlo en el iPhone
-    pidió que lo que no se puede hacer en el teléfono ni siquiera aparezca: Subir, Rendiciones y lo de Sistema QUEMPIN
-    no están en el Inicio, ni en el menú, ni en el buscador."""
+    pidió que lo que no se puede hacer en el teléfono ni siquiera aparezca: Subir y lo de Sistema QUEMPIN no están en
+    el Inicio, ni en el menú, ni en el buscador. Rendiciones sí (2026-12-04): se envía por SharePoint con la cuenta."""
     pagina, errores = _telefono(navegador, sitio_movil)
-    fuera = ["cotizacion", "orden-compra", "rendiciones", "subir-cc"]
+    fuera = ["cotizacion", "orden-compra", "subir-cc"]
     herr = pagina.locator("#iniAreas .ini-item").evaluate_all("bs => bs.map((b) => b.dataset.herr)")
     assert herr and not set(fuera) & set(herr)
-    assert {"planificacion", "ejecucion", "planilla", "centro-costos"} <= set(herr)
+    assert {"planificacion", "ejecucion", "planilla", "centro-costos", "rendiciones"} <= set(herr)
     calcular = pagina.locator('#iniAreas .ini-area[data-grupo="calcular"] .ini-item')
     assert calcular.count() == 4
     menu = pagina.locator("#menuLista [data-herr]").evaluate_all("bs => bs.map((b) => b.dataset.herr)")
     assert menu and not set(fuera) & set(menu)
-    assert not [x for x in pagina.evaluate("indiceBusqueda().map((x) => x.titulo)") if x in ("Rendiciones", "Subir documentos", "Emitir cotización", "Orden de compra")]
+    assert not [x for x in pagina.evaluate("indiceBusqueda().map((x) => x.titulo)") if x in ("Subir documentos", "Emitir cotización", "Orden de compra")]
+    assert "Rendiciones" in pagina.evaluate("indiceBusqueda().map((x) => x.titulo)")
     pagina.locator('#iniAreas .ini-item[data-herr="hidrogeno"]').click()
     pagina.wait_for_function("() => estado.pestanas.some((p) => p.herr === 'hidrogeno')")
     assert errores == []
@@ -267,3 +272,94 @@ def test_en_el_telefono_las_herramientas_no_muestran_lo_que_guarda_por_la_carpet
     assert pagina.evaluate("""() => { const d = estado.pestanas.find((x) => x.herr === 'analisis').marco.contentDocument;
         return d.getElementById('tabBtnIngreso') ? getComputedStyle(d.getElementById('tabBtnIngreso')).display : 'none'; }""") == "none"
     assert errores == []
+
+
+# ---- Rendiciones desde el teléfono, por SharePoint (2026-12-04, pedido del usuario) --------------------------------
+GRAPH_ESCRIBIR = "https://graph.microsoft.com/Files.ReadWrite.All"
+CARPETA_GRAPH = "/v1.0/drives/b!7n6BO-PLyEaoaZ05I5CSF6_hie4BPYlGoCU0USOuR0AVuWARVcwLSrt9w9nXe4D_/items/01CGY7XW7WDKXXLGCVVFAJOTULSKN2NQG5:/"
+
+
+def _graph_de_mentira(pagina, con_permiso=True):
+    """Responde por Graph: anota cada archivo que el Portal sube (ruta dentro de Intercambio → bytes), en orden."""
+    from urllib.parse import unquote, urlparse
+    subidos = []
+
+    def graph(route):
+        if route.request.method == "OPTIONS":
+            route.fulfill(status=204, headers={"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "PUT, GET"})
+            return
+        u = urlparse(route.request.url)
+        assert route.request.method == "PUT" and u.path.startswith(CARPETA_GRAPH) and u.path.endswith(":/content"), route.request.url
+        assert "conflictBehavior=fail" in u.query
+        assert route.request.headers.get("authorization") == "Bearer tok-de-mentira"
+        subidos.append((unquote(u.path[len(CARPETA_GRAPH):-len(":/content")]), route.request.post_data_buffer))
+        route.fulfill(status=201, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body='{"id": "nuevo"}')
+    pagina.route("https://graph.microsoft.com/**", graph)
+    if con_permiso:
+        pagina.evaluate("""s => sessionStorage.setItem('quempin_cuenta_acceso', JSON.stringify({ scope: s, token: 'tok-de-mentira', vence: Date.now() + 3600e3 }))""", GRAPH_ESCRIBIR)
+    return subidos
+
+
+def test_en_el_telefono_la_rendicion_se_envia_por_sharepoint(navegador, sitio_movil):
+    pagina, errores = _telefono(navegador, sitio_movil)
+    _con_datos(pagina)
+    subidos = _graph_de_mentira(pagina)
+    _rd_librerias(pagina)
+    # Rendiciones aparece en el teléfono (antes pedía un computador con la carpeta)
+    assert pagina.evaluate("!iniApagada(HERR.get('rendiciones')) && iniApagada(HERR.get('subir-cc')) !== ''")
+    _menu(pagina, "Rendiciones")
+    pagina.wait_for_function("() => document.querySelectorAll('#rdProyectos option').length >= 2")
+    assert pagina.evaluate("rdModo()") == "sharepoint"
+    assert pagina.locator("#rdCamara").count() == 1 and pagina.locator(".rd-camara").is_visible()
+    _rd_subir(pagina, [RD_BOLETA], ["boleta.png"])
+    fila = pagina.locator("#rdFilas > tr").first
+    fila.locator('[data-campo="proyecto"]').fill("280")
+    fila.locator('[data-campo="proyecto"]').press("Tab")
+    pagina.locator("#rdDeudor").fill("Persona de Ejemplo")
+    assert pagina.locator("#rdPermiso").is_hidden()
+    assert "SharePoint" in pagina.locator("#rdNotaEnviar").inner_text()
+    enviar = pagina.locator("#rdEnviar")
+    enviar.click()
+    if enviar.inner_text().startswith("Enviar igual"):
+        enviar.click()
+    dlg = pagina.locator("#dlgRdCorreo")
+    dlg.wait_for(state="visible")
+    dlg.get_by_role("button", name="Enviar", exact=True).click()
+    pagina.locator("#rdEnvios .sc-pill", has_text="En camino").wait_for()
+    assert enviar.inner_text() == "Rendición enviada"
+    _esperar_aviso(pagina, "Rendición enviada por SharePoint")
+    rutas = [r for r, _ in subidos]
+    # Primero los adjuntos (la boleta y el PDF de la rendición), al final el mensaje: el procesador espera los adjuntos
+    assert len(rutas) == 3 and rutas[-1].startswith("buzon/") and rutas[-1].endswith(".json") and "_portal_documento-cc_" in rutas[-1]
+    msg = json.loads(subidos[-1][1])
+    assert msg["tipo"] == "documento-cc" and msg["carpeta"] == "280. Obra de ejemplo" and msg["origen"]["usuario"] == "LC"
+    [arch] = msg["archivos"]
+    adjuntos = dict(subidos[:-1])
+    boleta = adjuntos["buzon/adjuntos/" + msg["id"] + "/" + arch["nombre"]]
+    assert len(boleta) == arch["bytes"]
+    import hashlib
+    assert hashlib.sha256(boleta).hexdigest() == arch["sha256"]
+    pdf = adjuntos["buzon/adjuntos/" + msg["id"] + "/" + msg["rendicion"]["pdf"]["nombre"]]
+    assert len(pdf) == msg["rendicion"]["pdf"]["bytes"]
+    assert errores == []
+    pagina.context.close()
+
+
+def test_en_el_telefono_sin_permiso_pide_el_de_microsoft(navegador, sitio_movil):
+    pagina, errores = _telefono(navegador, sitio_movil)
+    _con_datos(pagina)
+    _graph_de_mentira(pagina, con_permiso=False)
+    _rd_librerias(pagina)
+    ida = []
+    pagina.route("https://login.microsoftonline.com/**", lambda r: (ida.append(r.request.url), r.fulfill(status=200, body="ok")))
+    _menu(pagina, "Rendiciones")
+    _rd_subir(pagina, [RD_BOLETA], ["boleta.png"])
+    pagina.wait_for_function("() => rd.permiso === 'falta'")
+    assert pagina.locator("#rdEnviar").is_disabled() and pagina.locator("#rdPermiso").is_visible()
+    assert "permiso de Microsoft" in pagina.locator("#rdNotaEnviar").inner_text()
+    pagina.locator("#rdPermiso").click()
+    pagina.wait_for_function("() => true")
+    pagina.wait_for_url("https://login.microsoftonline.com/**")
+    assert ida and "Files.ReadWrite.All" in ida[0].replace("%2F", "/").replace("%3A", ":")
+    assert errores == []
+    pagina.context.close()

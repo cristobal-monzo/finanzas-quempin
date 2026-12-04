@@ -9,9 +9,11 @@ showDirectoryPicker. Este resumen lleva lo que el Portal lee de ella, cifrado co
 Portal lo abre como una carpeta de solo lectura (js/resumen.js): las vistas leen igual que en el computador.
 
 Qué lleva (PARTES): las publicaciones que leen el Recorrido, la Planificación semanal, Proyectos en ejecución y
-Requerimientos, y los mensajes chicos del buzón (lo pedido que todavía espera). No lleva precios-referencia
-(1 MB, solo sugiere precios al anotar una compra, y en el teléfono no se anota nada), ni lo que solo sirve para
-escribir (uso-portal, presencia, carpetas del Centro de Costos) ni procesado/. El Flujo de Caja nunca pasa por la
+Requerimientos, y los mensajes chicos del buzón (lo pedido que todavía espera). Desde el 2026-12-04 lleva también las
+carpetas del Centro de Costos y el registro de rendiciones (~20 KB): las Rendiciones se envían desde el celular por
+SharePoint (portal/js/rendiciones.js) y necesitan la lista de proyectos. No lleva precios-referencia (1 MB, solo
+sugiere precios al anotar una compra, y en el teléfono no se anota nada), ni lo que solo sirve para escribir
+(uso-portal, presencia) ni procesado/. El Flujo de Caja nunca pasa por la
 carpeta de Intercambio.
 
 Cada parte va en su propio archivo cifrado (portal/datos/<parte>.json). Una parte que no cambió conserva su sobre
@@ -68,7 +70,8 @@ def _semana_vale(nombre: str, hoy: date) -> bool:
 # El Portal lee lo mismo directo de SharePoint con Graph (2026-12-01, portal/js/graph.js, GX): un cambio aquí, allá también.
 def _base(raiz: Path, hoy: date):
     pub = raiz / "publicado"
-    for n in ("requerimientos", "proyectos", "analisis-financiero", "licitaciones", "accesos"):
+    for n in ("requerimientos", "proyectos", "analisis-financiero", "licitaciones", "accesos",
+              "centro-costos-carpetas", "rendiciones"):
         yield pub / f"{n}.json"
     buzon = raiz / "buzon"
     if buzon.is_dir():

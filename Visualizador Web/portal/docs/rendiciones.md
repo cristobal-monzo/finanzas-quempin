@@ -49,7 +49,8 @@ firmas «Firma Deudor» y «Firma Director Proyecto»; una página por documento
 
 ## Envío al Centro de Costos
 
-- Necesita la carpeta de Intercambio conectada (Chrome o Edge de escritorio), como «Subir documentos».
+- Con la carpeta de Intercambio conectada (Chrome o Edge de escritorio), como «Subir documentos»; sin ella (el celular,
+  Safari), por SharePoint con la cuenta Microsoft 365 (abajo, «Desde el celular»).
 - Un mensaje `documento-cc` por carpeta, con `rendicion` (id común, N°, tipo, deudor, total, cantidad y los datos de cada
   documento). Archivo: `<N° rendición> - <n> <Tipo> <N°><ext>`. Esquema: `Sistema Intercambio/esquemas/mensajes/documento-cc.json`.
 - El procesador (`documentos_cc.py`) copia los archivos a «Facturas y Boletas/<país>/<carpeta>/» y publica
@@ -93,3 +94,26 @@ ejecutivo, con el monto total, el período (del documento más antiguo al más r
 
 `lector-rendiciones/`: Cloudflare Worker con el SDK de Anthropic. Instalación, costo y cuidados en su `LEEME.md`. Necesita
 una clave de API de Anthropic y una cuenta de Cloudflare; ninguna clave llega al Portal ni al repositorio.
+
+## Desde el celular: SharePoint y el escáner (2026-12-04)
+
+Pedido del usuario: «que se puedan subir las rendiciones desde la versión celular; que se pueda abrir la cámara o
+idealmente el scanner de documentos del teléfono desde la página». Eligió enviar por SharePoint con la cuenta
+Microsoft 365 y la cámara con recorte automático.
+
+- **Envío** (`rdModo`, `rdEscritor`): sin la carpeta, los adjuntos y el mensaje `documento-cc` van con `gxSubir`
+  (`js/graph.js`) a la misma carpeta de Intercambio en SharePoint: mismo protocolo, mismas rutas, y el procesador los
+  atiende igual cuando OneDrive los baja a su PC. Rendiciones aparece entonces en el Inicio, el menú y el buscador del
+  teléfono (`iniApagada`), aunque el resto siga en solo lectura. La lista de proyectos sale del resumen del teléfono,
+  que desde ahora lleva `centro-costos-carpetas.json` y `rendiciones.json` (`resumen_movil.py`, `GX.publicados`).
+- **Permiso**: `Files.ReadWrite.All`, una vez por persona («Dar permiso en Microsoft», `#rdPermiso`; `rd.permiso`).
+  Si la empresa no deja que cada persona lo acepte, Microsoft pide un administrador.
+- **«Ver PDF»** del registro en el teléfono: se baja de SharePoint (`gxBajarRuta`); el resumen no lleva los PDF.
+- **Escáner** (`js/escaner.js`): una página web no puede abrir el escáner propio del iPhone o de Android. «Sacar foto»
+  (`#rdCamara`, `capture="environment"`, solo en pantallas táctiles) abre la cámara; la foto pasa por `#dlgEscaner`:
+  busca el papel (la mancha clara más grande con el umbral de Otsu, sus 4 puntos extremos en diagonal; si no parece un
+  papel, la foto completa), las esquinas se mueven con el dedo o las flechas, «Girar», «Foto completa», «Documento»
+  (gris con el blanco de cada zona parejo: una sombra no queda gris) o «Color». «Usar» endereza (proyección de
+  Heckbert, bilineal) a un JPG `Escaneo AAAAMMDD-HHMMSS.jpg` de hasta 2 200 px; «Usar y sacar otra» vuelve a abrir la
+  cámara en el mismo toque. «Recortar» en la ventana de un documento hace lo mismo con una foto ya subida y la vuelve a
+  leer. Pruebas: `tests/portal/test_portal_escaner.py` (fotos dibujadas en la página).
