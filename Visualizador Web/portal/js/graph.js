@@ -69,10 +69,19 @@ async function gxHijos(id) {
 const gxCarpetaDe = (hijos, nombre) => hijos.find((x) => x.folder && x.name === nombre) || null;
 const gxJson = (x) => x.file && /\.json$/i.test(x.name);
 // Un archivo: de la memoria si no cambió (eTag), si no se baja. La dirección de descarga ya lleva el permiso.
+/* La dirección de descarga de la lista (rápida, ya lleva el permiso) responde 404 un rato después de que el archivo
+   cambia (2026-12-04, prueba real con dos ventanas): entonces se pide por su id, que siempre da la versión de ahora. */
+async function gxDescargar(x) {
+  let r = null;
+  const url = x['@microsoft.graph.downloadUrl'];
+  if (url) { try { r = await fetch(url); } catch (e) { r = null; } }
+  if (r && r.ok) return r;
+  return gxLlamar('GET', 'drives/' + GX.drive + '/items/' + x.id + '/content');
+}
 async function gxBajar(x) {
   const ya = gx.cache.get(x.id);
   if (ya && ya.eTag === x.eTag) return ya.d;
-  const r = await fetch(x['@microsoft.graph.downloadUrl']);
+  const r = await gxDescargar(x);
   if (!r.ok) throw new Error('No se bajó ' + x.name + ' (' + r.status + ')');
   const d = JSON.parse(String(await r.text()).replace(/^﻿/, ''));
   gx.cache.set(x.id, { eTag: x.eTag, d });
@@ -236,7 +245,7 @@ async function gxPoner(padre, nombre, blob) {
 async function gxContenido(x) {
   const ya = gxBlobs.get(x.id);
   if (ya && ya.eTag === x.eTag) return ya.blob;
-  const r = await fetch(x['@microsoft.graph.downloadUrl']);
+  const r = await gxDescargar(x);
   if (!r.ok) throw gxError('NotReadableError', 'No se bajó ' + x.name + ' (' + r.status + ')');
   const blob = await r.blob();
   gxBlobs.set(x.id, { eTag: x.eTag, blob });

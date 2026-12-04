@@ -26,6 +26,7 @@ class SharePoint:
             self._carpetas_de(r)
         self.version = {}
         self.llamadas = []
+        self.descarga_rota = False      # como SharePoint justo después de un cambio: la dirección rápida da 404
 
     def _carpetas_de(self, ruta):
         partes = ruta.split("/")
@@ -58,7 +59,13 @@ class SharePoint:
         self.llamadas.append((req.method, ruta))
         assert ruta.startswith(ITEMS), ruta
         resto = ruta[len(ITEMS):]
-        if req.method == "GET" and resto.endswith("/children"):
+        if req.method == "GET" and resto.endswith("/content"):
+            r = self.ruta(resto[:-len("/content")])
+            if r not in self.archivos:
+                route.fulfill(status=404, headers=CORS, body="{}")
+                return
+            route.fulfill(status=200, content_type="application/json", headers=CORS, body=self.archivos[r])
+        elif req.method == "GET" and resto.endswith("/children"):
             body = {"value": self.hijos(self.ruta(resto[:-len("/children")]))}
             route.fulfill(status=200, content_type="application/json", headers=CORS, body=json.dumps(body))
         elif req.method == "PUT" and resto.endswith(":/content"):
@@ -85,6 +92,9 @@ class SharePoint:
             raise AssertionError((req.method, ruta))
 
     def descarga(self, route):
+        if self.descarga_rota:
+            route.fulfill(status=404, headers=CORS, body="{}")
+            return
         r = unquote(route.request.url[len(DESCARGA):].split("?")[0])
         route.fulfill(status=200, content_type="application/json", headers=CORS, body=self.archivos[r])
 
@@ -138,6 +148,9 @@ def test_la_carpeta_de_sharepoint_lee_guarda_crea_y_borra(navegador, sitio):
     }""")
     assert r == {"leido": {"hola": "mundo"}, "nombres": ["a.json"], "falta": "NotFoundError"}
     assert "publicado/prueba-fase2" in sp.carpetas and "publicado/prueba-fase2/a.json" not in sp.archivos
+    # Conexiones no pide la carpeta del computador: el paso de la biblioteca queda listo con SharePoint
+    paso = pagina.evaluate("async () => { const r = await revisarConexiones({}); return [r.biblioteca.nivel, r.biblioteca.corto, r.procesador.nivel !== ''] }")
+    assert paso == ["ok", "SharePoint", True]
     assert errores == []
     pagina.context.close()
 
@@ -169,5 +182,32 @@ def test_sin_permiso_vuelve_a_la_carpeta(navegador, sitio):
     pagina.wait_for_function("() => !!rc.dir && !rc.leyendo")
     assert pagina.evaluate("!rc.dir.gxId && gx.falta === 'permiso' && rcEscribe()")
     assert sp.llamadas == []
+    assert errores == []
+    pagina.context.close()
+
+
+def test_si_la_descarga_rapida_da_404_baja_por_el_id(navegador, sitio):
+    """2026-12-04, prueba real: la dirección de descarga de la lista daba 404 recién cambiado el archivo, la
+    Planificación decía «No se pudo guardar» y la otra ventana no veía el cambio."""
+    sp = SharePoint(_datos())
+    sp.descarga_rota = True
+    pagina, errores = _portal_guarda(navegador, sitio, sp)
+    pagina.evaluate("abrir('planificacion')")
+    pagina.wait_for_function("() => planif.lunes && plSemana(plSemanaId(planif.lunes)).leida")
+    sem, lunes = pagina.evaluate("[plSemanaId(planif.lunes), plISO(planif.lunes)]")
+    t = "2026-12-04T18:18:52.831Z"
+    ruta = f"publicado/planificacion/{sem}/otro1234ab.json"
+    sp.archivos[ruta] = json.dumps({"esquema": "quempin.intercambio/1", "herramienta": "planificacion", "tipo": "planificacion-semana",
+        "generado": t, "autor": "ES", "datos": {"semana": sem, "desde": lunes, "dispositivo": "otro1234ab", "asignaciones": [],
+        "ausencias": [{"dia": lunes, "persona": "ES", "motivo": "vacaciones", "t": t, "por": "ES"}],
+        "pausas": [], "vehiculos": [], "proyectos": {}, "personas": {}}}).encode()
+    sp._carpetas_de(ruta)
+    # Lo de otro computador llega solo, por el id
+    pagina.wait_for_function("() => plSemana(plSemanaId(planif.lunes)).ef.aus.size === 1", timeout=15000)
+    # Y lo de este navegador se guarda sin error
+    pagina.evaluate("plProgramarGuardado(plSemanaId(planif.lunes))")
+    pagina.wait_for_function("() => !planif.guardando && !planif.porGuardar.size")
+    assert pagina.evaluate("planif.errorGuardar") is None
+    assert any(m == "GET" and r.endswith("/content") for m, r in sp.llamadas)
     assert errores == []
     pagina.context.close()
