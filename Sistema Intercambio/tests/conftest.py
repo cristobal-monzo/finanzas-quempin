@@ -11,6 +11,7 @@ import compra_agil  # noqa: E402
 import mercado_publico  # noqa: E402
 import oportunidades  # noqa: E402
 import correo_rendiciones  # noqa: E402
+import panol  # noqa: E402
 import procesar  # noqa: E402
 
 
@@ -43,6 +44,11 @@ def _sin_mercado_publico_real(tmp_path, monkeypatch):
     # bloquea ni libera los del equipo que las corre.
     monkeypatch.setattr(mercado_publico, "ruta_api_en_uso", lambda: tmp_path / "mp-en-uso.lock")
     monkeypatch.setattr(procesar, "RUTA_CANDADO", tmp_path / "procesador.lock")
+    # El Pañol (2026-12-04): ninguna prueba lee la clave del equipo ni llama al Pañol de Cloudflare.
+    def _sin_panol(*args, **kwargs):
+        raise AssertionError("una prueba intentó llamar al Pañol de verdad")
+    monkeypatch.setattr(panol, "clave", lambda: None)
+    monkeypatch.setattr(panol, "_pedir", _sin_panol)
     # El respaldo diario nunca escribe en %LOCALAPPDATA% real (2026-11-09).
     monkeypatch.setenv("QUEMPIN_RESPALDO_DESTINO", str(tmp_path / "respaldos"))
 

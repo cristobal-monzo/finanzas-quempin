@@ -90,7 +90,7 @@ def test_los_grupos_por_etapa_del_trabajo():
         "Captar y ofertar", "Ejecutar proyectos", "Control financiero", "Calculadora", "Ayuda"]
     de = lambda g: [h["id"] for h in reg["herramientas"] if h["grupo"] == g]
     assert de("ofertar") == ["oportunidades", "planilla", "formulador", "cotizador", "cotizacion"]
-    assert de("ejecutar") == ["ejecucion", "planificacion", "gantt", "orden-compra", "subir-cc"]
+    assert de("ejecutar") == ["ejecucion", "planificacion", "gantt", "orden-compra", "subir-cc", "panol"]
     # «Ingresar avance» vive dentro del Análisis Financiero (pedido del 2026-11-18): sin acceso propio en el Inicio ni en el menú
     assert sorted(de("oculto")) == ["calculadora", "ingresar"]
     assert de("controlar") == ["centro-costos", "analisis", "rendiciones", "flujo-caja"]

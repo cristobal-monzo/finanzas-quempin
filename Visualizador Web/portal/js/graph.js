@@ -19,7 +19,7 @@ const GX = {
   api: 'https://graph.microsoft.com/v1.0/',
   encendido: 'quempin_portal_graph',          // localStorage: '1' = leer desde SharePoint
   publicados: ['requerimientos', 'proyectos', 'analisis-financiero', 'licitaciones', 'accesos', 'estado', 'documentos-proyecto',
-    'centro-costos-carpetas', 'rendiciones'],
+    'centro-costos-carpetas', 'rendiciones', 'panol'],
   subcarpetas: ['ejecucion', 'gantt', 'formulador'],
   maxBuzon: 64 * 1024,
   semanasAtras: 8,

@@ -701,6 +701,7 @@ function rcCargar(forzar) {
     plAlRecorrido();
     scAlRecorrido();
     rdAlRecorrido();
+    pnAlRecorrido();
     ejAlRecorrido();
     pqAlRecorrido();
     llAlRecorrido();
