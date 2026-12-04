@@ -15,7 +15,13 @@ sencilla, y verlo en el Portal.
   el archivo cada día).
 - **Fuera**: agrupado por N° de la Planilla (vacío = «Uso en taller»), lo atrasado primero.
 - **Inventario**: buscador y Todo / Herramientas / Materiales; cada producto dice si está en el pañol, fuera (con
-  quién y en qué N°), su stock o «De baja». Sin fotos: quedan en el Pañol.
+  quién y en qué N°), su stock o «De baja».
+- **Fotos y desglose** (2026-12-04, pedido del usuario): cada fila (inventario y lo que está fuera) lleva la miniatura
+  de la primera foto, o el icono si no tiene. Un clic abre `#dlgPanol` (`pnDetalle`): las fotos en grande con sus
+  miniaturas para cambiarlas, dónde está (con quién, N°, salida y vence), la ficha con lo que tenga datos (marca, modelo,
+  serie, características, stock), sus movimientos y «Abrir en el Pañol ↗» (`url#código`, el mismo enlace del QR). Las
+  fotos las baja el procesador a `publicado/panol-fotos/` (`panol.py`); `pnFoto` las lee de la carpeta conectada. En el
+  teléfono (resumen o SharePoint) no hay fotos: el desglose lo dice y muestra lo demás.
 - **Últimos movimientos**: los 40 más recientes, plegados.
 - Aviso del buzón del Pañol (`buzonPendientes`) cuando hay casos esperando en el PC.
 

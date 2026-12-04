@@ -12,9 +12,10 @@ EXPORT = {
     "resumen": {"herramientas": 2, "en_taller": 1, "fuera": 1, "atrasadas": 0},
     "items": [
         {"codigo": "H-0001", "tipo": "herramienta", "nombre": "Analizador de gases", "marca": "testo", "modelo": "300",
-         "serie": "", "caracteristicas": "", "unidad": "Un.", "stock": 1, "baja": 0},
+         "serie": "", "caracteristicas": "", "unidad": "Un.", "stock": 1, "baja": 0, "creado": "2026-12-04T13:00:00.000Z",
+         "fotos": [{"n": 0, "huella": "aaaaaaaaaa"}, {"n": 1, "huella": "bbbbbbbbbb"}]},
         {"codigo": "M-0001", "tipo": "material", "nombre": "Electrodo 7018", "marca": "", "modelo": "", "serie": "",
-         "caracteristicas": "", "unidad": "kg", "stock": 12.5, "baja": 0},
+         "caracteristicas": "", "unidad": "kg", "stock": 12.5, "baja": 0, "creado": "2026-12-04T13:00:00.000Z", "fotos": []},
     ],
     "fuera": [{"id": 9, "codigo": "H-0001", "proyecto": "908", "salida": "2026-12-01T12:00:00.000Z",
                "vence": "2026-12-08T12:00:00.000Z", "persona": "Juan", "nombre": "Analizador de gases", "marca": "testo",
@@ -31,14 +32,20 @@ def _raiz(tmp_path, reqs=()):
     return tmp_path
 
 
+JPEG = bytes((0xFF, 0xD8, 0xFF, 0xE0))
+
+
 class Panol:
     """El Pañol de mentira: guarda lo que se le pidió."""
     def __init__(self, export=EXPORT):
         self.export, self.pedidos = export, []
 
-    def __call__(self, ruta, clave, cuerpo=None, metodo="GET"):
+    def __call__(self, ruta, clave, cuerpo=None, metodo="GET", *, binario=False):
         self.pedidos.append((metodo, ruta, cuerpo))
         assert clave == "clave-prueba"
+        if ruta.startswith("sync/foto/"):
+            assert binario
+            return JPEG + ruta.encode()
         if ruta == "export":
             return json.loads(json.dumps(self.export))
         return {"ok": True, "n": len(cuerpo)}
@@ -82,7 +89,7 @@ def test_sube_los_adjudicados_solo_cuando_cambian(tmp_path, con_clave):
     assert r["proyectos"] == 1
     p2 = Panol()
     r2 = panol.ejecutar(raiz, r["firma"], pedir=p2)
-    assert [x[1] for x in p2.pedidos] == ["export"] and r2["proyectos"] is None and r2["firma"] == r["firma"]
+    assert [x[1] for x in p2.pedidos if not x[1].startswith("sync/foto/")] == ["export"] and r2["proyectos"] is None and r2["firma"] == r["firma"]
 
 
 def test_sin_clave_no_llama_al_panol(tmp_path):
@@ -100,3 +107,51 @@ def test_el_paso_del_procesador_no_falla_sin_red(tmp_path, con_clave, monkeypatc
 
 def test_el_paso_esta_en_el_procesador():
     assert "panol" in [n for n, _ in procesar.PASOS]
+
+
+def test_baja_las_fotos_una_vez_y_las_lista_en_cada_ficha(tmp_path, con_clave):
+    raiz = _raiz(tmp_path)
+    p = Panol()
+    r = panol.ejecutar(raiz, pedir=p)
+    carpeta = raiz / "publicado" / "panol-fotos"
+    assert sorted(f.name for f in carpeta.iterdir()) == ["H-0001-1-aaaaaaaaaa.jpg", "H-0001-2-bbbbbbbbbb.jpg"]
+    assert (carpeta / "H-0001-2-bbbbbbbbbb.jpg").read_bytes() == JPEG + b"sync/foto/H-0001/1"
+    assert r["fotos"] == 2 and r["fotosFaltan"] == 0
+    d = intercambio.leer_publicacion(raiz, "panol")["datos"]
+    assert d["items"][0]["fotos"] == ["H-0001-1-aaaaaaaaaa.jpg", "H-0001-2-bbbbbbbbbb.jpg"]
+    assert d["items"][0]["creado"] == "2026-12-04T13:00:00.000Z" and d["items"][1]["fotos"] == []
+    # La vuelta siguiente no las vuelve a bajar
+    p2 = Panol()
+    panol.ejecutar(raiz, pedir=p2)
+    assert not [x for x in p2.pedidos if x[1].startswith("sync/foto/")]
+
+
+def test_una_foto_cambiada_se_reemplaza_y_la_vieja_se_borra(tmp_path, con_clave):
+    raiz = _raiz(tmp_path)
+    panol.ejecutar(raiz, pedir=Panol())
+    otro = json.loads(json.dumps(EXPORT))
+    otro["items"][0]["fotos"] = [{"n": 0, "huella": "cccccccccc"}]
+    panol.ejecutar(raiz, pedir=Panol(otro))
+    assert sorted(f.name for f in (raiz / "publicado" / "panol-fotos").iterdir()) == ["H-0001-1-cccccccccc.jpg"]
+    assert intercambio.leer_publicacion(raiz, "panol")["datos"]["items"][0]["fotos"] == ["H-0001-1-cccccccccc.jpg"]
+
+
+def test_baja_pocas_fotos_por_vuelta_y_publica_solo_las_que_tiene(tmp_path, con_clave, monkeypatch):
+    monkeypatch.setattr(panol, "FOTOS_POR_VUELTA", 1)
+    raiz = _raiz(tmp_path)
+    r = panol.ejecutar(raiz, pedir=Panol())
+    assert r["fotos"] == 1 and r["fotosFaltan"] == 1
+    assert intercambio.leer_publicacion(raiz, "panol")["datos"]["items"][0]["fotos"] == ["H-0001-1-aaaaaaaaaa.jpg"]
+    r = panol.ejecutar(raiz, pedir=Panol())
+    assert r["fotosFaltan"] == 0 and len(intercambio.leer_publicacion(raiz, "panol")["datos"]["items"][0]["fotos"]) == 2
+
+
+def test_las_fotos_del_panol_no_van_al_respaldo(tmp_path, con_clave):
+    import zipfile
+    import respaldo
+    raiz = _raiz(tmp_path)
+    panol.ejecutar(raiz, pedir=Panol())
+    zip_, _ = respaldo.respaldar(raiz, carpeta=tmp_path / "copias")
+    nombres = zipfile.ZipFile(zip_).namelist()
+    assert any(n.endswith("panol.json") for n in nombres)
+    assert not any("panol-fotos" in n for n in nombres)

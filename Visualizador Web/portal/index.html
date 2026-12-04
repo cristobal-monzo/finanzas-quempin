@@ -740,6 +740,16 @@
   </form>
 </dialog>
 
+<!-- Pañol (2026-12-04, js/panol.js): el desglose de un ítem, con sus fotos -->
+<dialog id="dlgPanol" aria-labelledby="dlgPnTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dlgPnTit"></h2>
+    <button class="dlg-x" value="" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div id="dlgPnCuerpo" class="dlg-cuerpo"></div>
+    <div class="dlg-acc"><a class="cx-enlace pn-det-abrir" id="dlgPnAbrir" href="#" target="_blank" rel="noopener">Abrir en el Pañol ↗</a><button class="btn-pri" value="ok">Cerrar</button></div>
+  </form>
+</dialog>
+
 <!-- Planificación semanal: la ventanita para cambiar una casilla (quién va, qué proyectos, una ausencia), junto a ella -->
 <div class="pl-pop" id="plPop" role="dialog" aria-labelledby="plPopTit" hidden>
   <div class="pl-pop-cab">

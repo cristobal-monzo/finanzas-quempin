@@ -21,6 +21,8 @@ from datetime import datetime
 from pathlib import Path
 
 CARPETAS = ("publicado", "buzon", "procesado")
+# Lo que no se respalda: las fotos del Pañol viven en el Pañol (Cloudflare) y el procesador las vuelve a bajar
+EXCLUIR = (("publicado", "panol-fotos"),)
 DIAS_A_GUARDAR = 30
 PREFIJO = "intercambio-"
 
@@ -55,7 +57,7 @@ def respaldar(raiz: Path, planilla: Path | None = None, carpeta: Path | None = N
             if not base.is_dir():
                 continue
             for archivo in sorted(base.rglob("*")):
-                if archivo.is_file():
+                if archivo.is_file() and not any(sub == s and archivo.relative_to(base).parts[:1] == (d,) for s, d in EXCLUIR):
                     try:
                         z.write(archivo, Path(sub) / archivo.relative_to(base))
                         n += 1

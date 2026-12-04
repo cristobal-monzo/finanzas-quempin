@@ -523,6 +523,8 @@ def paso_panol(raiz: Path, previo, forzar):
     if r["estado"] == "sin-clave":
         return r"este PC no tiene la clave del Pañol (%LOCALAPPDATA%\QUEMPIN\panol-secretos.json)", previo
     partes = [f"{r['items']} productos, {r['fuera']} fuera" + ("" if r["cambio"] else " (sin cambios)")]
+    if r.get("fotos"):
+        partes.append(f"{r['fotos']} fotos bajadas" + (f", faltan {r['fotosFaltan']}" if r.get("fotosFaltan") else ""))
     if r["proyectos"] is not None:
         partes.append(f"{r['proyectos']} proyectos al celular")
     return "; ".join(partes), r["firma"]

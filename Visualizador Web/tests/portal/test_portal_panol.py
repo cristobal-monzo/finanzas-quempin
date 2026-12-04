@@ -16,7 +16,8 @@ def _panol():
         "url": "https://panol-quempin.panol-quempin.workers.dev/", "plazoDias": 7, "buzonPendientes": 2,
         "items": [
             {"codigo": "H-0001", "tipo": "herramienta", "nombre": "Analizador de gases", "marca": "testo", "modelo": "300 Longlife",
-             "serie": "", "caracteristicas": "en maleta", "unidad": "Un.", "stock": 1, "baja": False},
+             "serie": "", "caracteristicas": "en maleta\nN° artículo 0564 3004", "unidad": "Un.", "stock": 1, "baja": False,
+             "creado": _iso(-30), "fotos": ["H-0001-1-aaaaaaaaaa.jpg", "H-0001-2-bbbbbbbbbb.jpg"]},
             {"codigo": "H-0002", "tipo": "herramienta", "nombre": "Taladro percutor 18 V", "marca": "Bosch", "modelo": "GSB 18V-55",
              "serie": "", "caracteristicas": "", "unidad": "Un.", "stock": 1, "baja": False},
             {"codigo": "H-0003", "tipo": "herramienta", "nombre": "Esmeril angular", "marca": "Makita", "modelo": "9557HN",
@@ -43,6 +44,22 @@ def _panol_con_datos(navegador, sitio, **kw):
     _menu(pagina, "Pañol")
     pagina.wait_for_function("() => document.querySelectorAll('#pnCuerpo .pn-fila').length >= 2")
     return pagina, errores
+
+
+# Dos JPEG pequeños dibujados en el navegador, en publicado/panol-fotos/ (como los deja el procesador)
+JS_FOTOS = """async (nombres) => {
+    const raiz = await navigator.storage.getDirectory();
+    const bib = await raiz.getDirectoryHandle('Formulación de proyectos - Documentos', { create: true });
+    const inter = await (await bib.getDirectoryHandle('.HERRAMIENTAS FORMULACIÓN', { create: true })).getDirectoryHandle('Intercambio', { create: true });
+    const dir = await (await inter.getDirectoryHandle('publicado', { create: true })).getDirectoryHandle('panol-fotos', { create: true });
+    for (const [k, n] of nombres.entries()) {
+        const c = document.createElement('canvas'); c.width = 80; c.height = 60;
+        const g = c.getContext('2d'); g.fillStyle = k ? '#2266aa' : '#ee8800'; g.fillRect(0, 0, 80, 60);
+        const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg'));
+        const w = await (await dir.getFileHandle(n, { create: true })).createWritable();
+        await w.write(blob); await w.close();
+    }
+}"""
 
 
 def test_el_panol_muestra_lo_que_esta_fuera_por_proyecto_y_lo_atrasado(navegador, sitio):
@@ -95,5 +112,56 @@ def test_el_panol_cabe_en_el_telefono_sin_desplazarse_de_lado(navegador, sitio):
     pagina, errores = _panol_con_datos(navegador, sitio, ancho=390, alto=844)
     ancho = pagina.evaluate("() => { const v = document.getElementById('vistaPanol'); return [v.scrollWidth, v.clientWidth]; }")
     assert ancho[0] <= ancho[1]
+    assert not errores
+    pagina.context.close()
+
+
+def test_cada_item_muestra_su_foto_y_abre_su_desglose(navegador, sitio):
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    pagina.evaluate(JS_FOTOS, ["H-0001-1-aaaaaaaaaa.jpg", "H-0001-2-bbbbbbbbbb.jpg"])
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/panol.json": _sobre("procesador", _panol())})
+    _menu(pagina, "Pañol")
+    pagina.wait_for_function("() => document.querySelectorAll('#pnCuerpo .pn-fila').length >= 2")
+    pagina.locator(".pn-kpi[data-filtro='inventario']").click()
+    # La miniatura: la primera foto, ya cargada; sin foto, el icono
+    pagina.wait_for_function("() => { const i = document.querySelector('.pn-abre[data-codigo=\"H-0001\"] .pn-mini img'); return i && i.complete && i.naturalWidth === 80; }")
+    assert pagina.locator(".pn-abre[data-codigo='H-0003'] .pn-mini svg").count() == 1
+    # Un clic abre el desglose: fotos, dónde está, la ficha completa y el enlace al Pañol
+    pagina.locator(".pn-abre[data-codigo='H-0001']").click()
+    dlg = pagina.locator("#dlgPanol")
+    dlg.wait_for(state="visible")
+    assert pagina.locator("#dlgPnTit").inner_text() == "Analizador de gases"
+    pagina.wait_for_function("() => { const i = document.querySelector('#dlgPanol .pn-grande img'); return i && i.complete && i.naturalWidth === 80; }")
+    assert pagina.locator("#dlgPanol .pn-tira").count() == 2
+    estado = pagina.locator("#dlgPanol .pn-det-estado").inner_text()
+    assert "La tiene Juan Maestro, en el N° 908 · En obra" in estado and "atrasada" in estado
+    ficha = pagina.evaluate("() => [...document.querySelectorAll('#dlgPanol .pn-ficha dt')].map((d) => d.textContent + ': ' + d.nextElementSibling.textContent)")
+    assert ficha == ["Marca: testo", "Modelo: 300 Longlife", "Características: en maleta\nN° artículo 0564 3004"]
+    assert pagina.locator("#dlgPnAbrir").get_attribute("href") == "https://panol-quempin.panol-quempin.workers.dev/#H-0001"
+    assert "desde el" in pagina.locator("#dlgPanol .pn-det-sub").inner_text()
+    # La segunda foto
+    pagina.locator("#dlgPanol .pn-tira").nth(1).click()
+    pagina.wait_for_function("() => document.querySelectorAll('#dlgPanol .pn-tira')[1].getAttribute('aria-pressed') === 'true' && /2 de 2/.test(document.querySelector('#dlgPanol .pn-grande img').alt)")
+    pagina.keyboard.press("Escape")
+    dlg.wait_for(state="hidden")
+    # Sin foto y con historial: el taladro, desde la lista de lo que está fuera
+    pagina.locator(".pn-kpi[data-filtro='fuera']").click()
+    pagina.locator(".pn-abre[data-codigo='H-0002']").click()
+    dlg.wait_for(state="visible")
+    assert pagina.locator("#dlgPanol .pn-sin-foto").inner_text() == "Sin foto en el Pañol."
+    hist = pagina.locator("#dlgPanol .pn-hist li").all_inner_texts()
+    assert len(hist) == 1 and "Salida" in hist[0] and "Pedro Soto" in hist[0]
+    assert not errores
+    pagina.context.close()
+
+
+def test_el_desglose_cabe_en_el_telefono(navegador, sitio):
+    pagina, errores = _panol_con_datos(navegador, sitio, ancho=390, alto=844)
+    pagina.locator(".pn-kpi[data-filtro='inventario']").click()
+    pagina.locator(".pn-abre[data-codigo='M-0001']").click()
+    pagina.locator("#dlgPanol").wait_for(state="visible")
+    ancho = pagina.evaluate("() => { const f = document.querySelector('#dlgPanol .dlg'); return [f.scrollWidth, f.clientWidth]; }")
+    assert ancho[0] <= ancho[1]
+    assert "Quedan 12,5 kg en el pañol." in pagina.locator("#dlgPanol .pn-det-estado").inner_text()
     assert not errores
     pagina.context.close()
