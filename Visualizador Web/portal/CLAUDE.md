@@ -35,6 +35,7 @@ Partido el 2026-11-18 (fase B de `docs/plans/2026-11-18-mejoras-portal.md`; ante
 | Inicio, las herramientas por área | `#vistaInicio` | `inicio.js` | `ini*`, `ini` | [docs/interfaz.md](docs/interfaz.md) |
 | Recorrido (`recorrido`) | `#vistaRecorrido` | `recorrido.js` | `rc*`, `rc` | [docs/recorrido.md](docs/recorrido.md) |
 | Planificación semanal (`planificacion`) | `#vistaPlan` | `planificacion.js` | `pl*`, `planif` | [docs/planificacion.md](docs/planificacion.md) |
+| Planificación por meses: la vista «Meses» de la Planificación | `#plMeses` | `meses.js` | `pm*`, `pmes` | [docs/planificacion.md](docs/planificacion.md), al final |
 | Subir documentos (`subir-cc`) | `#vistaSubir` | `subir.js` | `sc*`, `sc` | Abajo y `Sistema Intercambio/documentos_cc.py` |
 | Rendiciones (`rendiciones`): fotos de boletas → tabla → PDF y Centro de Costos; también desde el celular, por SharePoint | `#vistaRendir` | `rendiciones.js` | `rd*`, `rd` | [docs/rendiciones.md](docs/rendiciones.md) |
 | Escáner de la página: recortar y enderezar la foto de un documento («Sacar foto», «Recortar») | `#dlgEscaner` | `escaner.js` | `ez*`, `ez`, `QEscaner` | [docs/rendiciones.md](docs/rendiciones.md) |

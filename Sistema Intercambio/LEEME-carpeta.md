@@ -17,7 +17,7 @@ cambio hecho aquí se pierde en la siguiente vuelta.
 | `procesado/` | Envíos ya atendidos, por mes, con su resultado: aplicado, sin cambios, reemplazado por uno más reciente, rechazado o descartado. |
 | `publicado/` | Lo que cada herramienta comparte con las demás (ver abajo). Un archivo se reescribe solo cuando cambia lo que dice. |
 | `publicado/formulador/` | Un archivo por cada proyecto del Formulador: así el equipo ve los mismos proyectos. |
-| `publicado/planificacion/` | La Planificación semanal del Portal QUEMPIN: quién va a qué proyecto cada día. Una carpeta por semana y, dentro, un archivo por computador; el Portal los junta. |
+| `publicado/planificacion/` | La Planificación semanal del Portal QUEMPIN: quién va a qué proyecto cada día. Una carpeta por semana y, dentro, un archivo por computador; el Portal los junta. En `meses/`, la planificación por meses: quién trabaja en qué proyecto cada mes. |
 | `publicado/ejecucion/` | «Proyectos en ejecución» del Portal QUEMPIN: las cotizaciones y gastos que se esperan, los días trabajados, la venta corregida, las notas y los pendientes de cada proyecto en obra. Un archivo por computador; el Portal los junta. No son costos reales: no llegan al Centro de Costos. |
 | `accesos.json` | Qué puede hacer cada persona en el Portal y el Formulador (ver, editar u oculto por herramienta) y quién administra. Lo cambia un administrador desde «Configuración y conexiones» del Portal. Sin este archivo, todos tienen acceso total. |
 | `publicado/presencia/` | Qué semana de la Planificación o qué proyecto en ejecución tiene abierto cada computador en el Portal, para avisar «NB también está en esta semana». Un archivo por computador; lo que no se renovó en 5 minutos no cuenta. |

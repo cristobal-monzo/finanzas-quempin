@@ -1,0 +1,27 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "planificacion",
+  "tipo": "planificacion-meses",
+  "generado": "2026-12-04T15:10:00.000Z",
+  "autor": "NB",
+  "datos": {
+    "dispositivo": "k3j4h5q2x9",
+    "asignaciones": [
+      {
+        "mes": "2026-13",
+        "persona": "ES",
+        "proyecto": "req:950",
+        "activa": true,
+        "t": "2026-12-04T15:09:12.004Z"
+      }
+    ],
+    "ausencias": [
+      {
+        "mes": "2026-12",
+        "persona": "ES",
+        "motivo": "feriado",
+        "t": "2026-12-04T15:09:40.000Z"
+      }
+    ]
+  }
+}

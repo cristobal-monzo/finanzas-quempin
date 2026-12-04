@@ -104,7 +104,7 @@ def test_igualdad_estricta_verdadero_no_es_uno():
     assert esquemas.validar(True, {"enum": [1]}) != []
 
 
-@pytest.mark.parametrize("nombre", ["planificacion-semana", "planificacion-cierres", "planificacion-lista", "ejecucion-proyectos"])
+@pytest.mark.parametrize("nombre", ["planificacion-semana", "planificacion-cierres", "planificacion-lista", "planificacion-meses", "ejecucion-proyectos"])
 def test_clave_req_acepta_el_n_temporal(nombre):
     # 2026-11-09: un proyecto de Gestión con N° temporal («001t») no se guardaba en la
     # Planificación semanal: la clave «req:001t» no cumplía el esquema.

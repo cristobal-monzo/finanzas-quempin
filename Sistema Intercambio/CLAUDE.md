@@ -39,7 +39,7 @@ El usuario decidió ponerla ahí sabiendo que quien entra a la biblioteca ve
 ├── procesado/AAAA-MM/   mensajes ya atendidos, con su resultado
 └── publicado/           lo que cada herramienta comparte
     ├── formulador/      repositorio de formulaciones: un archivo por proyecto
-    ├── planificacion/   <AAAA-Www>/, lista/ y cierres/: un archivo por navegador
+    ├── planificacion/   <AAAA-Www>/, lista/, cierres/ y meses/: un archivo por navegador
     └── ejecucion/       Proyectos en ejecución: un archivo por navegador
 ```
 
@@ -93,7 +93,7 @@ y `tests/test_esquemas.py` exige el mismo resultado en ambos.
 - **Publicaciones**: `analisis-financiero`, `formulador-proyecto`, `requerimientos`,
   `precios-referencia`, `documentos-comerciales`, `contrapartes`, `folios`, `licitaciones`,
   `oportunidades`, `oportunidades-ajustes`, `proyectos`, `centro-costos-carpetas`, `rendiciones`, `documentos-proyecto`, `estado`, `planificacion-semana`,
-  `planificacion-lista`, `planificacion-cierres`, `ejecucion-proyectos`, `accesos` (qué ve y edita cada persona en el
+  `planificacion-lista`, `planificacion-cierres`, `planificacion-meses`, `ejecucion-proyectos`, `accesos` (qué ve y edita cada persona en el
   Portal y el Formulador; lo cambia un administrador), `presencia` (quién tiene abierta qué
   semana o proyecto en el Portal, para trabajar a la vez) y `uso-portal` (qué abre el
   equipo en el Portal, anónimo; `py -3.14 uso_portal.py --dias 30` lo suma).

@@ -286,3 +286,37 @@ maquetas del resumen general y 5 variantes de «Hoy en grande»):
 - Pruebas: `test_general_muestra_un_dia_en_grande_y_la_semana_al_lado`,
   `test_general_avisa_el_vehiculo_en_dos_lugares_y_las_ausencias`; las pruebas que tocan un día en General lo eligen
   primero con `_dia_general`.
+
+**Por meses: la vista «Meses»** (2026-12-04, pedido del usuario: «que el planificador permita planificar por meses, por
+ejemplo poner que X proyectos se trabajarán durante ese mes». Vio 6 maquetas, eligió el tablero de meses (A), después
+«Filas por persona» (A4) entre 5 variantes, y de A4 juntó tres: A4·1 + A4·2 + A4·5):
+- **Qué es**: la cuarta vista (`PL_VISTAS`, `meses`; `#plMeses`), en su propio archivo `js/meses.js` (`pm*`, estado `pmes`).
+  Una fila por persona (las mismas de la semana: el equipo y lo agregado a mano esta semana, sin los ocultos en «Personal»,
+  salvo que tengan algo) y una columna por mes: el de hoy y 3 más (`PM_N`). Las flechas de la barra mueven un mes
+  (`pmIr`); «Este mes» vuelve. En esta vista el título dice «Planificación por meses» y no se ven el resumen, la alarma,
+  «Agregar» ni «Más», que son de la semana (`pmBarra`). `plPintar` la desvía a `pmPintarVista`.
+- **A4·1, tocar la casilla**: abre la misma ventanita de la semana (`#plPop`, `tipo: 'mes'`; `plPintarPop` → `pmPintarPop`)
+  con la franja «Qué meses» (los 4, «Meses libres», «Solo <mes>»), los proyectos activos con casillas (a medias si va solo
+  algunos meses) y «Ausencia todo el mes». Una ausencia saca a la persona de sus proyectos de esos meses. La ✕ de cada
+  proyecto (`data-mes`, la toma `plQuitarToque`) y Supr en la casilla (`plQuitarCasilla` → `pmQuitarCasilla`) quitan con
+  un toque. Desde 3 proyectos de una persona en un mes (`PM_AVISO`) la casilla se marca en naranjo («3 proyectos este
+  mes»), sin impedirlo.
+- **A4·2, ver un proyecto completo**: abajo, la fila «Proyectos» (`tfoot`, `.pm-res-p`) dice cada mes qué proyectos van y
+  con cuántas personas. Tocar uno lo resalta en todas las filas (`pmes.foco`, `pmResaltar`: lo demás se apaga) y una línea
+  arriba dice en qué meses y con quiénes; con el mouse encima de cualquier etiqueta se resalta mientras tanto.
+- **A4·5, quién está libre**: una casilla sin proyecto ni ausencia es verde y dice «Libre»; cada mes dice cuántas personas
+  quedan libres. Abajo, **«Sin mes»**: los proyectos activos sin nadie en los meses a la vista. Se arrastran a una casilla
+  (`pmArrastrable`, `pmArrSobre`, `pmArrSoltar`), o se tocan y después se tocan casillas (`pmes.armado`; Esc o «Listo»
+  terminan). Arrastrar una etiqueta desde una casilla la mueve (con Ctrl, la copia).
+- **El teléfono**: un mes a la vez, con los botones de arriba (`#plDiasMovil`, `pmes.movil`; las columnas llevan
+  `data-dia` 0–3 y la tabla `data-foco`, como la semana). En solo lectura no se abre la ventanita ni se arrastra.
+- **El mes guía la semana, no la llena**: en la ventanita de una persona en la semana, los proyectos de su mes van primero
+  y dicen «En su plan de <mes>» (`pmDelMes`). La alarma de la semana sigue igual.
+- **Dónde se guarda**: `publicado/planificacion/meses/<dispositivo>.json` (esquema `planificacion-meses`): `asignaciones`
+  (`mes`, `persona`, `proyecto`, `activa`), `ausencias` (`mes`, `persona`, `motivo`; vacío la quita), y el nombre de cada
+  proyecto y persona escrita a mano. Misma unión por navegador y el más reciente manda (`pmLeer`, `pmEscribir`, la lee
+  `plCargar` en cada vuelta); lo que espera guardarse va en `quempin_portal_plan_pendiente` con la clave `meses`; Deshacer
+  y Ctrl Z son los de la planificación (`{ meses: tanda }` en `planif.deshacer`, `pmDeshacer`). Una asignación hecha con el
+  TAG de un proyecto que después recibió su N° sigue siendo del mismo (`canon`). El resumen del teléfono y la lectura por
+  SharePoint ya llevan `meses/` (toda carpeta de `planificacion/` que no es una semana).
+- Pruebas: `tests/portal/test_portal_meses.py`.

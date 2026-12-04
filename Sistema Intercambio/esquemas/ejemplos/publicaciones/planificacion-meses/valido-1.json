@@ -1,0 +1,51 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "planificacion",
+  "tipo": "planificacion-meses",
+  "generado": "2026-12-04T15:10:00.000Z",
+  "autor": "NB",
+  "datos": {
+    "dispositivo": "k3j4h5q2x9",
+    "asignaciones": [
+      {
+        "mes": "2026-12",
+        "persona": "ES",
+        "proyecto": "req:950",
+        "activa": true,
+        "t": "2026-12-04T15:09:12.004Z",
+        "por": "NB"
+      },
+      {
+        "mes": "2027-01",
+        "persona": "x-juan-perez",
+        "proyecto": "tag:OBRA",
+        "activa": true,
+        "t": "2026-12-04T15:09:20.000Z",
+        "por": "NB"
+      },
+      {
+        "mes": "2026-12",
+        "persona": "LC",
+        "proyecto": "pro:galpon-de-ejemplo",
+        "activa": false,
+        "t": "2026-12-04T15:09:30.000Z"
+      }
+    ],
+    "ausencias": [
+      {
+        "mes": "2027-02",
+        "persona": "ES",
+        "motivo": "vacaciones",
+        "t": "2026-12-04T15:09:40.000Z",
+        "por": "NB"
+      }
+    ],
+    "proyectos": {
+      "req:950": { "titulo": "Mantención de calderas de ejemplo", "lugar": "Valparaíso" },
+      "tag:OBRA": { "titulo": "Obra de ejemplo", "lugar": "" }
+    },
+    "personas": {
+      "x-juan-perez": { "nombre": "Juan Pérez" }
+    }
+  }
+}
