@@ -92,7 +92,7 @@ y `tests/test_esquemas.py` exige el mismo resultado en ambos.
   de los proyectos (`carpetas_oferta.py`); `ajustes-oportunidades` → oportunidades («Qué buscamos» del tablero).
 - **Publicaciones**: `analisis-financiero`, `formulador-proyecto`, `requerimientos`,
   `precios-referencia`, `documentos-comerciales`, `contrapartes`, `folios`, `licitaciones`,
-  `oportunidades`, `oportunidades-ajustes`, `proyectos`, `centro-costos-carpetas`, `rendiciones`, `documentos-proyecto`, `estado`, `planificacion-semana`,
+  `oportunidades`, `oportunidades-ajustes`, `proyectos`, `centro-costos-carpetas`, `rendiciones`, `panol` (espejo del Pañol del taller, `panol.py`), `documentos-proyecto`, `estado`, `planificacion-semana`,
   `planificacion-lista`, `planificacion-cierres`, `planificacion-meses`, `ejecucion-proyectos`, `accesos` (qué ve y edita cada persona en el
   Portal y el Formulador; lo cambia un administrador), `presencia` (quién tiene abierta qué
   semana o proyecto en el Portal, para trabajar a la vez) y `uso-portal` (qué abre el
@@ -129,7 +129,8 @@ app.integraciones.ecosistema procesar`, con su Python 3.11) → Mercado Público
 (`Cotizador_Historico/driver.py uf`, una vez al día) → carpetas de los requerimientos (`carpetas_oferta.py`, cada
 vuelta) → proyectos entregados (`cierre_entregados.py`, cada vuelta) →
 carpetas de facturas → documentos del Portal (`documentos_cc.py`) → correo de las rendiciones (`correo_rendiciones.py`,
-por Outlook de ese PC) → `proyectos.json` → `estado.json`.
+por Outlook de ese PC) → el Pañol (`panol.py`: lee el Pañol de Cloudflare, publica `panol.json` y le sube los N°
+adjudicados; sin red no falla) → `proyectos.json` → `estado.json`.
 
 - **Turnos** (`TURNO_SEG`): Mercado Público y Oportunidades consultan la API cada 3 horas (eran 50–170 s de cada vuelta);
   la última vez queda en `_turnos` de `procesador_estado.json`. Entre turnos, `estado.json` repite su último resultado
