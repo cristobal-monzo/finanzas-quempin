@@ -470,6 +470,12 @@ async function revisarConexiones(r) {
       ];
     }
   }
+  // Fase 2 de Graph (js/graph.js): con «Guardar en SharePoint» el Portal no necesita la carpeta del computador
+  if (r.biblioteca.nivel !== 'ok' && gxGuarda() && rc.dir && rc.dir.gxId) {
+    r.biblioteca = { nivel: 'ok', corto: 'SharePoint', texto: 'Lee y guarda en SharePoint con tu cuenta. La carpeta del computador solo hace falta para abrir el Excel de cada oferta.',
+      acciones: r.biblioteca.acciones ? r.biblioteca.acciones.map((a) => Object.assign({}, a, { pri: false })) : [] };
+    dir = rc.dir;
+  }
   cxMarcadosAMano(r, m);
   if (dir) {
     await cargarPulso();

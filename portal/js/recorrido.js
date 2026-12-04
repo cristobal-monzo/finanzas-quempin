@@ -664,7 +664,13 @@ function rcCargar(forzar) {
   const lectura = (async () => {
     // Sin la carpeta (el teléfono, o un computador que no la conectó), el resumen cifrado de solo lectura (js/resumen.js)
     let dir = null;
-    if (typeof window.showDirectoryPicker !== 'function') {
+    // Fase 2 de Graph (js/graph.js): con «Guardar en SharePoint», la carpeta es SharePoint, también si la de OneDrive está
+    if (gxGuarda()) {
+      dir = await gxAbrirRW();
+      if (!vigente()) return;
+      if (dir) mvSoltar();
+    }
+    if (dir) { /* SharePoint */ } else if (typeof window.showDirectoryPicker !== 'function') {
       dir = await mvAbrir('navegador');
       if (!dir) { rcSinDatos('navegador'); return; }
     } else {

@@ -8,7 +8,13 @@
    Lee lo mismo que el resumen (Sistema Intercambio/resumen_movil.py, PARTES): un cambio allá, aquí también.
    Escribir (2026-12-04, pedido del usuario: subir las rendiciones desde el celular): gxSubir pone un archivo en la
    carpeta de Intercambio con la cuenta de la persona. Por eso el permiso es Files.ReadWrite.All (uno solo para leer y
-   escribir: cuenta.js guarda un permiso a la vez). Hoy lo usa solo «Enviar rendición» (js/rendiciones.js). */
+   escribir: cuenta.js guarda un permiso a la vez). Hoy lo usa solo «Enviar rendición» (js/rendiciones.js).
+   Fase 2 (2026-12-04, pedido del usuario: que los cambios lleguen en segundos y no lo que tarde OneDrive): con «Guardar en
+   SharePoint» encendido (quempin_portal_graph = '2', lo ve solo un administrador), rcCargar usa gxCarpetaRW en vez de la
+   carpeta de OneDrive: una carpeta con la misma forma (getDirectoryHandle, getFileHandle, entries, createWritable,
+   removeEntry) que lee y guarda en SharePoint con Graph. Todo el Portal (Planificación, Ejecución, Requerimientos...)
+   la usa sin cambiar su código. Las listas de una carpeta se guardan GX.vidaLista ms; un archivo se baja solo si
+   cambió su eTag. */
 'use strict';
 
 const GX = {
@@ -24,11 +30,16 @@ const GX = {
   maxBuzon: 64 * 1024,
   semanasAtras: 8,
   semanasAdelante: 12,
-  aLaVez: 6
+  aLaVez: 6,
+  vidaLista: 2000,                  // ms que se reusa la lista de una carpeta (la Planificación mira cada 3 s)
+  maxPut: 4 * 1024 * 1024,          // más grande: sesión de subida por partes
+  parte: 10 * 327680                // tamaño de cada parte (múltiplo de 320 KiB, como pide Graph)
 };
 const gx = { cache: new Map(), falta: null, error: '', leidos: 0, ms: 0, cuando: 0 };
 
-const gxEncendido = () => { try { return localStorage.getItem(GX.encendido) === '1'; } catch (e) { return false; } };
+const gxModoGuardado = () => { try { return localStorage.getItem(GX.encendido) || '0'; } catch (e) { return '0'; } };
+const gxEncendido = () => gxModoGuardado() === '1' || gxModoGuardado() === '2';
+const gxGuarda = () => gxModoGuardado() === '2';      // fase 2: leer y guardar en SharePoint, también con la carpeta
 const gxHayCuenta = () => typeof window.QuempinCuenta === 'object' && !!QuempinCuenta.actual();
 
 async function gxPedir(ruta, reintento) {
@@ -58,10 +69,19 @@ async function gxHijos(id) {
 const gxCarpetaDe = (hijos, nombre) => hijos.find((x) => x.folder && x.name === nombre) || null;
 const gxJson = (x) => x.file && /\.json$/i.test(x.name);
 // Un archivo: de la memoria si no cambió (eTag), si no se baja. La dirección de descarga ya lleva el permiso.
+/* La dirección de descarga de la lista (rápida, ya lleva el permiso) responde 404 un rato después de que el archivo
+   cambia (2026-12-04, prueba real con dos ventanas): entonces se pide por su id, que siempre da la versión de ahora. */
+async function gxDescargar(x) {
+  let r = null;
+  const url = x['@microsoft.graph.downloadUrl'];
+  if (url) { try { r = await fetch(url); } catch (e) { r = null; } }
+  if (r && r.ok) return r;
+  return gxLlamar('GET', 'drives/' + GX.drive + '/items/' + x.id + '/content');
+}
 async function gxBajar(x) {
   const ya = gx.cache.get(x.id);
   if (ya && ya.eTag === x.eTag) return ya.d;
-  const r = await fetch(x['@microsoft.graph.downloadUrl']);
+  const r = await gxDescargar(x);
   if (!r.ok) throw new Error('No se bajó ' + x.name + ' (' + r.status + ')');
   const d = JSON.parse(String(await r.text()).replace(/^﻿/, ''));
   gx.cache.set(x.id, { eTag: x.eTag, d });
@@ -164,6 +184,158 @@ async function gxBajarRuta(ruta) {
   return r.blob();
 }
 
+// ---- Fase 2: la carpeta de Intercambio en SharePoint, para leer y guardar (gxCarpetaRW) -----------------------------
+const gxListas = new Map();        // id de carpeta → { t, hijos }
+const gxBlobs = new Map();         // id de archivo → { eTag, blob }
+const gxError = (nombre, msg) => new DOMException(msg, nombre);
+// Una llamada a Graph con método y cuerpo; reintenta una vez con 401 (permiso vencido) y 429/503 (que espere)
+async function gxLlamar(metodo, ruta, cuerpo, tipo, reintento) {
+  const t = await QuempinCuenta.token(GX.scope);
+  if (!t) { const e = new Error('sin permiso'); e.falta = 'permiso'; throw e; }
+  const h = { Authorization: 'Bearer ' + t };
+  if (tipo) h['Content-Type'] = tipo;
+  let r;
+  try { r = await fetch(ruta.startsWith('https:') ? ruta : GX.api + ruta, { method: metodo, headers: h, body: cuerpo }); }
+  catch (x) { const e = new Error('sin conexión con SharePoint'); e.falta = 'red'; throw e; }
+  if (r.status === 401 && !reintento) { await QuempinCuenta.token(GX.scope, true); return gxLlamar(metodo, ruta, cuerpo, tipo, true); }
+  if ((r.status === 429 || r.status === 503) && !reintento) {
+    await new Promise((ok) => setTimeout(ok, Math.min(10, Number(r.headers.get('Retry-After')) || 2) * 1000));
+    return gxLlamar(metodo, ruta, cuerpo, tipo, true);
+  }
+  return r;
+}
+async function gxListar(id, fresco) {
+  const ya = gxListas.get(id);
+  if (!fresco && ya && Date.now() - ya.t < GX.vidaLista) return ya.hijos;
+  const hijos = await gxHijos(id);
+  gxListas.set(id, { t: Date.now(), hijos });
+  return hijos;
+}
+async function gxCrearCarpeta(padre, nombre) {
+  const r = await gxLlamar('POST', 'drives/' + GX.drive + '/items/' + padre + '/children',
+    JSON.stringify({ name: nombre, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }), 'application/json');
+  gxListas.delete(padre);
+  if (r.status === 409) {               // otro la creó recién
+    const x = (await gxListar(padre, true)).find((i) => i.name === nombre && i.folder);
+    if (x) return x;
+  }
+  if (!r.ok) throw gxError('NotAllowedError', 'SharePoint no creó la carpeta ' + nombre + ' (' + r.status + ')');
+  return r.json();
+}
+// Guarda un archivo (lo reemplaza si existe). Más de 4 MB: sesión de subida por partes.
+async function gxPoner(padre, nombre, blob) {
+  const ruta = 'drives/' + GX.drive + '/items/' + padre + ':/' + encodeURIComponent(nombre) + ':/';
+  let r;
+  if (blob.size <= GX.maxPut) {
+    r = await gxLlamar('PUT', ruta + 'content', blob, blob.type || 'application/octet-stream');
+  } else {
+    const s = await gxLlamar('POST', ruta + 'createUploadSession', JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'replace' } }), 'application/json');
+    if (!s.ok) throw gxError('NotAllowedError', 'SharePoint no abrió la subida de ' + nombre + ' (' + s.status + ')');
+    const url = (await s.json()).uploadUrl;
+    for (let i = 0; i < blob.size; i += GX.parte) {
+      const trozo = blob.slice(i, Math.min(blob.size, i + GX.parte));
+      r = await fetch(url, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + i + '-' + (i + trozo.size - 1) + '/' + blob.size }, body: trozo });
+      if (!r.ok && r.status !== 202) break;
+    }
+  }
+  gxListas.delete(padre);
+  if (!r || !r.ok) { const e = gxError('NotAllowedError', 'SharePoint no guardó ' + nombre + (r ? ' (' + r.status + ')' : '')); throw e; }
+}
+// El contenido de un archivo (Blob), de la memoria si no cambió su eTag
+async function gxContenido(x) {
+  const ya = gxBlobs.get(x.id);
+  if (ya && ya.eTag === x.eTag) return ya.blob;
+  const r = await gxDescargar(x);
+  if (!r.ok) throw gxError('NotReadableError', 'No se bajó ' + x.name + ' (' + r.status + ')');
+  const blob = await r.blob();
+  gxBlobs.set(x.id, { eTag: x.eTag, blob });
+  return blob;
+}
+function gxArchivoRW(padre, nombre) {
+  const h = {
+    kind: 'file', name: nombre, gxPadre: padre,
+    async getFile() {
+      // Siempre lo de ahora: se busca en la lista de su carpeta (fresca hace menos de GX.vidaLista)
+      const x = (await gxListar(padre)).find((i) => i.name === nombre && i.file);
+      if (!x) throw gxError('NotFoundError', nombre);
+      const blob = await gxContenido(x);
+      return new File([blob], nombre, { type: blob.type || 'application/json', lastModified: Date.parse(x.lastModifiedDateTime) || 0 });
+    },
+    async createWritable() {
+      const partes = [];
+      return {
+        async write(d) {
+          if (d && typeof d === 'object' && !(d instanceof Blob) && !(d instanceof ArrayBuffer) && !ArrayBuffer.isView(d) && 'type' in d) {
+            if (d.type !== 'write') return;            // seek / truncate: no se usan
+            d = d.data;
+          }
+          partes.push(d);
+        },
+        async seek() {}, async truncate() {}, async abort() { partes.length = 0; },
+        async close() { await gxPoner(padre, nombre, new Blob(partes)); }
+      };
+    },
+    queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+    isSameEntry: async (o) => !!o && o.gxPadre === padre && o.name === nombre
+  };
+  return h;
+}
+/* Una carpeta de SharePoint con la forma de la del navegador (FileSystemDirectoryHandle). */
+function gxCarpetaRW(id, nombre) {
+  const hijo = (x) => (x.folder ? gxCarpetaRW(x.id, x.name) : gxArchivoRW(id, x.name));
+  const h = {
+    kind: 'directory', name: nombre, gxId: id,
+    async getDirectoryHandle(n, op) {
+      let x = (await gxListar(id)).find((i) => i.name === n);
+      if (x && !x.folder) throw gxError('TypeMismatchError', n);
+      if (!x) {
+        if (!(op && op.create)) throw gxError('NotFoundError', n);
+        x = await gxCrearCarpeta(id, n);
+      }
+      return gxCarpetaRW(x.id, n);
+    },
+    async getFileHandle(n, op) {
+      const x = (await gxListar(id)).find((i) => i.name === n);
+      if (x && x.folder) throw gxError('TypeMismatchError', n);
+      if (!x && !(op && op.create)) throw gxError('NotFoundError', n);
+      return gxArchivoRW(id, n);
+    },
+    async removeEntry(n) {
+      const x = (await gxListar(id, true)).find((i) => i.name === n);
+      if (!x) throw gxError('NotFoundError', n);
+      const r = await gxLlamar('DELETE', 'drives/' + GX.drive + '/items/' + x.id);
+      gxListas.delete(id);
+      if (!r.ok && r.status !== 404) throw gxError('NotAllowedError', 'SharePoint no borró ' + n + ' (' + r.status + ')');
+    },
+    async *entries() { for (const x of await gxListar(id)) yield [x.name, hijo(x)]; },
+    async *keys() { for (const x of await gxListar(id)) yield x.name; },
+    async *values() { for (const x of await gxListar(id)) yield hijo(x); },
+    queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+    isSameEntry: async (o) => !!o && o.gxId === id
+  };
+  h[Symbol.asyncIterator] = h.entries;
+  return h;
+}
+/* La carpeta de Intercambio en SharePoint para leer y guardar, o null (gx.falta) si no se puede: sin cuenta, sin
+   permiso o sin red. Se prueba listándola. */
+async function gxAbrirRW() {
+  gx.falta = null;
+  if (!gxGuarda()) { gx.falta = 'apagado'; return null; }
+  if (!gxHayCuenta()) { gx.falta = 'cuenta'; return null; }
+  try {
+    await gxListar(GX.carpeta, true);
+    gx.cuando = Date.now();
+    gx.error = '';
+    gxPintar();
+    return gxCarpetaRW(GX.carpeta, 'Intercambio');
+  } catch (e) {
+    gx.falta = e.falta || 'red';
+    gx.error = String(e && e.message || e);
+    gxPintar();
+    return null;
+  }
+}
+
 // Pasa por Microsoft para dar el permiso de leer y escribir archivos (la primera vez, o si venció)
 function gxDarPermiso() {
   if (!gxHayCuenta()) return;
@@ -178,9 +350,12 @@ function gxPintar() {
   if (sec.hidden) return;
   const si = gxEncendido();
   $('#gxEncender').checked = si;
+  $('#gxGuardar').checked = gxGuarda();
+  $('#gxGuardar').disabled = !si;
   let txt = 'Apagado: sin la carpeta, el Portal lee el resumen de cada 30 minutos.';
   if (si && gx.falta === 'permiso') txt = 'Falta dar el permiso de Microsoft para leer los archivos.';
   else if (si && gx.falta === 'red') txt = 'No se pudo leer SharePoint: ' + gx.error;
+  else if (gxGuarda() && gx.cuando) txt = 'Leyendo y guardando en SharePoint (revisado ' + new Date(gx.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) + ').';
   else if (si && gx.cuando) txt = 'Leído ' + new Date(gx.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) + ' en ' + (gx.ms / 1000).toFixed(1) + ' s (' + gx.leidos + ' archivos nuevos).';
   else if (si) txt = 'Encendido: se usa cuando la carpeta no está conectada (el teléfono, otro computador).';
   $('#gxEstado').textContent = txt;
@@ -193,5 +368,11 @@ $('#gxEncender').addEventListener('change', (e) => {
   if (e.target.checked && gxHayCuenta()) {
     QuempinCuenta.token(GX.scope).then((t) => { if (!t) { gx.falta = 'permiso'; gxPintar(); } else if (!rc.dir || soloLectura()) rcCargar(true); });
   }
+});
+$('#gxGuardar').addEventListener('change', (e) => {
+  try { localStorage.setItem(GX.encendido, e.target.checked ? '2' : '1'); } catch (x) { /* solo esta visita */ }
+  gx.falta = null;
+  gxPintar();
+  rcCargar(true);                      // cambia de dónde lee y guarda todo el Portal
 });
 $('#gxPermiso').addEventListener('click', gxDarPermiso);

@@ -20,7 +20,7 @@
 <!-- La cuenta Microsoft 365 de cada persona (2026-11-26): js/accesos.js la pide y la usa -->
 <script src="../cuenta.js"></script>
 <link rel="stylesheet" href="portal.css?v=5ee8fb450eb5">
-<meta name="quempin-version" content="master@549bf0f 2026-12-04">
+<meta name="quempin-version" content="master@c88d952 2026-12-04">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -576,6 +576,7 @@
             <section class="cx-panel acc-panel" id="gxPanel" aria-labelledby="gxTit" hidden>
               <h2 id="gxTit">SharePoint (prueba) <span class="info" data-etiqueta="Qué hace">Sin la carpeta conectada (el teléfono, otro computador), el Portal lee los datos directo de SharePoint con tu cuenta, al día, en vez del resumen de cada 30 minutos. Solo lee. Vale para este navegador.</span></h2>
               <label class="gx-fila"><input type="checkbox" id="gxEncender"> Leer los datos desde SharePoint en este navegador</label>
+              <label class="gx-fila"><input type="checkbox" id="gxGuardar"> También guardar en SharePoint, en vez de la carpeta (fase 2)</label>
               <div class="acc-pie">
                 <span class="acc-estado" id="gxEstado"></span>
                 <button class="cx-boton" id="gxPermiso" type="button" hidden>Dar permiso en Microsoft</button>
@@ -1300,11 +1301,11 @@ if (window.top !== window.self) {
 <!-- El código del Portal, una parte por vista (portal/js/). El orden importa: base.js primero y
      arranque.js al final, que engancha todo. Ver portal/CLAUDE.md. -->
 <script src="js/base.js?v=1e5a2ec70678"></script>
-<script src="js/conexiones.js?v=e642fac94e0f"></script>
+<script src="js/conexiones.js?v=2fe0d6536559"></script>
 <script src="js/resumen.js?v=9e93223032cb"></script>
 <script src="js/accesos.js?v=5396581122a7"></script>
-<script src="js/graph.js?v=553b0a2ae608"></script>
-<script src="js/recorrido.js?v=8a66e0fdad18"></script>
+<script src="js/graph.js?v=84a51fffcba4"></script>
+<script src="js/recorrido.js?v=fcc8e12cdfc2"></script>
 <script src="js/inicio.js?v=af7b21e4c337"></script>
 <script src="js/planificacion.js?v=52ff87287f33"></script>
 <script src="js/meses.js?v=760c5c0818f7"></script>
