@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "panol.json (espejo del Pañol QUEMPIN: herramientas y materiales del taller)",
+  "description": "Desde el 2026-12-04. El Pañol vive en Cloudflare (repo Pañol QUEMPIN, sin cuenta M365: cada persona entra con su PIN); el procesador lee su /api/export cada vuelta y lo publica aquí para el área «Pañol» del Portal, solo para ver. Sin días ni «atrasada» calculados: el Portal los saca de 'salida' y 'vence', así el archivo cambia solo cuando cambia el pañol. Movimientos: los últimos 300.",
+  "dueno": "procesador",
+  "type": "object",
+  "properties": {
+    "url": { "type": "string", "pattern": "^https://", "description": "La página del Pañol (el botón «Abrir el Pañol» del Portal)" },
+    "plazoDias": { "type": "integer", "minimum": 1, "description": "Plazo por defecto de una salida (7)" },
+    "buzonPendientes": { "type": "integer", "minimum": 0, "description": "Casos del buzón del Pañol que esperan registro en el PC con Claude Code" },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "codigo": { "type": "string", "pattern": "^[HM]-\\d{4,5}$" },
+          "tipo": { "enum": ["herramienta", "material"] },
+          "nombre": { "type": "string", "minLength": 1 },
+          "marca": { "type": "string" },
+          "modelo": { "type": "string" },
+          "serie": { "type": "string" },
+          "caracteristicas": { "type": "string" },
+          "unidad": { "type": "string" },
+          "stock": { "type": "number" },
+          "baja": { "type": "boolean" }
+        },
+        "required": ["codigo", "tipo", "nombre"]
+      }
+    },
+    "fuera": {
+      "type": "array",
+      "description": "Las herramientas que están fuera del pañol, una por préstamo abierto",
+      "items": {
+        "type": "object",
+        "properties": {
+          "codigo": { "type": "string", "pattern": "^H-\\d{4,5}$" },
+          "nombre": { "type": "string", "minLength": 1 },
+          "persona": { "type": "string", "minLength": 1 },
+          "proyecto": { "type": "string", "pattern": "^\\d{0,4}$", "description": "N° de la Planilla; vacío = uso en taller" },
+          "proyectoNombre": { "type": "string" },
+          "salida": { "type": "string", "minLength": 1 },
+          "vence": { "type": "string", "minLength": 1 }
+        },
+        "required": ["codigo", "nombre", "persona", "proyecto", "salida", "vence"]
+      }
+    },
+    "movimientos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fecha": { "type": "string", "minLength": 1 },
+          "tipo": { "enum": ["salida", "devolucion", "extension", "alta", "ingreso", "edicion"] },
+          "codigo": { "type": "string", "minLength": 1 },
+          "nombre": { "type": "string" },
+          "cantidad": { "type": "number" },
+          "persona": { "type": "string" },
+          "proyecto": { "type": "string" },
+          "nota": { "type": "string" }
+        },
+        "required": ["fecha", "tipo", "codigo"]
+      }
+    }
+  },
+  "required": ["url", "items", "fuera", "movimientos"]
+}

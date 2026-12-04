@@ -96,6 +96,7 @@ import carpetas_proyecto  # noqa: E402
 import cierre_entregados  # noqa: E402
 import documentos_cc  # noqa: E402
 import correo_rendiciones  # noqa: E402
+import panol  # noqa: E402
 import documentos_proyecto  # noqa: E402
 import esquemas  # noqa: E402
 import formulaciones  # noqa: E402
@@ -512,6 +513,21 @@ def paso_correo_rendiciones(raiz: Path, previo, forzar):
     return "; ".join(partes) or "sin correos pendientes", None
 
 
+def paso_panol(raiz: Path, previo, forzar):
+    """El espejo del Pañol QUEMPIN (panol.py, 2026-12-04): publica panol.json y le sube los N° adjudicados.
+    Sin red o con el Pañol caído no es una falla del procesador: queda dicho y se intenta en la vuelta siguiente."""
+    try:
+        r = panol.ejecutar(raiz, previo)
+    except ConnectionError as e:
+        return f"{e}; se intenta en la vuelta siguiente", previo
+    if r["estado"] == "sin-clave":
+        return r"este PC no tiene la clave del Pañol (%LOCALAPPDATA%\QUEMPIN\panol-secretos.json)", previo
+    partes = [f"{r['items']} productos, {r['fuera']} fuera" + ("" if r["cambio"] else " (sin cambios)")]
+    if r["proyectos"] is not None:
+        partes.append(f"{r['proyectos']} proyectos al celular")
+    return "; ".join(partes), r["firma"]
+
+
 def paso_proyectos(raiz: Path, previo, forzar):
     carpetas = proyectos.carpetas_de_proyectos(AQUI, RAIZ_FACTURAS_CL if RAIZ_FACTURAS_CL.is_dir() else None)
     # La dirección web de la carpeta del Centro de Costos (2026-10-29), para «Facturas del proyecto» del Portal
@@ -557,6 +573,7 @@ PASOS = (
     ("carpetas-proyecto", paso_carpetas_proyecto),
     ("documentos-cc", paso_documentos_cc),
     ("correo-rendiciones", paso_correo_rendiciones),
+    ("panol", paso_panol),
     ("proyectos", paso_proyectos),
     ("respaldo", paso_respaldo),
 )

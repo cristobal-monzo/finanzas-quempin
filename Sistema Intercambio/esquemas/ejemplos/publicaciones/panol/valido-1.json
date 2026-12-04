@@ -1,0 +1,20 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "procesador",
+  "generado": "2026-12-04T15:05:00-03:00",
+  "datos": {
+    "url": "https://panol-quempin.panol-quempin.workers.dev/",
+    "plazoDias": 7,
+    "buzonPendientes": 1,
+    "items": [
+      {"codigo": "H-0001", "tipo": "herramienta", "nombre": "Analizador de gases de combustión", "marca": "testo", "modelo": "300 Longlife", "serie": "", "caracteristicas": "en maleta", "unidad": "Un.", "stock": 1, "baja": false},
+      {"codigo": "M-0001", "tipo": "material", "nombre": "Electrodo 7018 3/32", "unidad": "kg", "stock": 12.5, "baja": false}
+    ],
+    "fuera": [
+      {"codigo": "H-0001", "nombre": "Analizador de gases de combustión", "persona": "Maestro de prueba", "proyecto": "318", "proyectoNombre": "Obra de prueba", "salida": "2026-12-01T12:00:00.000Z", "vence": "2026-12-08T12:00:00.000Z"}
+    ],
+    "movimientos": [
+      {"fecha": "2026-12-01T12:00:00.000Z", "tipo": "salida", "codigo": "H-0001", "nombre": "Analizador de gases de combustión", "cantidad": 1, "persona": "Maestro de prueba", "proyecto": "318", "nota": "plazo 7 días"}
+    ]
+  }
+}

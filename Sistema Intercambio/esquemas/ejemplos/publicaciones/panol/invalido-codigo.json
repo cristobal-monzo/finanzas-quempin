@@ -1,0 +1,11 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "procesador",
+  "generado": "2026-12-04T15:05:00-03:00",
+  "datos": {
+    "url": "https://panol-quempin.panol-quempin.workers.dev/",
+    "items": [{"codigo": "taladro", "tipo": "herramienta", "nombre": "Taladro"}],
+    "fuera": [],
+    "movimientos": []
+  }
+}

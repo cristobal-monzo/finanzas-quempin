@@ -71,7 +71,7 @@ def _semana_vale(nombre: str, hoy: date) -> bool:
 def _base(raiz: Path, hoy: date):
     pub = raiz / "publicado"
     for n in ("requerimientos", "proyectos", "analisis-financiero", "licitaciones", "accesos",
-              "centro-costos-carpetas", "rendiciones"):
+              "centro-costos-carpetas", "rendiciones", "panol"):
         yield pub / f"{n}.json"
     buzon = raiz / "buzon"
     if buzon.is_dir():
