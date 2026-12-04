@@ -38,7 +38,8 @@ const PL_AUSENCIAS = [
 const PL_VISTAS = [
   { id: 'personal', nombre: 'Por personal', icono: 'persona' },   // la vista principal (pedido del usuario, 2026-11-12)
   { id: 'general', nombre: 'General', icono: 'cuadricula' },
-  { id: 'proyecto', nombre: 'Por proyecto', icono: 'proyectos' }
+  { id: 'proyecto', nombre: 'Por proyecto', icono: 'proyectos' },
+  { id: 'meses', nombre: 'Meses', icono: 'calendario' }           // por meses (2026-12-04, js/meses.js)
 ];
 const PL_COLORES = 10;                                       // --pl-c0 … --pl-c9
 const LS_PL = 'quempin_portal_plan';                         // { vista, sabado, v }: lo elegido en este navegador
@@ -828,6 +829,7 @@ async function plEscribirLista(dir) {
 async function plEscribirSemana(dir, id) {
   if (id === PL_LISTA) { await plEscribirLista(dir); return; }
   if (id === PL_CIERRES) { await plEscribirCierres(dir); return; }
+  if (id === PM_ID) { await pmEscribir(dir); return; }
   const s = plSemana(id);
   const carpeta = await plCarpeta(dir, id, true);
   const nombre = plNombreArchivo();
@@ -856,6 +858,7 @@ function plGuardarPendiente() {
   planif.porGuardar.forEach((id) => {
     if (id === PL_LISTA) { p[id] = plSobreLista().datos; return; }
     if (id === PL_CIERRES) { p[id] = plSobreCierres().datos; return; }
+    if (id === PM_ID) { p[id] = pmPendiente(); return; }
     const s = planif.semanas.get(id);
     if (s) p[id] = plSobre(s).datos;
   });
@@ -885,6 +888,7 @@ function plRecuperarPendiente() {
       planif.porGuardar.add(id);
       return;
     }
+    if (id === PM_ID) { if (pmRecuperar(p[id])) planif.porGuardar.add(id); return; }
     const lunes = plLunesDeId(id);
     const r = lunes && plLeerArchivo({ esquema: 'quempin.intercambio/1', herramienta: 'planificacion', datos: p[id] }, id, lunes);
     if (!r) return;
@@ -1143,6 +1147,7 @@ function plDeshacer() {
   const u = planif.deshacer.pop();
   if (!u) { avisar('No hay cambios de la planificación para deshacer.'); return; }
   if (u.cierres) { plDeshacerCierre(u); return; }
+  if (u.meses) { pmDeshacer(u); return; }
   // Agregar o quitar una persona o un proyecto escrito a mano (también los que «Copiar la semana anterior» trajo)
   (u.listas || []).forEach(({ tipo, e }) => plPonerLista(tipo, e));
   if (u.listas) plRecalcularLista();
@@ -1500,6 +1505,7 @@ function plCargar(siempre) {
   planif.leyendoDesde = Date.now();
   planif.leyendo = (async () => {
     let cambio = await plLeerLista(dir);      // primero lo agregado a mano: los nombres y los proyectos de la semana
+    cambio = (await pmLeer(dir)) || cambio;   // la planificación por meses (js/meses.js)
     for (const id of ids) cambio = (await plLeerSemana(dir, id)) || cambio;
     cierres = await plCierresCambiaron(dir);
     planif.error = null;
@@ -1555,6 +1561,7 @@ function plIrSemana(paso) {
 function plElegirVista(id) {
   planif.vista = id;
   planif.armado = null;
+  pmes.armado = null;
   planif.arrQ = '';
   plGuardarPrefs();
   plCerrarPop(false);
@@ -1713,6 +1720,8 @@ function plPintar() {
     return;
   }
   if (!planif.lunes) planif.lunes = plLunesDe(new Date());
+  if (planif.vista === 'meses') { pmPintarVista(); return; }
+  pmBarra(null);
   const s = plSemanaVista();
   const m = plModelo(s);
   const dias = plDias(s);
@@ -1759,13 +1768,14 @@ function plPintarFrescura() {
   }
   if (planif.guardando || planif.porGuardar.size) { txt.textContent = 'Guardando en la carpeta del equipo…'; txt.title = ''; punto.className = 'cx-punto warn'; return; }
   if (!rc.leido) { txt.textContent = rc.leyendo ? 'Leyendo la carpeta del equipo…' : 'Sin datos de la carpeta del equipo'; txt.title = ''; punto.className = 'cx-punto'; return; }
-  const s = planif.lunes ? planif.semanas.get(plSemanaId(planif.lunes)) : null;
-  let u = null;
+  const meses = planif.vista === 'meses';
+  const s = planif.lunes && !meses ? planif.semanas.get(plSemanaId(planif.lunes)) : null;
+  let u = meses ? pmUltimo() : null;
   if (s) PL_TIPOS.forEach((tipo) => s.ef[tipo].forEach((e) => { if (!u || e.t > u.t) u = e; }));
   const aj = planif.ajeno && Date.now() - planif.ajeno.cuando < PL_AJENO_SEG * 1000 ? planif.ajeno : null;
   const linea = aj ? aj.quien + ' acaba de cambiar ' + pl(aj.n, 'casilla', 'casillas')
     : Date.now() - planif.guardado < 8000 ? 'Guardado · OneDrive lo lleva al equipo'
-    : u ? 'Último cambio: ' + (u.por || 'sin usuario') + ', ' + plCuando(u.t) : 'Sin cambios esta semana';
+    : u ? 'Último cambio: ' + (u.por || 'sin usuario') + ', ' + plCuando(u.t) : meses ? 'Sin cambios en los meses' : 'Sin cambios esta semana';
   if (txt.textContent !== linea) txt.textContent = linea;    // el lector de pantalla anuncia cada cambio de esta línea
   txt.title = 'Lo que cambias queda guardado en este computador y OneDrive lo lleva a la carpeta del equipo: cuánto tarda depende de OneDrive de cada computador. Esta vista revisa lo que llega cada ' + PL_RELEER_SEG + ' segundos.';
   punto.className = 'cx-punto ok';
@@ -1984,12 +1994,14 @@ function plQuitarToque(e) {
   e.preventDefault();
   e.stopPropagation();                          // la casilla no abre su ventanita
   plCerrarPop(false);
+  if (x.dataset.mes) { pmQuitarToque(x); return; }      // un proyecto de un mes (js/meses.js)
   plAsignarDias(plSemanaVista(), x.dataset.per, x.dataset.clave, [x.dataset.iso], false);
 }
 /* Supr en una casilla: quita lo que tiene ese día (los proyectos de la persona, o las personas del proyecto), en un
    paso que se deshace. La casilla sigue con el foco. */
 function plQuitarCasilla(c) {
   if (!rcEscribe() || !c.dataset.ancla) return false;
+  if (c.dataset.ancla.startsWith('m|')) return pmQuitarCasilla(c);
   const [k, x, iso] = c.dataset.ancla.split('|');
   const s = plSemanaVista(), m = plModelo(s), d = plDiaDe(s, iso);
   const pares = k === 'p' ? (m.porPersona.get(iso + '|' + x) || []).map((clave) => ({ per: x, clave }))
@@ -2904,6 +2916,8 @@ function plPintarPop(primera) {
   const pop = $('#plPop');
   const x = planif.pop;
   if (!x || pop.hidden) return;
+  if (x.tipo === 'mes') { pmPintarPop(primera); return; }      // una casilla de «Meses» (js/meses.js)
+  $('#plPopDias').setAttribute('aria-label', 'Qué días');
   const s = plSemanaVista();
   const d = plDiaDe(s, x.iso);
   if (!s.leida || d.i < 0 || d.i > 5) { plCerrarPop(false); return; }
@@ -3156,6 +3170,9 @@ function plPopPersona(s, m, ds, x, cuerpo) {
   m.ordenar([...new Set(ds.flatMap(suyosDe))].concat([...m.dias.keys()].filter((c) => c.startsWith('otra:')))).forEach((c) => {
     if (!ops.some((p) => p.clave === c) && m.proyectos.has(c)) ops.push(m.proyectos.get(c));
   });
+  // Los proyectos de su plan del mes van primero (2026-12-04): el mes no llena la semana, pero la guía
+  const delMes = pmDelMes(x.per, x.iso.slice(0, 7), m.canon);
+  if (delMes.size) ops.sort((a, b) => delMes.has(b.clave) - delMes.has(a.clave));
   if (x.cambiar) { plPopCambiarProyecto(s, m, ds, x, cuerpo, ops); return; }
   const libres = ds.filter((d) => !ausDe(d) && suyosDe(d).length < PL_MAX);      // los días en que se le puede agregar algo
   if (aus) cuerpo.append(crear('p', 'pl-pop-nota tinte', plNom(x.per) + ' está ausente este día (' + plAusencia(aus.motivo).nombre.toLowerCase() + '). Quita la ausencia para asignarle proyectos.'));
@@ -3177,7 +3194,7 @@ function plPopPersona(s, m, ds, x, cuerpo) {
     const dot = crear('span', 'pl-dot');
     dot.style.setProperty('--pc', m.color(p.clave));
     const otros = uno ? plOrdenPersonas((m.porProyecto.get(uno.iso + '|' + p.clave) || []).filter((q) => q !== x.per)) : [];
-    const sub = plSub([p.otra ? 'Otra actividad' : p.lugar, otros.length ? 'con ' + plNoms(otros) : '', con.length && con.length < ds.length ? 'va ' + plCortos(con) : ''],
+    const sub = plSub([delMes.has(p.clave) ? 'En su plan de ' + pmNombre(x.iso.slice(0, 7)) : '', p.otra ? 'Otra actividad' : p.lugar, otros.length ? 'con ' + plNoms(otros) : '', con.length && con.length < ds.length ? 'va ' + plCortos(con) : ''],
       sin.has(p.clave) ? 'Sin nadie ' + plEsta(s) : '');
     plOpcion(ul, norm([p.titulo, p.lugar, p.tag, p.req].join(' ')), cb, dot, p.titulo, sub,
       con.length && ops.length > 1 ? plBotonOp('k|' + p.clave, 'Cambiar', 'Pasar a ' + plNom(x.per) + ' de ' + p.titulo + ' a otro proyecto ' + plDiasTexto(s, con.map((d) => d.iso)),

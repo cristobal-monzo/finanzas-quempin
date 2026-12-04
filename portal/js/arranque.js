@@ -211,9 +211,9 @@ $('#dlgPlanilla').addEventListener('close', () => { pq.abierta = null; });
 plRecuperarPendiente();
 $('#plAntes').append(icono('izquierda', 18));
 $('#plDespues').append(icono('derecha', 18));
-$('#plAntes').addEventListener('click', () => plIrSemana(-1));
-$('#plDespues').addEventListener('click', () => plIrSemana(1));
-$('#plHoy').addEventListener('click', () => plIrSemana(0));
+$('#plAntes').addEventListener('click', () => (planif.vista === 'meses' ? pmIr(-1) : plIrSemana(-1)));
+$('#plDespues').addEventListener('click', () => (planif.vista === 'meses' ? pmIr(1) : plIrSemana(1)));
+$('#plHoy').addEventListener('click', () => (planif.vista === 'meses' ? pmIr(0) : plIrSemana(0)));
 PL_VISTAS.forEach((v) => {
   const b = crear('button', 'pl-vista');
   b.type = 'button';
@@ -235,9 +235,16 @@ $('#plSabado').addEventListener('change', (e) => { planif.sabado = e.target.chec
 $('#vistaPlan').addEventListener('dragover', plArrSobre);
 $('#vistaPlan').addEventListener('click', plQuitarToque, true);      // antes que la casilla: la ✕ no abre su ventanita
 $('#vistaPlan').addEventListener('drop', plArrSoltar);
+// Por meses (js/meses.js): arrastrar a las casillas, Supr y las flechas, y resaltar el proyecto que tiene el mouse encima
+$('#plMeses').addEventListener('dragover', pmArrSobre);
+$('#plMeses').addEventListener('drop', pmArrSoltar);
+$('#plMeses').addEventListener('keydown', plTeclasTabla);
+$('#plMeses').addEventListener('mouseover', (e) => { if (pmes.arrastre) return; const c = e.target.closest && e.target.closest('[data-clave]'); pmResaltar(c ? c.dataset.clave : pmes.foco); });
+$('#plMeses').addEventListener('mouseleave', () => pmResaltar(pmes.foco));
 // Esc deja de poner lo elegido en el panel (si no hay una ventanita abierta, que se cierra primero)
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && planif.armado && !$('#vistaPlan').hidden && $('#plPop').hidden) { planif.armado = null; plPintar(); }
+  if (e.key === 'Escape' && pmes.armado && !$('#vistaPlan').hidden && $('#plPop').hidden) { pmes.armado = null; plPintar(); }
 });
 $('#plMas').append(crear('span', null, 'Más'), icono('flecha', 16));
 $('#plMas').setAttribute('aria-label', 'Más acciones');

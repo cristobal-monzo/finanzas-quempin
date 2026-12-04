@@ -3544,3 +3544,52 @@ html.sin-cuenta #portal { visibility: hidden; }
 /* ---- SharePoint (prueba) en Conexiones (2026-12-01, js/graph.js) ---- */
 .gx-fila { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 14px; cursor: pointer; }
 .gx-fila input { width: 18px; height: 18px; }
+
+/* ---- Planificación por meses (2026-12-04, js/meses.js): una fila por persona y una columna por mes. Usa la tabla, las
+   casillas y las etiquetas de la semana; lo propio: «Libre» en verde (A4·5), la fila «Proyectos» de abajo y el proyecto
+   resaltado en todas las filas (A4·2), y «Sin mes». ---- */
+.pm-cuerpo { display: flex; flex-direction: column; gap: 10px; }
+.pm-th { align-items: baseline; }
+.pm-th span:not(.pl-hoy-pill) { font-size: 12px; }
+.pm-libres { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--texto-suave); white-space: nowrap; }
+.pm-libres.si { color: color-mix(in srgb, var(--estado-ok) 62%, var(--text-primary)); }
+.pm-tabla th.pasado, .pm-tabla td.pasado { opacity: 0.72; }
+.pm-celda { min-height: 64px; }
+.pm-celda.libre { background: color-mix(in srgb, var(--estado-ok) 7%, transparent); }
+.pm-celda.libre:hover { background: color-mix(in srgb, var(--estado-ok) 13%, transparent); }
+.pm-libre { align-self: flex-start; font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--estado-ok) 62%, var(--text-primary)); }
+.pm-celda.mucho { box-shadow: inset 0 0 0 2px var(--estado-warn); }
+.pm-mucho { align-self: flex-start; font-size: 12px; font-weight: 700; color: var(--brand-orange-ink); }
+.pm-tabla tfoot th, .pm-tabla tfoot td { border-top: 1px solid var(--gridline); border-bottom: 0; background: var(--surface-1); vertical-align: top; }
+.pm-tabla tfoot th { padding: 10px 12px; font-size: 12.5px; font-weight: 900; color: var(--texto-suave); }
+.pm-res { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; }
+.pm-res-vacio { margin: 0; font-size: 12px; color: var(--texto-suave); }
+.pm-res-p {
+  --pc: var(--baseline);
+  max-width: 100%; min-height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 7px;
+  border-radius: 7px; border: 1px solid var(--gridline); background: var(--surface-card); color: var(--text-primary);
+  font-size: 12.5px; font-weight: 700; cursor: pointer;
+}
+.pm-res-p .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-res-p .n { flex: 0 0 auto; min-width: 20px; padding: 0 5px; border-radius: 999px; background: var(--page-plane); font-size: 11.5px; font-weight: 900; text-align: center; }
+.pm-res-p:hover { border-color: var(--pc); }
+.pm-res-p[aria-pressed="true"] { border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc); background: color-mix(in srgb, var(--pc) 13%, var(--surface-card)); }
+/* Un proyecto resaltado: en todas las filas se ve fuerte y lo demás, apagado */
+#plMeses.pm-con-foco .pl-chip:not(.pm-brilla), #plMeses.pm-con-foco .pm-res-p:not(.pm-brilla) { opacity: 0.3; }
+#plMeses .pl-chip.pm-brilla { box-shadow: 0 0 0 2px var(--pc); }
+.pm-foco {
+  --pc: var(--baseline);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px; border-radius: 10px;
+  border: 1px solid var(--pc); background: color-mix(in srgb, var(--pc) 8%, var(--surface-card)); font-size: 13px;
+}
+.pm-foco .cx-enlace { margin-left: auto; }
+.pm-sinmes { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--surface-card); }
+.pm-sinmes-cab { display: flex; align-items: center; gap: 8px; }
+.pm-sinmes-cab h2 { margin: 0; font-size: 14.5px; font-weight: 900; }
+.pm-sinmes-n { padding: 0 8px; border-radius: 999px; background: var(--page-plane); font-size: 12px; font-weight: 900; }
+.pm-sinmes-lista { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-sm[aria-pressed="true"] { border-color: var(--brand-orange); box-shadow: inset 0 0 0 1px var(--brand-orange); background: var(--tinte); }
+.pm-sinmes .pl-arr-colocando { flex-direction: row; align-items: center; justify-content: space-between; }
+@container plan (max-width: 720px) {
+  .pm-tabla .pl-th-nom { width: 40%; }
+}

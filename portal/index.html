@@ -19,8 +19,8 @@
 <script src="../candado.js"></script>
 <!-- La cuenta Microsoft 365 de cada persona (2026-11-26): js/accesos.js la pide y la usa -->
 <script src="../cuenta.js"></script>
-<link rel="stylesheet" href="portal.css?v=75397c498d19">
-<meta name="quempin-version" content="master@a2f899b 2026-12-04">
+<link rel="stylesheet" href="portal.css?v=10135a7b184d">
+<meta name="quempin-version" content="master@c135826 2026-12-04">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -248,6 +248,8 @@
               <div id="plGeneral"></div>
               <div id="plPersonal" hidden></div>
               <div id="plProyecto" hidden></div>
+              <!-- Por meses (2026-12-04): una fila por persona y una columna por mes; lo arma pmPintar (js/meses.js) -->
+              <div id="plMeses" hidden></div>
             </div>
           </div>
         </section>
@@ -1283,7 +1285,8 @@ if (window.top !== window.self) {
 <script src="js/graph.js?v=4f79b8d7c5a2"></script>
 <script src="js/recorrido.js?v=158f03d3e6a9"></script>
 <script src="js/inicio.js?v=af7b21e4c337"></script>
-<script src="js/planificacion.js?v=4348f0afcf0e"></script>
+<script src="js/planificacion.js?v=52ff87287f33"></script>
+<script src="js/meses.js?v=760c5c0818f7"></script>
 <script src="js/subir.js?v=3edac8712d31"></script>
 <script src="js/escaner.js?v=4d202f3b5053"></script>
 <script src="js/rendiciones.js?v=ce3542a48ebc"></script>
@@ -1293,6 +1296,6 @@ if (window.top !== window.self) {
 <script src="js/buscador.js?v=595fa169c9f2"></script>
 <script src="js/observaciones.js?v=345b2c2c555d"></script>
 <script src="js/tema.js?v=eec696a4a418"></script>
-<script src="js/arranque.js?v=72f8c8640e24"></script>
+<script src="js/arranque.js?v=4a70f2621782"></script>
 </body>
 </html>
