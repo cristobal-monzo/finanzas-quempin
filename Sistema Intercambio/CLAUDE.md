@@ -40,7 +40,8 @@ El usuario decidió ponerla ahí sabiendo que quien entra a la biblioteca ve
 └── publicado/           lo que cada herramienta comparte
     ├── formulador/      repositorio de formulaciones: un archivo por proyecto
     ├── planificacion/   <AAAA-Www>/, lista/, cierres/ y meses/: un archivo por navegador
-    └── ejecucion/       Proyectos en ejecución: un archivo por navegador
+    ├── ejecucion/       Proyectos en ejecución: un archivo por navegador
+    └── panol-fotos/     fotos de las fichas del Pañol (las baja panol.py; fuera del respaldo diario)
 ```
 
 Lleva montos y nombres reales. **Las pruebas usan siempre `tmp_path`, nunca esta carpeta**
@@ -129,8 +130,8 @@ app.integraciones.ecosistema procesar`, con su Python 3.11) → Mercado Público
 (`Cotizador_Historico/driver.py uf`, una vez al día) → carpetas de los requerimientos (`carpetas_oferta.py`, cada
 vuelta) → proyectos entregados (`cierre_entregados.py`, cada vuelta) →
 carpetas de facturas → documentos del Portal (`documentos_cc.py`) → correo de las rendiciones (`correo_rendiciones.py`,
-por Outlook de ese PC) → el Pañol (`panol.py`: lee el Pañol de Cloudflare, publica `panol.json` y le sube los N°
-adjudicados; sin red no falla) → `proyectos.json` → `estado.json`.
+por Outlook de ese PC) → el Pañol (`panol.py`: lee el Pañol de Cloudflare, publica `panol.json`, baja las fotos nuevas a
+`publicado/panol-fotos/` (40 por vuelta) y le sube los N° adjudicados; sin red no falla) → `proyectos.json` → `estado.json`.
 
 - **Turnos** (`TURNO_SEG`): Mercado Público y Oportunidades consultan la API cada 3 horas (eran 50–170 s de cada vuelta);
   la última vez queda en `_turnos` de `procesador_estado.json`. Entre turnos, `estado.json` repite su último resultado
@@ -263,7 +264,7 @@ detalle en [docs/carpetas-oferta.md](docs/carpetas-oferta.md)):
 
 ## Respaldo diario (2026-11-09)
 
-Paso `respaldo` del procesador (`respaldo.py`): una vez al día, un zip con `publicado/`, `buzon/`, `procesado/` y la
+Paso `respaldo` del procesador (`respaldo.py`): una vez al día, un zip con `publicado/` (sin `panol-fotos/`: viven en el Pañol), `buzon/`, `procesado/` y la
 Planilla en `Proyectos Claude\Copias de seguridad\intercambio-AAAA-MM-DD.zip` (los últimos
 30). `QUEMPIN_RESPALDO_DESTINO` lo lleva a otro disco. Restaurar: pausar el procesador, cerrar el Portal y copiar de
 vuelta desde el zip.

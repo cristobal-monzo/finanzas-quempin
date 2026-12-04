@@ -22,7 +22,13 @@
           "caracteristicas": { "type": "string" },
           "unidad": { "type": "string" },
           "stock": { "type": "number" },
-          "baja": { "type": "boolean" }
+          "baja": { "type": "boolean" },
+          "creado": { "type": "string", "description": "Fecha de alta en el Pañol (ISO)" },
+          "fotos": {
+            "type": "array",
+            "description": "Las fotos de la ficha ya bajadas a publicado/panol-fotos/ (desde el 2026-12-04), en orden: <código>-<n>-<huella>.jpg",
+            "items": { "type": "string", "pattern": "^[HM]-\\d{4,5}-\\d-[0-9a-f]{6,16}\\.jpg$" }
+          }
         },
         "required": ["codigo", "tipo", "nombre"]
       }
