@@ -19,8 +19,8 @@
 <script src="../candado.js"></script>
 <!-- La cuenta Microsoft 365 de cada persona (2026-11-26): js/accesos.js la pide y la usa -->
 <script src="../cuenta.js"></script>
-<link rel="stylesheet" href="portal.css?v=5ee8fb450eb5">
-<meta name="quempin-version" content="master@c88d952 2026-12-04">
+<link rel="stylesheet" href="portal.css?v=b9c81d2bd825">
+<meta name="quempin-version" content="master@466683a 2026-12-04">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -741,6 +741,16 @@
   </form>
 </dialog>
 
+<!-- Pañol (2026-12-04, js/panol.js): el desglose de un ítem, con sus fotos -->
+<dialog id="dlgPanol" aria-labelledby="dlgPnTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dlgPnTit"></h2>
+    <button class="dlg-x" value="" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div id="dlgPnCuerpo" class="dlg-cuerpo"></div>
+    <div class="dlg-acc"><a class="cx-enlace pn-det-abrir" id="dlgPnAbrir" href="#" target="_blank" rel="noopener">Abrir en el Pañol ↗</a><button class="btn-pri" value="ok">Cerrar</button></div>
+  </form>
+</dialog>
+
 <!-- Planificación semanal: la ventanita para cambiar una casilla (quién va, qué proyectos, una ausencia), junto a ella -->
 <div class="pl-pop" id="plPop" role="dialog" aria-labelledby="plPopTit" hidden>
   <div class="pl-pop-cab">
@@ -1312,7 +1322,7 @@ if (window.top !== window.self) {
 <script src="js/subir.js?v=3edac8712d31"></script>
 <script src="js/escaner.js?v=4d202f3b5053"></script>
 <script src="js/rendiciones.js?v=ce3542a48ebc"></script>
-<script src="js/panol.js?v=b97c01b7989b"></script>
+<script src="js/panol.js?v=1304c5bb39f8"></script>
 <script src="js/planilla.js?v=e8dea8130447"></script>
 <script src="js/ejecucion.js?v=dd33e9e11af5"></script>
 <script src="js/llevar.js?v=b5fce5874ad7"></script>

@@ -4,8 +4,10 @@
 // un PIN, sin cuenta M365. El procesador copia su estado a publicado/panol.json (Sistema Intercambio/panol.py) y esta
 // vista lo muestra: lo que está fuera por proyecto, lo atrasado, el inventario y los últimos movimientos. No escribe
 // nada: se registra en el Pañol («Abrir el Pañol»). Detalle: docs/panol.md.
+// Fotos (2026-12-04, pedido del usuario): el procesador las deja en publicado/panol-fotos/; cada fila lleva una
+// miniatura y un clic abre el desglose del ítem (fotos en grande, ficha, dónde está y su historial).
 const PN_DIA = 86400000;
-const pn = { datos: null, generado: '', leido: 0, leyendo: null, filtro: 'fuera', tipo: 'todo', buscar: '' };
+const pn = { datos: null, generado: '', leido: 0, leyendo: null, filtro: 'fuera', tipo: 'todo', buscar: '', fotos: new Map() };
 
 function pnAlMostrar() {
   if (!rc.leyendo && (!rc.dir || !rc.leido || Date.now() - rc.leido > RC_RELEER_SEG * 1000)) rcCargar();   // al terminar llama a pnAlRecorrido
@@ -85,6 +87,47 @@ function pnPintar() {
   pnMovimientos(cuerpo, d);
 }
 
+// Una foto de publicado/panol-fotos/ como dirección para <img> (null si no está: el teléfono no las tiene)
+function pnFoto(archivo) {
+  if (!archivo || !rc.dir) return Promise.resolve(null);
+  if (!pn.fotos.has(archivo)) {
+    pn.fotos.set(archivo, (async () => {
+      const dir = await (await rcSub(rc.dir, 'publicado')).getDirectoryHandle('panol-fotos');
+      const f = await (await dir.getFileHandle(archivo)).getFile();
+      return URL.createObjectURL(f);
+    })().catch(() => { pn.fotos.delete(archivo); return null; }));
+  }
+  return pn.fotos.get(archivo);
+}
+// La miniatura de una fila: la primera foto del ítem o, sin foto, su icono
+function pnMini(item) {
+  const m = crear('span', 'pn-mini');
+  m.setAttribute('aria-hidden', 'true');
+  m.append(icono('panol', 24));
+  const archivo = item && (item.fotos || [])[0];
+  if (archivo) pnFoto(archivo).then((url) => {
+    if (!url) return;
+    const img = crear('img');
+    img.alt = ''; img.src = url;
+    m.replaceChildren(img);
+    m.classList.add('con-foto');
+  });
+  return m;
+}
+// Una fila que abre el desglose: miniatura, qué es, el detalle y su estado
+function pnFila(codigo, nombre, item, detalle, estado, clase) {
+  const li = crear('li');
+  const b = crear('button', 'pn-fila pn-abre' + (clase ? ' ' + clase : ''));
+  b.type = 'button'; b.dataset.codigo = codigo;
+  b.setAttribute('aria-label', `${nombre} (${codigo}): ver el detalle`);
+  const a = crear('span', 'pn-que');
+  a.append(crear('strong', '', nombre), crear('span', 'pn-cod', codigo));
+  b.append(pnMini(item), a, crear('span', 'pn-quien', detalle), estado);
+  li.append(b);
+  return li;
+}
+const pnItem = (codigo) => ((pn.datos && pn.datos.items) || []).find((i) => i.codigo === codigo) || null;
+
 // Lo que está fuera, por proyecto (N° de la Planilla); «Uso en taller» al final
 function pnListaFuera(cuerpo, lista, soloAtrasadas) {
   const sec = crear('section', 'pn-sec');
@@ -105,13 +148,8 @@ function pnListaFuera(cuerpo, lista, soloAtrasadas) {
     g.append(h);
     const ul = crear('ul', 'pn-lista');
     for (const p of grupos.get(k)) {
-      const li = crear('li', p.atrasado ? 'pn-fila pn-atrasada' : 'pn-fila');
-      const a = crear('div', 'pn-que');
-      a.append(crear('strong', '', p.nombre), crear('span', 'pn-cod', p.codigo));
-      const b = crear('div', 'pn-quien', `${p.persona} · ${pnHace(p.dias)}`);
       const c = crear('span', p.atrasado ? 'pn-estado pn-mal' : 'pn-estado', p.atrasado ? `Atrasada · venció el ${pnFecha(p.vence)}` : `Vuelve el ${pnFecha(p.vence)}`);
-      li.append(a, b, c);
-      ul.append(li);
+      ul.append(pnFila(p.codigo, p.nombre, pnItem(p.codigo), `${p.persona} · ${pnHace(p.dias)}`, c, p.atrasado ? 'pn-atrasada' : ''));
     }
     g.append(ul);
     sec.append(g);
@@ -147,20 +185,103 @@ function pnPintarInventario(ul, d, r) {
   ul.replaceChildren();
   if (!lista.length) { ul.append(crear('li', 'pn-nada', 'Sin resultados.')); return; }
   for (const i of lista) {
-    const li = crear('li', 'pn-fila');
-    const a = crear('div', 'pn-que');
-    a.append(crear('strong', '', i.nombre), crear('span', 'pn-cod', i.codigo));
     const det = [[i.marca, i.modelo].filter(Boolean).join(' '), i.serie ? 'S/N ' + i.serie : '', i.caracteristicas].filter(Boolean).join(' · ');
-    const b = crear('div', 'pn-quien', det || '—');
-    const p = fueraDe.get(i.codigo);
-    let est;
-    if (i.baja) est = crear('span', 'pn-estado pn-mal', 'De baja');
-    else if (i.tipo === 'material') est = crear('span', Number(i.stock) > 0 ? 'pn-estado pn-ok' : 'pn-estado pn-mal', `Stock ${pnNum(i.stock)} ${i.unidad || ''}`.trim());
-    else if (p) est = crear('span', p.atrasado ? 'pn-estado pn-mal' : 'pn-estado', `Fuera · ${p.persona}${p.proyecto ? ' · N° ' + p.proyecto : ''}`);
-    else est = crear('span', 'pn-estado pn-ok', 'En el pañol');
-    li.append(a, b, est);
-    ul.append(li);
+    const e = pnEstado(i, fueraDe.get(i.codigo));
+    ul.append(pnFila(i.codigo, i.nombre, i, det || '—', crear('span', 'pn-estado' + (e.clase ? ' ' + e.clase : ''), e.corto)));
   }
+}
+// Dónde está un ítem: corto (la fila) y largo (el desglose)
+function pnEstado(i, p) {
+  if (i.baja) return { clase: 'pn-mal', corto: 'De baja', largo: 'Dado de baja: ya no se presta.' };
+  if (i.tipo === 'material') {
+    const st = `${pnNum(i.stock)} ${i.unidad || ''}`.trim();
+    return { clase: Number(i.stock) > 0 ? 'pn-ok' : 'pn-mal', corto: 'Stock ' + st, largo: Number(i.stock) > 0 ? `Quedan ${st} en el pañol.` : 'Sin stock en el pañol.' };
+  }
+  if (p) {
+    const donde = p.proyecto ? `en el N° ${p.proyecto}${p.proyectoNombre ? ' · ' + p.proyectoNombre : ''}` : 'para uso en taller';
+    return { clase: p.atrasado ? 'pn-mal' : '', corto: `Fuera · ${p.persona}${p.proyecto ? ' · N° ' + p.proyecto : ''}`,
+      largo: `La tiene ${p.persona}, ${donde}. Salió el ${pnFecha(p.salida)} (${pnHace(p.dias)}); ${p.atrasado ? 'venció el ' + pnFecha(p.vence) + ': atrasada.' : 'vuelve el ' + pnFecha(p.vence) + '.'}` };
+  }
+  return { clase: 'pn-ok', corto: 'En el pañol', largo: 'Está en el pañol.' };
+}
+
+// ---- El desglose de un ítem: fotos en grande, la ficha completa, dónde está y su historial ----
+function pnDetalle(codigo) {
+  const d = pn.datos;
+  const i = pnItem(codigo);
+  if (!d || !i) return;
+  const dlg = $('#dlgPanol'), cuerpo = $('#dlgPnCuerpo');
+  $('#dlgPnTit').textContent = i.nombre;
+  const url = (/^https:\/\//.test(d.url || '') ? d.url : 'https://panol-quempin.panol-quempin.workers.dev/');
+  $('#dlgPnAbrir').href = url + '#' + encodeURIComponent(i.codigo);
+  cuerpo.replaceChildren();
+  cuerpo.append(crear('p', 'pn-det-sub', [i.codigo, i.tipo === 'material' ? 'Material' : 'Herramienta', i.creado ? 'en el inventario desde el ' + pnFecha(i.creado) : ''].filter(Boolean).join(' · ')));
+  // Fotos: una grande y, si hay más, sus miniaturas para cambiarla
+  const fotos = i.fotos || [];
+  const gal = crear('div', 'pn-galeria');
+  const grande = crear('div', 'pn-grande');
+  gal.append(grande);
+  if (!fotos.length) grande.append(crear('p', 'pn-sin-foto', 'Sin foto en el Pañol.'));
+  else {
+    const mostrar = (n) => {
+      pnFoto(fotos[n]).then((src) => {
+        if (!src) { grande.replaceChildren(crear('p', 'pn-sin-foto', rc.dir && !mv.activo ? 'La foto todavía no llega a la carpeta.' : 'Las fotos se ven en el computador, con la carpeta del equipo conectada.')); return; }
+        const img = crear('img');
+        img.src = src; img.alt = `Foto ${n + 1} de ${fotos.length}: ${i.nombre}`;
+        grande.replaceChildren(img);
+      });
+      tiras.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === n)));
+    };
+    const tiras = crear('div', 'pn-tiras');
+    if (fotos.length > 1) {
+      fotos.forEach((f, n) => {
+        const b = crear('button', 'pn-tira');
+        b.type = 'button'; b.setAttribute('aria-label', `Ver la foto ${n + 1}`);
+        pnFoto(f).then((src) => { if (src) { const img = crear('img'); img.alt = ''; img.src = src; b.replaceChildren(img); } else b.textContent = String(n + 1); });
+        b.addEventListener('click', () => mostrar(n));
+        tiras.append(b);
+      });
+      gal.append(tiras);
+    }
+    mostrar(0);
+  }
+  // En el computador, la foto a la izquierda y lo demás a la derecha (portal.css); en el teléfono, uno bajo otro
+  const arriba = crear('div', 'pn-det-arriba'), info = crear('div', 'pn-det-info');
+  arriba.append(gal, info);
+  cuerpo.append(arriba);
+  // Dónde está
+  const p = pnFuera(d, Date.now()).find((x) => x.codigo === i.codigo);
+  const e = pnEstado(i, p);
+  info.append(crear('p', 'pn-det-estado' + (e.clase ? ' ' + e.clase : ''), e.largo));
+  // La ficha: solo lo que tiene datos
+  const ficha = [['Marca', i.marca], ['Modelo', i.modelo], ['N° de serie', i.serie], ['Características', i.caracteristicas],
+    ['Unidad', i.tipo === 'material' ? i.unidad : ''], ['Stock', i.tipo === 'material' ? `${pnNum(i.stock)} ${i.unidad || ''}`.trim() : '']].filter(([, v]) => texto(v));
+  const sec = crear('section', 'pn-det-sec');
+  sec.append(crear('h3', '', 'Ficha'));
+  if (ficha.length) {
+    const dl = crear('dl', 'pn-ficha');
+    for (const [k, v] of ficha) dl.append(crear('dt', '', k), crear('dd', '', texto(v)));
+    sec.append(dl);
+  } else sec.append(crear('p', 'pn-nada', 'La ficha no tiene más datos. Se completan en el Pañol.'));
+  info.append(sec);
+  // Su historial (los últimos 90 días que publica el Pañol)
+  const movs = (d.movimientos || []).filter((m) => m.codigo === i.codigo);
+  const h = crear('section', 'pn-det-sec');
+  h.append(crear('h3', '', 'Movimientos'));
+  if (!movs.length) h.append(crear('p', 'pn-nada', 'Sin movimientos en los últimos 90 días.'));
+  else {
+    const ul = crear('ul', 'pn-hist');
+    for (const m of movs.slice(0, 30)) {
+      const extra = [m.persona, m.proyecto ? 'N° ' + m.proyecto : '', m.tipo === 'ingreso' || (m.tipo === 'salida' && i.tipo === 'material') ? `${pnNum(m.cantidad)} ${i.unidad || ''}`.trim() : '', m.nota].filter(Boolean).join(' · ');
+      const li = crear('li');
+      li.append(crear('span', 'pn-fecha-h', pnFecha(m.fecha)), crear('strong', '', PN_TIPOS[m.tipo] || m.tipo), crear('span', 'pn-quien', extra));
+      ul.append(li);
+    }
+    h.append(ul);
+  }
+  cuerpo.append(h);
+  if (!dlg.open) dlg.showModal();
+  cuerpo.scrollTop = 0;
 }
 
 const PN_TIPOS = { salida: 'Salida', devolucion: 'Devolución', extension: 'Plazo extendido', alta: 'Alta', ingreso: 'Entrada de material', edicion: 'Ficha editada' };
@@ -185,6 +306,8 @@ function pnMovimientos(cuerpo, d) {
 $('#pnCuerpo').addEventListener('click', (e) => {
   const k = e.target.closest('.pn-kpi');
   if (k) { pn.filtro = k.dataset.filtro; pnPintar(); return; }
+  const f = e.target.closest('.pn-abre');
+  if (f) { pnDetalle(f.dataset.codigo); return; }
   const t = e.target.closest('.pn-tipo');
   if (t) { pn.tipo = t.dataset.tipo; pnPintar(); const q = $('#pnBuscar'); if (q) q.focus(); }
 });
