@@ -679,7 +679,9 @@ function rdPeriodoAuto() {
   if (c && document.activeElement !== c) c.value = p;
 }
 
-// ---- Proyectos: las carpetas del Centro de Costos y los proyectos en ejecución sin carpeta (como «Subir») --------
+// ---- Proyectos: las carpetas del Centro de Costos, los proyectos en ejecución sin carpeta (como «Subir») y los
+// requerimientos vivos de la Planilla (Evaluación, Ofertado, Adjudicado; pedido del usuario, 2026-12-09) -------------
+const rdEnCurso = (t) => (t.etapa === 'ejecucion' && !t.antiguo) || (!!t.planilla && RC_VIVOS.includes(texto(t.planilla.estado)));
 function rdOpciones() {
   const pais = estado.pais === 'pe' ? 'PE' : 'CL';
   const lista = (rd.carpetas && Array.isArray(rd.carpetas[pais]) ? rd.carpetas[pais] : [])
@@ -687,7 +689,7 @@ function rdOpciones() {
   const conCarpeta = new Set(lista.map((c) => c.req).filter(Boolean));
   if (pais === 'CL') {
     (rc.tarjetas || []).forEach((t) => {
-      if (t.etapa !== 'ejecucion' || t.antiguo || !t.req || conCarpeta.has(String(t.req))) return;
+      if (!rdEnCurso(t) || !t.req || conCarpeta.has(String(t.req))) return;
       lista.push({ carpeta: scLimpio(t.req + '. ' + (t.titulo || t.tag || 'Proyecto'), 120), req: String(t.req), titulo: t.titulo || '', nueva: true });
     });
   }
