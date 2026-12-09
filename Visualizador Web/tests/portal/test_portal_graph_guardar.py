@@ -60,6 +60,7 @@ class SharePoint:
             for r in sorted(cambiados | (arriba & set(ahora))):
                 x = {"id": r, "name": r.rsplit("/", 1)[-1], "parentReference": {"id": ahora[r][1]}}
                 x["folder" if ahora[r][0] == "carpeta" else "file"] = {}
+                x["eTag"] = "c" if ahora[r][0] == "carpeta" else f"v{self.version.get(r, 1)}"
                 items.append(x)
             if cambiados or borrados:
                 items.append({"id": RAIZ_ID, "name": "Intercambio", "folder": {}, "parentReference": {"id": "afuera"}})
@@ -304,7 +305,7 @@ def test_al_volver_a_abrir_pinta_con_lo_guardado_y_baja_solo_lo_que_cambio(naveg
     assert all("formulador/f0.json" in r for r in bajados)          # vía la descarga rápida, o por el id
     # Con delta (2026-12-09) se vuelven a listar solo la carpeta del equipo y las que llevan a lo que cambió
     listadas = sorted({r[len(ITEMS):-len("/children")] for m, r in sp.llamadas if m == "GET" and r.endswith("/children")})
-    assert listadas == sorted([RAIZ_ID, "publicado", "publicado/formulador"]), listadas
+    assert listadas == sorted([RAIZ_ID, "publicado/formulador"]), listadas   # no las de más arriba (eTag igual)
     assert ("GET", "delta") in sp.llamadas
     assert pagina.evaluate("rc.dir.gxId") and pagina.evaluate("rcEscribe()")
     pagina.evaluate("gxOlvidar()")
@@ -327,17 +328,18 @@ def test_con_delta_una_revision_sin_cambios_no_vuelve_a_listar_las_carpetas(nave
     pagina, errores = _portal_guarda(navegador, sitio, sp)
     pagina.evaluate("GX.vidaLista = 0")                  # sin esperar los 2 s de la lista en memoria
     sp.llamadas.clear()
-    pagina.evaluate("rcCargar(true)")
+    pagina.evaluate("(gxDelta.revisado = 0, rcCargar(true))")    # pasado GX.vidaDelta
     assert _listadas(sp) == [RAIZ_ID]
     assert ("GET", "delta") in sp.llamadas
     # Otro computador cambia una formulación: se listan solo su carpeta y las de más arriba, y se ve el cambio
     sp.archivos["publicado/formulador/f1.json"] = json.dumps({"esquema": "quempin.intercambio/1", "datos": {"codigo": "F1-NUEVA"}}).encode()
     sp.version["publicado/formulador/f1.json"] = 5
     sp.llamadas.clear()
-    pagina.evaluate("rcCargar(true)")
+    pagina.evaluate("(gxDelta.revisado = 0, rcCargar(true))")    # pasado GX.vidaDelta
     assert pagina.evaluate("rc.datos.formulaciones.some((f) => f.datos.codigo === 'F1-NUEVA')")
-    # (la del equipo puede ir dos veces: la lista de siempre va en paralelo con delta, que también la marca)
-    assert sorted(set(_listadas(sp))) == sorted([RAIZ_ID, "publicado", "publicado/formulador"])
+    # Solo la carpeta que cambió (y la del equipo, que se lista siempre): las de más arriba siguen con los mismos nombres
+    assert _listadas(sp) == sorted([RAIZ_ID, "publicado/formulador"]), _listadas(sp)
+    assert "1 lista" in pagina.evaluate("gxTextoMedida()") or "listas: " in pagina.evaluate("gxTextoMedida()")
     # Lo que guarda este navegador marca su carpeta: la lista siguiente lo trae aunque delta aún no lo diga
     pagina.evaluate("""async () => {
         const b = await rc.dir.getDirectoryHandle('buzon');
@@ -351,7 +353,7 @@ def test_con_delta_una_revision_sin_cambios_no_vuelve_a_listar_las_carpetas(nave
     }""")
     # Lo medido queda a la vista en Conexiones (punto 2)
     texto = pagina.evaluate("gxTextoMedida()")
-    assert "al abrir" in texto and "pedidos" in texto and "delta: sí" in texto, texto
+    assert "al abrir" in texto and "pedidos" in texto and "delta: sí" in texto and "1 delta" in texto, texto
     assert pagina.evaluate("gx.carga.pedidos > 0 && gx.ultima.pedidos > 0")
     assert errores == []
     pagina.context.close()
@@ -367,7 +369,7 @@ def test_sin_delta_lista_como_antes_y_ve_los_cambios(navegador, sitio):
     sp.archivos["publicado/formulador/f0.json"] = json.dumps({"esquema": "quempin.intercambio/1", "datos": {"codigo": "F0-NUEVA"}}).encode()
     sp.version["publicado/formulador/f0.json"] = 3
     sp.llamadas.clear()
-    pagina.evaluate("rcCargar(true)")
+    pagina.evaluate("(gxDelta.revisado = 0, rcCargar(true))")    # pasado GX.vidaDelta
     assert pagina.evaluate("rc.datos.formulaciones.some((f) => f.datos.codigo === 'F0-NUEVA')")
     assert len(_listadas(sp)) > 3                         # todas, como antes
     assert "delta: no" in pagina.evaluate("gxTextoMedida()")
