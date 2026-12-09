@@ -761,7 +761,7 @@ JS_LEER_BUZON = """async () => {
     const buzon = await (await (await bib.getDirectoryHandle('.HERRAMIENTAS FORMULACIÓN')).getDirectoryHandle('Intercambio')).getDirectoryHandle('buzon');
     const salida = { mensajes: {}, adjuntos: {} };
     for await (const [n, h] of buzon.entries()) {
-        if (h.kind === 'file' && n.includes('_documento-cc_')) salida.mensajes[n] = await (await h.getFile()).text();
+        if (h.kind === 'file' && (n.includes('_documento-cc_') || n.includes('_pago-rendicion_'))) salida.mensajes[n] = await (await h.getFile()).text();
     }
     const adj = await buzon.getDirectoryHandle('adjuntos');
     for await (const [id, d] of adj.entries()) {

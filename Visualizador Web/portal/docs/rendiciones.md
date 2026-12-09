@@ -82,6 +82,21 @@ ejecutivo, con el monto total, el período (del documento más antiguo al más r
   puede armar, el Portal no envía; si no llega, el correo no sale y a las 2 horas el paso falla en `estado.json`. El
   script de Outlook también se niega si un adjunto falta.
 
+## El pago de una rendición (2026-12-09)
+
+Pedido del usuario: registrar formalmente el pago de las rendiciones, y poder editar las que aún no se pagan. Decidió que
+**solo los revisores** registran el pago y que editar = **corregir y reenviar como versión nueva** (fase 2, pendiente).
+
+- **Quién**: `revisoresRendiciones` del registro (hoy `["NB"]`) = `documentos_cc.REVISORES_PAGO`; lo compara
+  `test_los_revisores_del_portal_son_los_que_el_procesador_acepta`. El Portal solo esconde los botones: quien manda es el
+  procesador, que rechaza el pago de otro usuario. Gonzalo Carroza recibe las rendiciones pero aún no tiene usuario en el
+  Portal: cuando lo tenga, se agrega a las dos listas.
+- **Cómo**: en «Registro de rendiciones», «Registrar pago» abre `#dlgRdPago` (fecha, por defecto hoy, y N° de transferencia
+  opcional) y deja un mensaje `pago-rendicion` en el buzón (`rdEnviarPago`; con carpeta o por SharePoint, como el envío).
+  El procesador (`documentos_cc.atender_pagos`) anota `pago {fecha, referencia, usuario, registrado}` en `rendiciones.json`.
+  Mientras llega se ve «Pago en camino» (`rd.pagosPend`); después, «Pagada» con su fecha.
+- **Anular**: «Anular pago» (`anula: true`) quita el pago por si el revisor se equivocó. Pagar dos veces deja el primer pago.
+
 ## Datos en naranjo y varias boletas en una foto (2026-11-24)
 
 - **«Están bien»** (`rdConfirmar`): bajo la lectura, si hay datos en naranjo ya escritos, los da por buenos sin cambiarlos.

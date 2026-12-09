@@ -256,6 +256,74 @@ def publicar_rendicion(raiz: Path, mensaje: dict, carpeta: str, guardados: list[
     intercambio.publicar(raiz, PUBLICACION_RENDICIONES, "procesador", {"rendiciones": lista[:MAX_RENDICIONES]})
 
 
+# ── EL PAGO DE UNA RENDICIÓN (2026-12-09) ───────────────────────────────────
+
+TIPO_PAGO = "pago-rendicion"
+# Quién puede registrar (o anular) un pago: los usuarios del Portal que revisan las rendiciones. La misma lista está en
+# «revisoresRendiciones» del registro del Portal (la compara tests/portal/test_portal_rendiciones.py). Gonzalo Carroza
+# recibe las rendiciones pero aún no tiene usuario en el Portal.
+REVISORES_PAGO = ("NB",)
+
+
+def atender_pagos(raiz: Path, ahora: datetime | None = None) -> dict:
+    """Atiende los pago-rendicion del buzón: anota 'pago' en esa rendición de rendiciones.json (o lo quita con 'anula').
+    Solo vale de un revisor (REVISORES_PAGO). Si la rendición aún no está publicada, el mensaje espera hasta DIAS_ESPERA
+    días (el documento-cc puede ir atrasado). Pagar dos veces la misma rendición no cambia nada. Devuelve
+    {'aplicados', 'esperan', 'rechazados'}."""
+    ahora = ahora or datetime.now(timezone.utc)
+    raiz = Path(raiz)
+    mensajes, _ = intercambio.leer_buzon(raiz, destino=DESTINO, tipo=TIPO_PAGO)
+    r = {"aplicados": 0, "esperan": 0, "rechazados": 0}
+    for m in mensajes:
+        def cerrar(estado: str, motivo: str):
+            intercambio.archivar(raiz, m, estado, [motivo])
+            r["rechazados" if estado == "rechazado" else "aplicados"] += 1
+
+        errores = esquemas.validar_mensaje(m)
+        if errores:
+            cerrar("rechazado", "mensaje inválido: " + "; ".join(errores[:3]))
+            continue
+        origen = m.get("origen") or {}
+        if origen.get("usuario") not in REVISORES_PAGO:
+            cerrar("rechazado", f"solo un revisor ({', '.join(REVISORES_PAGO)}) registra pagos de rendiciones")
+            continue
+        if not m.get("anula") and not m.get("pago"):
+            cerrar("rechazado", "falta el pago (fecha) o «anula»")
+            continue
+        previo = intercambio.leer_publicacion(raiz, PUBLICACION_RENDICIONES)
+        lista = list(((previo or {}).get("datos") or {}).get("rendiciones") or [])
+        entrada = next((x for x in lista if x.get("id") == m["rendicion"]["id"]), None)
+        if entrada is None:
+            enviado = _enviado(m)
+            if enviado is not None and ahora - enviado > timedelta(days=DIAS_ESPERA):
+                cerrar("rechazado", f"después de {DIAS_ESPERA} días la rendición no está en el registro")
+            else:
+                r["esperan"] += 1
+            continue
+        if m.get("anula"):
+            if "pago" not in entrada:
+                cerrar("sin-cambios", "la rendición no tenía pago registrado")
+                continue
+            del entrada["pago"]
+            detalle = "pago anulado"
+        elif "pago" in entrada:
+            cerrar("sin-cambios", f"ya estaba pagada el {entrada['pago'].get('fecha')}")
+            continue
+        else:
+            pago = {"fecha": m["pago"]["fecha"], "usuario": origen["usuario"], "registrado": origen.get("enviado") or intercambio.ahora_iso()}
+            if m["pago"].get("referencia", "").strip():
+                pago["referencia"] = m["pago"]["referencia"].strip()
+            entrada["pago"] = pago
+            detalle = f"pagada el {pago['fecha']}"
+        try:
+            intercambio.publicar(raiz, PUBLICACION_RENDICIONES, "procesador", {"rendiciones": lista[:MAX_RENDICIONES]})
+        except (OSError, ValueError, intercambio.PublicacionInvalida):
+            r["esperan"] += 1       # no se pudo escribir: el mensaje sigue en el buzón y se vuelve a intentar
+            continue
+        cerrar("aplicado", detalle)
+    return r
+
+
 def _limpiar_huerfanos(raiz: Path, ahora: datetime) -> None:
     """Adjuntos sin mensaje (el navegador se cerró antes de escribirlo): se
     borran a los DIAS_ESPERA días. Con mensaje en el buzón, nunca."""

@@ -687,6 +687,24 @@
   </form>
 </dialog>
 
+<!-- Rendiciones (2026-12-09): registrar el pago de una rendición; solo lo ven los revisores (revisoresRendiciones del registro) -->
+<dialog id="dlgRdPago" aria-labelledby="dlgRdPagoTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dlgRdPagoTit">Registrar el pago</h2>
+    <button class="dlg-x" value="" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <p class="rd-nota" id="rdPagoQue"></p>
+    <div class="rd-dlg-campos">
+      <label>Fecha del pago<input type="date" id="rdPagoFecha" required></label>
+      <label>N° de transferencia o comprobante (opcional)<input type="text" id="rdPagoRef" maxlength="80" autocomplete="off"></label>
+    </div>
+    <p class="rd-nota">Una vez pagada, la rendición ya no se puede editar. Si te equivocas, el revisor puede anular el pago.</p>
+    <div class="dlg-acc">
+      <button class="cx-enlace" value="">Volver</button>
+      <button class="btn-pri" id="rdPagoGuardar" value="pagar">Registrar pago</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Clic derecho: el menú del portal y la ventana para reportar un error u observación (2026-10-30) -->
 <dialog id="menuCtx" aria-label="Opciones" autofocus tabindex="-1">
   <div class="ctx-lista" id="menuCtxLista" role="menu"></div>
@@ -1017,6 +1035,7 @@
   "administradores": ["CM"],
   "personal": ["NB", "ES", "LC", "CM", "MP", "EV", "RL"],
   "nombres": {"NB": "Nicolás Becker", "ES": "Enzo Saavedra", "CM": "Cristóbal Monzó", "LC": "Lucas Contreras", "MP": "Matías Pérez", "EV": "Eric Vergara", "RL": "René Loyola"},
+  "revisoresRendiciones": ["NB"],
   "vehiculos": [{"id": "quempineta", "nombre": "Quempineta", "articulo": "la"}, {"id": "ram", "nombre": "RAM", "articulo": "la"}],
   "grupos": [
     {"id": "ofertar", "nombre": "Captar y ofertar", "corto": "Ofertar", "icono": "portapapeles"},

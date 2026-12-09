@@ -723,6 +723,9 @@ dialog.solo-ver .pl-vista { pointer-events: none; }
 .sc-env-nom { font-size: 13.5px; font-weight: 900; overflow-wrap: anywhere; }
 .sc-env-det { font-size: 12.5px; line-height: 1.45; color: var(--texto-suave); overflow-wrap: anywhere; }
 .sc-env-det.mal { color: var(--estado-bad); }
+.sc-env-pills { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.rd-env-acc { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#dlgRdPago .dlg { width: min(520px, 94vw); }
 .sc-pill { flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 900; white-space: nowrap; border: 1px solid var(--gridline); color: var(--text-secondary); }
 .sc-pill[data-nivel="ok"] { border-color: var(--estado-ok); color: var(--estado-ok); }
 .sc-pill[data-nivel="warn"] { border-color: var(--estado-warn); color: var(--text-primary); }
