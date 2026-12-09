@@ -170,6 +170,43 @@ def test_el_desglose_cabe_en_el_telefono(navegador, sitio):
     assert not errores
     pagina.context.close()
 
+def test_el_qr_se_imprime_en_los_tres_tamanos_del_panol(navegador, sitio):
+    """2026-12-09: «Imprimir» en la ventana del ítem, con los tamaños de las etiquetas del Pañol (2,5 / 8 / 18 cm)."""
+    pagina, errores = _panol_con_datos(navegador, sitio)
+    pagina.evaluate("() => { window.__impreso = 0; window.print = () => { window.__impreso++; }; }")
+    pagina.locator(".pn-kpi[data-filtro='inventario']").click()
+    pagina.locator(".pn-abre[data-codigo='H-0001']").click()
+    pagina.locator("#dlgPanol").wait_for(state="visible")
+    assert pagina.locator("#pnQrTamano").input_value() == "mediana"
+    assert pagina.locator("#pnQrTamano option").all_inner_texts() == [
+        "Chica · 2,5 cm · hasta ~40 cm", "Mediana · 8 cm · hasta ~1,2 m", "Grande · 18 cm · hasta ~3 m"]
+    medidas = {}
+    for tam in ("chica", "mediana", "grande"):
+        pagina.locator("#pnQrTamano").select_option(tam)
+        pagina.locator(".pn-qr-imprimir").click()
+        assert pagina.evaluate("() => document.body.classList.contains('pn-imprimiendo')")
+        assert pagina.evaluate("() => document.title") == "Etiqueta H-0001"
+        texto_etq = pagina.locator("#pnHoja .pn-etq").inner_text()
+        assert "H-0001" in texto_etq and "Analizador de gases" in texto_etq and "testo 300 Longlife" in texto_etq
+        # En papel: el QR sin margen propio (21 módulos) y del tamaño pedido
+        assert pagina.evaluate("() => document.querySelector('#pnHoja svg').getAttribute('viewBox')") == "0 0 21 21"
+        pagina.emulate_media(media="print")
+        medidas[tam] = pagina.evaluate("() => Math.round(document.querySelector('#pnHoja svg').getBoundingClientRect().width * 25.4 / 96)")
+        assert pagina.evaluate("() => getComputedStyle(document.querySelector('#dlgPanol')).display") == "none"
+        pagina.emulate_media(media="screen")
+        pagina.evaluate("() => window.dispatchEvent(new Event('afterprint'))")
+        assert not pagina.evaluate("() => document.body.classList.contains('pn-imprimiendo')")
+        assert pagina.locator("#pnHoja *").count() == 0
+    assert medidas == {"chica": 25, "mediana": 80, "grande": 180}
+    assert pagina.evaluate("() => window.__impreso") == 3
+    # El último tamaño queda elegido para la próxima vez
+    pagina.keyboard.press("Escape")
+    pagina.locator(".pn-abre[data-codigo='H-0002']").click()
+    assert pagina.locator("#pnQrTamano").input_value() == "grande"
+    assert not errores
+    pagina.context.close()
+
+
 
 def test_el_qr_es_la_misma_copia_que_usa_el_panol():
     """qrcode.min.js es copia textual del Pañol: así el Portal dibuja el mismo QR que la etiqueta pegada en la caja."""

@@ -3731,6 +3731,32 @@ button.pn-fila:focus-visible { outline: 2px solid var(--brand-orange); outline-o
 .dlg .pn-det-estado.pn-mal { background: color-mix(in srgb, var(--estado-bad) 12%, transparent); color: var(--estado-bad); }
 .pn-qr { margin: 0; display: inline-flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 0 8px; background: #fff; color: #000; border-radius: 8px; }
 .pn-qr svg { width: 156px; height: 156px; display: block; }
+.pn-qr-imp { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; margin-top: 10px; }
+.pn-qr-tam { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-secondary); flex: 1 1 200px; min-width: 0; }
+.pn-qr-tam select { min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--baseline); background: var(--surface-1); color: var(--text-primary); font: inherit; font-size: 14px; max-width: 100%; }
+.pn-qr-imprimir { min-height: 40px; }
+.pn-hoja { display: none; }
+/* La etiqueta en papel: las medidas de las etiquetas del Pañol (Pañol QUEMPIN/public/estilo.css), en una hoja vertical */
+@media print {
+  @page pnVertical { size: A4 portrait; margin: 10mm; }
+  :root:has(> body.pn-imprimiendo) { color-scheme: light; height: auto; background: #ffffff; }
+  body.pn-imprimiendo { height: auto; overflow: visible; background: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.pn-imprimiendo > :not(#pnHoja) { display: none !important; }
+  body.pn-imprimiendo .pn-hoja { display: block; page: pnVertical; color: #000; }
+  .pn-etq { border: 1px solid #000; border-radius: 2mm; width: 62mm; height: 30mm; box-sizing: border-box; display: flex; gap: 2mm; align-items: center; padding: 2mm; font: 9pt/1.2 Lato, sans-serif; color: #000; background: #fff; }
+  .pn-etq svg { width: 25mm; height: 25mm; flex: none; }
+  .pn-etq div { min-width: 0; overflow-wrap: anywhere; }
+  .pn-etq b { font-size: 11pt; font-weight: 900; display: block; }
+  .pn-etq span { display: block; }
+  .pn-etq small { display: block; font-size: 7pt; }
+  .pn-hoja.mediana .pn-etq { width: 90mm; height: auto; flex-direction: column; text-align: center; padding: 4mm; }
+  .pn-hoja.mediana .pn-etq svg { width: 80mm; height: 80mm; }
+  .pn-hoja.mediana .pn-etq b { font-size: 20pt; }
+  .pn-hoja.grande .pn-etq { width: auto; height: auto; flex-direction: column; text-align: center; border: none; padding: 0; }
+  .pn-hoja.grande .pn-etq svg { width: 180mm; height: 180mm; }
+  .pn-hoja.grande .pn-etq b { font-size: 44pt; margin-top: 4mm; }
+  .pn-hoja.grande .pn-etq small { font-size: 12pt; }
+}
 .pn-qr figcaption { font-weight: 900; font-size: 16px; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
 .pn-det-sec h3 { margin: 0 0 6px; font-size: 15px; font-weight: 900; }
 .pn-ficha { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 15px; }

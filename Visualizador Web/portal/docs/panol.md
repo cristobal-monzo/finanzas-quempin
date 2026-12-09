@@ -27,6 +27,10 @@ sencilla, y verlo en el Portal.
   corrección H (versión 1, 21 × 21), con fondo blanco y 4 módulos de margen. El generador `Visualizador Web/qrcode.min.js`
   es copia textual de `Pañol QUEMPIN/public/vendor/qrcode.min.js` (prueba `test_el_qr_es_la_misma_copia_que_usa_el_panol`)
   y `publicar.py` lo sube a la raíz de gh-pages con los demás archivos comunes.
+- **Imprimir el QR** (2026-12-09, pedido del usuario): bajo el QR, «Tamaño» (chica 2,5 cm, mediana 8 cm, grande 18 cm,
+  las medidas de la pestaña Etiquetas del Pañol) + «Imprimir». `pnImprimirQr` arma una etiqueta en `#pnHoja` (QR sin
+  margen, código, nombre, marca y modelo), pone `body.pn-imprimiendo` y la hoja A4 vertical (`@page pnVertical`);
+  `afterprint` la vacía. El tamaño elegido queda en `LS.pnTamano`.
 - **Últimos movimientos**: los 40 más recientes, plegados.
 - Aviso del buzón del Pañol (`buzonPendientes`) cuando hay casos esperando en el PC.
 

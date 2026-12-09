@@ -290,14 +290,14 @@ function pnDetalle(codigo) {
 // corrección = la misma matriz de módulos; aquí se dibuja con createElementNS, en blanco con 4 módulos
 // de margen para que un celular lo lea también en modo oscuro.
 const PN_QR_MARGEN = 4;
-function pnQrSvg(codigo) {
+function pnQrSvg(codigo, margen = PN_QR_MARGEN) {
   if (!window.qrcode || !/^[HM]-\d{4,5}$/.test(codigo || '')) return null;
   const q = window.qrcode(0, 'H');
   q.addData(codigo, 'Alphanumeric');
   q.make();
-  const n = q.getModuleCount(), lado = n + 2 * PN_QR_MARGEN, ns = 'http://www.w3.org/2000/svg';
+  const n = q.getModuleCount(), lado = n + 2 * margen, ns = 'http://www.w3.org/2000/svg';
   let d = '';
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + PN_QR_MARGEN} ${y + PN_QR_MARGEN}h1v1h-1z`;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + margen} ${y + margen}h1v1h-1z`;
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', `0 0 ${lado} ${lado}`);
   svg.setAttribute('shape-rendering', 'crispEdges');
@@ -317,7 +317,56 @@ function pnQr(i) {
   const fig = crear('figure', 'pn-qr');
   fig.append(svg, crear('figcaption', '', i.codigo));
   sec.append(fig);
+  // Imprimir (2026-12-09, pedido del usuario): los tres tamaños de las etiquetas del Pañol, una etiqueta por vez
+  const fila = crear('div', 'pn-qr-imp');
+  const lab = crear('label', 'pn-qr-tam');
+  const sel = crear('select');
+  sel.id = 'pnQrTamano';
+  for (const [k, t] of Object.entries(PN_TAMANOS)) { const o = crear('option', '', t.texto); o.value = k; sel.append(o); }
+  let guardado = '';
+  try { guardado = localStorage.getItem(LS.pnTamano) || ''; } catch (e) { /* sin almacenamiento */ }
+  sel.value = PN_TAMANOS[guardado] ? guardado : 'mediana';
+  sel.addEventListener('change', () => { try { localStorage.setItem(LS.pnTamano, sel.value); } catch (e) { /* solo esta visita */ } });
+  lab.append(crear('span', '', 'Tamaño'), sel);
+  const b = crear('button', 'cx-enlace pn-qr-imprimir', 'Imprimir');
+  b.type = 'button';
+  b.addEventListener('click', () => pnImprimirQr(i, sel.value));
+  fila.append(lab, b);
+  sec.append(fila);
   return sec;
+}
+
+// Los mismos tamaños que la pestaña Etiquetas del Pañol (Pañol QUEMPIN/public/app.js, TAMANOS y estilo.css). El QR en
+// papel va sin margen propio, como allá: el papel blanco alrededor hace de margen.
+const PN_TAMANOS = {
+  chica: { texto: 'Chica · 2,5 cm · hasta ~40 cm' },
+  mediana: { texto: 'Mediana · 8 cm · hasta ~1,2 m' },
+  grande: { texto: 'Grande · 18 cm · hasta ~3 m' }
+};
+function pnImprimirQr(i, tam) {
+  const hoja = $('#pnHoja');
+  const svg = pnQrSvg(i.codigo, 0);
+  if (!hoja || !svg || !PN_TAMANOS[tam]) return;
+  const etq = crear('div', 'pn-etq');
+  const txt = crear('div');
+  txt.append(crear('b', '', i.codigo), crear('span', '', i.nombre || ''));
+  const mm = [i.marca, i.modelo].filter(texto).join(' ');
+  if (mm) txt.append(crear('small', '', mm));
+  txt.append(crear('small', '', 'QUEMPIN · Pañol'));
+  etq.append(svg, txt);
+  hoja.className = 'pn-hoja ' + tam;
+  hoja.replaceChildren(etq);
+  const titulo = document.title;
+  document.title = 'Etiqueta ' + i.codigo;
+  document.body.classList.add('pn-imprimiendo');
+  const fin = () => {
+    document.body.classList.remove('pn-imprimiendo');
+    document.title = titulo;
+    hoja.replaceChildren();
+    window.removeEventListener('afterprint', fin);
+  };
+  window.addEventListener('afterprint', fin);
+  window.print();
 }
 
 const PN_TIPOS = { salida: 'Salida', devolucion: 'Devolución', extension: 'Plazo extendido', alta: 'Alta', ingreso: 'Entrada de material', edicion: 'Ficha editada' };
