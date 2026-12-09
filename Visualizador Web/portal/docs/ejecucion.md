@@ -305,3 +305,16 @@ precio y la forma de la pestaña de costos del Formulador): `docs/plans/2026-11-
 - Las cajas de números llevan `data-num` y se llenan sin formato (`String(n)`): `numeros.js` les pone los puntos al
   prepararlas; «800.000» puesto antes lo leería como 800,000.
 - Prueba: `test_el_presupuesto_completo_y_un_presupuesto_actualizado`.
+
+## El Pañol en la página del proyecto (2026-12-09)
+
+Pedido del usuario: que lo que se anota en una herramienta sirva en otra cuando es el mismo dato de un proyecto. El N° que
+el maestro escribe al sacar algo del Pañol ya viaja en `publicado/panol.json`; la página del proyecto lo muestra sin volver
+a anotarlo (`ejPanolEl`, debajo de «Órdenes de compra / Equipo / Pendientes»):
+
+- Herramientas que siguen **fuera** con ese N° (quién, hace cuántos días, «Atrasada» si pasó el plazo) y los **materiales**
+  que salieron para él (suma por producto, de los últimos 300 movimientos que publica el Pañol).
+- Sin nada con ese N°, o sin N° en el proyecto, **el panel no aparece**. No suma costos: el Pañol no lleva precios.
+- Un clic abre el desglose del ítem (`pnDetalle`). Solo lee: se anota en el Pañol («Abrir el Pañol»).
+- Si el Pañol aún no se leyó en esta sesión, la página lo carga (`pnCargar`) y se repinta sola.
+- Pruebas: `test_portal_ejecucion.py` (`_panol_de_908`).
