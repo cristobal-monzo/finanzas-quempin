@@ -67,14 +67,35 @@ def test_el_panol_muestra_lo_que_esta_fuera_por_proyecto_y_lo_atrasado(navegador
     kpis = pagina.evaluate("() => [...document.querySelectorAll('.pn-kpi')].map((k) => k.innerText.replace(/\\s+/g, ' '))")
     assert kpis == ["2 Fuera del pañol", "1 Atrasadas", "4 En el inventario"]
     grupos = pagina.evaluate("() => [...document.querySelectorAll('.pn-grupo h3')].map((h) => h.firstChild.textContent)")
-    assert grupos == ["N° 908 · En obra", "Uso en taller"]
+    assert grupos == ["N° 908 · DEMO · En obra", "Uso en taller"]
     atrasada = pagina.locator(".pn-atrasada").inner_text()
-    assert "Analizador de gases" in atrasada and "Juan Maestro" in atrasada and "Atrasada" in atrasada
+    assert "Analizador de gases" in atrasada and "La sacó Juan Maestro" in atrasada and "Atrasada" in atrasada
     assert "2 casos del buzón" in pagina.locator(".pn-buzon").inner_text()
     assert pagina.locator("#pnAbrir").get_attribute("href") == "https://panol-quempin.panol-quempin.workers.dev/"
     # «Atrasadas» filtra
     pagina.locator(".pn-kpi[data-filtro='atrasadas']").click()
     pagina.wait_for_function("() => document.querySelectorAll('#pnCuerpo .pn-sec:not(.pn-movs) .pn-fila').length === 1")
+    assert not errores
+    pagina.context.close()
+
+
+def test_el_proyecto_lleva_el_apodo_y_el_tag_aunque_el_panol_no_mande_nombre(navegador, sitio):
+    """2026-12-09, pedido del usuario: nombre del proyecto, su TAG y quién la sacó. El Pañol solo guarda el N°."""
+    import copy
+    af = copy.deepcopy(_intercambio_de_prueba()["publicado/analisis-financiero.json"])
+    next(p for p in af["datos"]["proyectos"] if p["tag"] == "DEMO")["apodo"] = "Caldera demo"
+    panol = _panol()
+    panol["fuera"][0]["proyectoNombre"] = ""
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/panol.json": _sobre("procesador", panol),
+                                              "publicado/analisis-financiero.json": af})
+    pagina.reload()
+    pagina.locator("#vistaInicio").wait_for()
+    _menu(pagina, "Pañol")
+    pagina.wait_for_function("() => document.querySelectorAll('#pnCuerpo .pn-grupo h3').length === 2")
+    grupos = pagina.evaluate("() => [...document.querySelectorAll('.pn-grupo h3')].map((h) => h.firstChild.textContent)")
+    assert grupos == ["N° 908 · DEMO · Caldera demo", "Uso en taller"]
+    assert "La sacó Juan Maestro" in pagina.locator(".pn-grupo").first.inner_text()
     assert not errores
     pagina.context.close()
 
@@ -87,7 +108,7 @@ def test_el_inventario_busca_y_dice_donde_esta_cada_cosa(navegador, sitio):
     todo = filas()
     assert len(todo) == 4
     assert any("Esmeril angular" in f and "En el pañol" in f for f in todo)
-    assert any("Analizador de gases" in f and "Fuera · Juan Maestro · N° 908" in f for f in todo)
+    assert any("Analizador de gases" in f and "Fuera · Juan Maestro · N° 908 · DEMO" in f for f in todo)
     assert any("Electrodo 7018" in f and "Stock 12,5 kg" in f for f in todo)
     pagina.locator("#pnBuscar").fill("makita")
     pagina.wait_for_function("() => document.querySelectorAll('.pn-sec:not(.pn-movs) .pn-fila').length === 1")
@@ -134,7 +155,7 @@ def test_cada_item_muestra_su_foto_y_abre_su_desglose(navegador, sitio):
     pagina.wait_for_function("() => { const i = document.querySelector('#dlgPanol .pn-grande img'); return i && i.complete && i.naturalWidth === 80; }")
     assert pagina.locator("#dlgPanol .pn-tira").count() == 2
     estado = pagina.locator("#dlgPanol .pn-det-estado").inner_text()
-    assert "La tiene Juan Maestro, en el N° 908 · En obra" in estado and "atrasada" in estado
+    assert "La tiene Juan Maestro, en el N° 908 · DEMO · En obra" in estado and "atrasada" in estado
     ficha = pagina.evaluate("() => [...document.querySelectorAll('#dlgPanol .pn-ficha dt')].map((d) => d.textContent + ': ' + d.nextElementSibling.textContent)")
     assert ficha == ["Marca: testo", "Modelo: 300 Longlife", "Características: en maleta\nN° artículo 0564 3004"]
     assert pagina.locator("#dlgPnAbrir").get_attribute("href") == "https://panol-quempin.panol-quempin.workers.dev/#H-0001"
