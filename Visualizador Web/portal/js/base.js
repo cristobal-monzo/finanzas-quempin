@@ -1147,7 +1147,7 @@ function cerrarSesion() {
   if (!confirm('¿Cerrar sesión en este equipo? Todas las herramientas volverán a pedir la contraseña del equipo.')) return;
   if (adPortalOcupado() && !confirm('Hay algo sin guardar o abierto. ¿Cerrar la sesión igual?')) return;
   try { localStorage.removeItem(LS_CLAVE_TABLEROS); } catch (e) { /* nada */ }
-  location.reload();
+  gxOlvidar().finally(() => location.reload());      // y lo bajado de SharePoint (js/graph.js)
 }
 function cerrarUsuario(devolverFoco) {
   const pop = $('#popUsuario');

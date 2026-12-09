@@ -92,6 +92,7 @@ class SharePoint:
             raise AssertionError((req.method, ruta))
 
     def descarga(self, route):
+        self.llamadas.append(("GET", "descarga:" + unquote(route.request.url[len(DESCARGA):].split("?")[0]) + "/content"))
         if self.descarga_rota:
             route.fulfill(status=404, headers=CORS, body="{}")
             return
@@ -222,7 +223,7 @@ def test_la_carpeta_del_equipo_se_baja_en_paralelo(navegador, sitio):
     sp = SharePoint(datos)
     pagina, errores = _portal_guarda(navegador, sitio, sp)
     r = pagina.evaluate("""async () => {
-        gxBlobs.clear();
+        await gxOlvidar();
         const f0 = window.fetch; let ahora = 0, max = 0; const urls = [];
         window.fetch = async (u, o) => {
             const s = String(u); const baja = s.startsWith('https://descarga.prueba/');
@@ -237,5 +238,32 @@ def test_la_carpeta_del_equipo_se_baja_en_paralelo(navegador, sitio):
     assert r["max"] > 1                                   # varias descargas a la vez
     assert r["form"] == r["distintas"] >= 30              # cada archivo se bajó una sola vez
     assert r["formulaciones"] >= 30
+    assert errores == []
+    pagina.context.close()
+
+
+def test_al_volver_a_abrir_pinta_con_lo_guardado_y_baja_solo_lo_que_cambio(navegador, sitio):
+    """2026-12-09 («verifica si hay formas de hacerlo más rápido»): lo bajado queda en este navegador (IndexedDB
+    qpn-graph). Al abrir de nuevo, la primera vuelta pinta con eso sin esperar a SharePoint y la segunda trae lo de
+    ahora, bajando solo lo que cambió. Cerrar sesión lo borra."""
+    datos = _datos()
+    for i in range(5):
+        datos[f"publicado/formulador/f{i}.json"] = {"esquema": "quempin.intercambio/1", "datos": {"codigo": f"F{i}"}}
+    sp = SharePoint(datos)
+    pagina, errores = _portal_guarda(navegador, sitio, sp)
+    assert pagina.evaluate("rc.datos.formulaciones.some((f) => f.datos.codigo === 'F4')")
+    assert pagina.evaluate("gxHayGuardado()")
+    # Otro cambió una formulación mientras el Portal estaba cerrado
+    sp.archivos["publicado/formulador/f0.json"] = json.dumps({"esquema": "quempin.intercambio/1", "datos": {"codigo": "F0-NUEVA"}}).encode()
+    sp.version["publicado/formulador/f0.json"] = 9
+    sp.llamadas.clear()
+    pagina.reload()
+    pagina.wait_for_function("() => gx.rapidoHecho && !gx.deGuardado && !rc.leyendo && rc.datos && "
+                             "rc.datos.formulaciones.some((f) => f.datos.codigo === 'F0-NUEVA')")
+    bajados = [r for m, r in sp.llamadas if m == "GET" and r.endswith("/content")]
+    assert all("formulador/f0.json" in r for r in bajados)          # vía la descarga rápida, o por el id
+    assert pagina.evaluate("rc.dir.gxId") and pagina.evaluate("rcEscribe()")
+    pagina.evaluate("gxOlvidar()")
+    assert not pagina.evaluate("gxHayGuardado()")
     assert errores == []
     pagina.context.close()

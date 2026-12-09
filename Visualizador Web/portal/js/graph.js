@@ -30,14 +30,14 @@ const GX = {
   maxBuzon: 64 * 1024,
   semanasAtras: 8,
   semanasAdelante: 12,
-  aLaVez: 6,
+  aLaVez: 10,                       // descargas a la vez (SharePoint responde por HTTP/2)
   vidaLista: 2000,                  // ms que se reusa la lista de una carpeta (la Planificación mira cada 3 s)
   vidaLectura: 10000,               // ms que un archivo sacado de entries() se lee sin volver a listar su carpeta
   maxPrecarga: 512 * 1024,          // .json hasta este tamaño se bajan apenas se lista su carpeta
   maxPut: 4 * 1024 * 1024,          // más grande: sesión de subida por partes
   parte: 10 * 327680                // tamaño de cada parte (múltiplo de 320 KiB, como pide Graph)
 };
-const gx = { cache: new Map(), falta: null, error: '', leidos: 0, ms: 0, cuando: 0 };
+const gx = { cache: new Map(), falta: null, error: '', leidos: 0, ms: 0, cuando: 0, deGuardado: false, rapidoHecho: false };
 
 const gxModoGuardado = () => { try { return localStorage.getItem(GX.encendido) || '0'; } catch (e) { return '0'; } };
 const gxEncendido = () => gxModoGuardado() === '1' || gxModoGuardado() === '2';
@@ -206,13 +206,67 @@ async function gxLlamar(metodo, ruta, cuerpo, tipo, reintento) {
   }
   return r;
 }
+/* Lo bajado queda guardado en este navegador (IndexedDB «qpn-graph», 2026-12-09, pedido del usuario: «verifica si hay
+   formas de hacerlo más rápido»): cada archivo con su eTag y la última lista de cada carpeta. Al abrir el Portal otro
+   día solo se baja lo que cambió, y la primera vuelta (gx.deGuardado) pinta al tiro con lo guardado mientras la
+   segunda trae lo de ahora. Se borra al cerrar sesión (gxOlvidar). */
+let gxDbP = null;
+function gxDb() {
+  if (!gxDbP) {
+    gxDbP = new Promise((listo) => {
+      let r;
+      try { r = indexedDB.open('qpn-graph', 1); } catch (e) { listo(null); return; }
+      r.onupgradeneeded = () => { r.result.createObjectStore('archivos'); r.result.createObjectStore('listas'); };
+      r.onsuccess = () => listo(r.result);
+      r.onerror = () => listo(null);
+      r.onblocked = () => listo(null);
+    });
+  }
+  return gxDbP;
+}
+async function gxDbLeer(almacen, clave) {
+  const db = await gxDb();
+  if (!db) return null;
+  return new Promise((listo) => {
+    try {
+      const q = db.transaction(almacen).objectStore(almacen).get(clave);
+      q.onsuccess = () => listo(q.result || null);
+      q.onerror = () => listo(null);
+    } catch (e) { listo(null); }
+  });
+}
+async function gxDbPoner(almacen, clave, valor) {
+  const db = await gxDb();
+  if (!db) return;
+  try { db.transaction(almacen, 'readwrite').objectStore(almacen).put(valor, clave); } catch (e) { /* sin espacio: sigue sin guardar */ }
+}
+async function gxOlvidar() {
+  gxListas.clear(); gxBlobs.clear();
+  const db = await gxDb();
+  if (db) db.close();
+  gxDbP = null;
+  await new Promise((listo) => { try { const r = indexedDB.deleteDatabase('qpn-graph'); r.onsuccess = r.onerror = r.onblocked = () => listo(); } catch (e) { listo(); } });
+}
+// Dos que piden la misma lista a la vez comparten la consulta (antes, la de publicado/ se pedía 7 veces al cargar)
+const gxListando = new Map();
 async function gxListar(id, fresco) {
   const ya = gxListas.get(id);
   if (!fresco && ya && Date.now() - ya.t < GX.vidaLista) return ya.hijos;
-  const hijos = await gxHijos(id);
-  gxListas.set(id, { t: Date.now(), hijos });
-  return hijos;
+  if (gx.deGuardado && !fresco) {
+    const g = ya || await gxDbLeer('listas', id);
+    if (g) return g.hijos;
+  }
+  if (gxListando.has(id)) return gxListando.get(id);
+  const p = gxHijos(id).then((hijos) => {
+    gxListas.set(id, { t: Date.now(), hijos });
+    gxDbPoner('listas', id, { t: Date.now(), hijos });
+    return hijos;
+  });
+  gxListando.set(id, p);
+  try { return await p; } finally { gxListando.delete(id); }
 }
+// Si hay una lectura guardada de la carpeta del equipo: la primera vuelta de rcCargar la usa para pintar al tiro
+async function gxHayGuardado() { return !!(await gxDbLeer('listas', GX.carpeta)); }
 async function gxCrearCarpeta(padre, nombre) {
   const r = await gxLlamar('POST', 'drives/' + GX.drive + '/items/' + padre + '/children',
     JSON.stringify({ name: nombre, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }), 'application/json');
@@ -252,10 +306,13 @@ async function gxContenido(x) {
   const clave = x.id + '|' + x.eTag;
   if (gxBajando.has(clave)) return gxBajando.get(clave);
   const p = (async () => {
+    const g = await gxDbLeer('archivos', x.id);
+    if (g && g.eTag === x.eTag && g.blob) { gxBlobs.set(x.id, g); return g.blob; }
     const r = await gxDescargar(x);
     if (!r.ok) throw gxError('NotReadableError', 'No se bajó ' + x.name + ' (' + r.status + ')');
     const blob = await r.blob();
     gxBlobs.set(x.id, { eTag: x.eTag, blob });
+    gxDbPoner('archivos', x.id, { eTag: x.eTag, blob });
     return blob;
   })();
   gxBajando.set(clave, p);
