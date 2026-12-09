@@ -564,6 +564,8 @@ DISPOSITIVO = "pruebaportal01"          # el nombre del archivo que escribe el n
 # Los proyectos activos de _intercambio_de_prueba (la etapa Ejecución del Recorrido, sin los de hace más de 60
 # días), por nombre: 907 adjudicado sin ficha, 908 con ficha DEMO al 40 % y SOLO, una ficha sin N°.
 ACTIVOS = {"req:907": "Adjudicada sin ficha", "req:908": "En obra", "tag:SOLO": "Obra sin número"}
+# Como se ven en un botón o una lista (2026-12-09): la ficha del N° y el nombre, «908 En obra»
+ACTIVOS_VISTOS = [(k[4:] + " " if k.startswith("req:") else "") + v for k, v in ACTIVOS.items()]
 
 JS_LEER_INTERCAMBIO = """async (ruta) => {
     const raiz = await navigator.storage.getDirectory();
@@ -589,7 +591,7 @@ JS_ESCRIBIR_TEXTO = """async ([ruta, texto]) => {
 
 # Lo que muestra «Por personal»: por persona, cada día con sus proyectos (o su ausencia)
 JS_PERSONAL = """() => Object.fromEntries([...document.querySelectorAll('#plPersonal tr[data-persona]')].map((tr) => [tr.dataset.persona,
-    [...tr.querySelectorAll('td[data-dia]')].map((td) => [...td.querySelectorAll('.pl-chip .t, .pl-aus')].map((e) => e.textContent))]))"""
+    [...tr.querySelectorAll('td[data-dia]')].map((td) => [...td.querySelectorAll('.pl-chip .t, .pl-aus')].map((e) => (e.querySelector('.cf-nom') || e).textContent))]))"""
 
 
 def _semana_de(d):
@@ -687,7 +689,7 @@ JS_VEHS = """(el) => [...el.querySelectorAll('.pl-veh')].map((v) => [v.querySele
 # otro) o «Libre»
 JS_PANEL_VEHICULOS = """() => [...document.querySelectorAll('#plVehiculos tbody tr')].map((tr) => [tr.dataset.iso,
     Object.fromEntries([...tr.querySelectorAll('td[data-veh]')].map((td) => [td.dataset.veh,
-        [...td.querySelectorAll('.pl-veh-uso')].map((b) => b.querySelector('.t').textContent + ' ' + b.querySelector('.quien').textContent).join(' / ')
+        [...td.querySelectorAll('.pl-veh-uso')].map((b) => (b.querySelector('.t .cf-nom') || b.querySelector('.t')).textContent + ' ' + b.querySelector('.quien').textContent).join(' / ')
         || td.textContent.trim()]))])"""
 
 

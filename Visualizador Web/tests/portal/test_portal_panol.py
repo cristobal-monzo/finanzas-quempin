@@ -66,8 +66,8 @@ def test_el_panol_muestra_lo_que_esta_fuera_por_proyecto_y_lo_atrasado(navegador
     pagina, errores = _panol_con_datos(navegador, sitio)
     kpis = pagina.evaluate("() => [...document.querySelectorAll('.pn-kpi')].map((k) => k.innerText.replace(/\\s+/g, ' '))")
     assert kpis == ["2 Fuera del pañol", "1 Atrasadas", "4 En el inventario"]
-    grupos = pagina.evaluate("() => [...document.querySelectorAll('.pn-grupo h3')].map((h) => h.firstChild.textContent)")
-    assert grupos == ["N° 908 · En obra", "Uso en taller"]
+    grupos = pagina.evaluate("() => [...document.querySelectorAll('.pn-grupo h3')].map((h) => [...h.childNodes].filter((n) => !(n.classList && n.classList.contains('pn-cuenta'))).map((n) => n.textContent).join(''))")
+    assert grupos == ["908 En obra", "Uso en taller"]
     atrasada = pagina.locator(".pn-atrasada").inner_text()
     assert "Analizador de gases" in atrasada and "Juan Maestro" in atrasada and "Atrasada" in atrasada
     assert "2 casos del buzón" in pagina.locator(".pn-buzon").inner_text()

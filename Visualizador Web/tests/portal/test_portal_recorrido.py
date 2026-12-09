@@ -233,7 +233,7 @@ def test_cada_tarjeta_abre_la_herramienta_donde_se_hace(navegador, sitio):
     pagina.locator('.rc-tarjeta[data-clave="req-908"] .rc-abrir').click()
     dlg = pagina.locator("#dlgRecorrido")
     assert dlg.is_visible()
-    assert pagina.locator("#dlgRcTit").inner_text() == "N° 908 · En obra"
+    assert pagina.locator("#dlgRcTit").inner_text() == "908 En obra"
     assert pagina.locator("#dlgRecorrido .rc-paso").evaluate_all("ps => ps.map((p) => p.dataset.est)") == [
         "hecha", "omitida", "omitida", "hecha", "actual", "pendiente"]
     assert "Registrar avance" in pagina.locator("#dlgRecorrido .rc-sigue").inner_text()
@@ -304,8 +304,8 @@ def test_las_cifras_y_el_buscador_filtran_el_recorrido(navegador, sitio):
     pagina.locator("#rcBuscar").fill("")
     # Ctrl K también encuentra los proyectos del recorrido y abre su detalle
     pagina.locator("#buscar").fill("908")
-    pagina.locator("#resultados .res", has_text="N° 908").first.click()
-    assert pagina.locator("#dlgRecorrido").is_visible() and pagina.locator("#dlgRcTit").inner_text() == "N° 908 · En obra"
+    pagina.locator("#resultados .res", has_text="908 En obra").first.click()
+    assert pagina.locator("#dlgRecorrido").is_visible() and pagina.locator("#dlgRcTit").inner_text() == "908 En obra"
     pagina.keyboard.press("Escape")
     assert not errores
     pagina.context.close()

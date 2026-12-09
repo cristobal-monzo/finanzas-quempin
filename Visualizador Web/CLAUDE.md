@@ -80,6 +80,12 @@ Oportunidades.
   (`../numeros.js`, que `publicar.py` copia). Toma solas las `type="number"` (su `.value` sigue sin formato); una
   caja de texto con montos lleva `data-num` (`="entero"` sin decimales). Un N° de OC o de requerimiento no: es un
   código. Copias idénticas en el Formulador (`js/`) y la Calculadora (`assets/`): `tests/test_numeros.py`.
+- **El N° del proyecto como ficha** (`fichas.js`, pedido del usuario 2026-12-09, maqueta A de 6): el N° no es parte
+  del nombre; «289 - Piping hidrógeno» se ve como una ficha naranja «289» + «Piping hidrógeno». Va incrustado junto a
+  `numeros.js` y actúa solo con `<html data-fichas>` (CC, CC Perú, AF, Flujo de Caja y el Portal): convierte cada texto
+  que es entero «N° - Nombre» (2–6 cifras, nombre con letra), también lo que se dibuja después; no toca campos, gráficos
+  ni `data-sin-ficha`, y en un `<option>` deja fijo el `value`. Los datos y el Excel siguen con «TAG - apodo». El Portal
+  dibuja además sus fichas él mismo (`fichaN`, `ponerConFicha`, `nombreConN` en `portal/js/base.js`). `tests/test_fichas.py`.
 - **Menús desplegables**: bloque CSS idéntico en todos, tras `.viz-modnav-pais option`
   (flecha propia y, con `@supports (appearance: base-select)`, lista con la paleta; Chrome
   y Edge 135+). Un tablero nuevo lo copia tal cual. La regla de `base-select` debe pesar lo

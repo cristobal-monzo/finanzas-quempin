@@ -269,8 +269,20 @@ def test_sin_selector_de_proyecto_cada_herramienta_abre_su_vista_general(navegad
     _marco(pagina, "centro-costos", "cc")
     _esperar(pagina, "centro-costos", "hash", "")
     # Buscar por N° de requerimiento abre el seguimiento de ese proyecto
+    # 2026-12-09: el N° va en una ficha, aparte del nombre; el número que calza la enciende
     pagina.locator("#buscar").fill("7")
-    assert pagina.locator("#resultados .res-tit").first.inner_text() == "QMPN-2026-001 · Obra de prueba"
+    primero = pagina.locator("#resultados .res-tit").first
+    assert primero.locator(".n-ficha.calza").inner_text() == "7"
+    assert primero.locator(".cf-nom").inner_text() == "Obra de prueba"
+    assert "QMPN-2026-001" in pagina.locator("#resultados .res-sub").first.inner_text()
+    # Por palabra, el mismo proyecto, con su ficha sin encender
+    pagina.locator("#buscar").fill("obra prueba")
+    assert pagina.locator("#resultados .res-tit .n-ficha").first.inner_text() == "7"
+    assert pagina.locator("#resultados .res-tit .n-ficha.calza").count() == 0
+    # Sin N°, la ficha gris lleva el código del Formulador
+    pagina.locator("#buscar").fill("mantención")
+    assert pagina.locator("#resultados .res-tit .n-ficha.cod").first.inner_text() == "QMPN-2026-002"
+    pagina.locator("#buscar").fill("7")
     pagina.keyboard.press("Enter")
     _esperar(pagina, "formulador", "hash", "#/p/u2/seguimiento")
     # Un proyecto nuevo guardado por el Formulador aparece en el buscador sin recargar el portal

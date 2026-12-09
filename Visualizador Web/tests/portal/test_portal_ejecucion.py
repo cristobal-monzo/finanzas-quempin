@@ -88,7 +88,7 @@ def test_el_mapa_de_salud_ubica_cada_proyecto_y_filtra_por_estado(navegador, sit
     assert ["req-908", "ok"] in puntos and not any(c == "req-907" for c, _ in puntos), puntos
     cuentas = pagina.locator("#ejMapa .ej-estado-fil").evaluate_all("bs => Object.fromEntries(bs.map((b) => [b.dataset.nivel, b.dataset.cuenta]))")
     assert cuentas == {"bad": "0", "warn": "1", "ok": "1", "sin": "1"}, cuentas
-    assert "N° 907" in pagina.locator("#ejMapa .ej-mapa-nota").inner_text()
+    assert "907" in pagina.locator("#ejMapa .ej-mapa-nota .n-ficha").all_inner_texts()
     # La tarjeta dice su estado con palabra, no solo con color
     assert "En línea" in pagina.locator('#ejTarjetas .ej-tarjeta[data-clave="req-908"] .ej-salud').inner_text()
     # La leyenda filtra las tarjetas y se vuelve a tocar para ver todas

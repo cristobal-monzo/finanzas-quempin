@@ -10,10 +10,10 @@ from portal_comun import *  # noqa: F401,F403
 
 # Las casillas de cada persona: [[proyectos del mes 0], [mes 1], …] (una ausencia, con su nombre)
 JS_MESES = """() => Object.fromEntries([...document.querySelectorAll('#plMeses tbody tr[data-persona]')].map((tr) => [tr.dataset.persona,
-    [...tr.querySelectorAll('td[data-dia]')].map((td) => [...td.querySelectorAll('.pl-chip .t, .pl-aus')].map((e) => e.textContent))]))"""
+    [...tr.querySelectorAll('td[data-dia]')].map((td) => [...td.querySelectorAll('.pl-chip .t, .pl-aus')].map((e) => (e.querySelector('.cf-nom') || e).textContent))]))"""
 JS_LIBRES = """() => [...document.querySelectorAll('#plMeses thead th[data-dia] .pm-libres')].map((e) => e.textContent)"""
 JS_RESUMEN = """() => [...document.querySelectorAll('#plMeses tfoot td[data-dia]')].map((td) =>
-    [...td.querySelectorAll('.pm-res-p')].map((b) => b.querySelector('.t').textContent + ' ' + b.querySelector('.n').textContent))"""
+    [...td.querySelectorAll('.pm-res-p')].map((b) => (b.querySelector('.t .cf-nom') || b.querySelector('.t')).textContent + ' ' + b.querySelector('.n').textContent))"""
 PERSONAL = ["NB", "ES", "LC", "CM", "MP", "EV", "RL"]
 
 
@@ -57,7 +57,7 @@ def test_meses_una_fila_por_persona_asignar_en_la_ventanita_y_queda_en_la_carpet
     assert pagina.locator("#plResumen").is_hidden() and pagina.locator("#plPersonal").is_hidden()
     assert _casilla(pagina, "LC", 0).inner_text().strip().startswith("Libre")
     # «Sin mes»: los tres proyectos activos
-    assert sorted(pagina.locator("#plMeses .pm-sinmes .pm-sm .t").all_inner_texts()) == sorted(ACTIVOS.values())
+    assert sorted(pagina.locator("#plMeses .pm-sinmes .pm-sm .t").all_inner_texts()) == sorted(ACTIVOS_VISTOS)
     # A4·1: la casilla abre la ventanita con «Qué meses»; marcar en dos meses es una tanda
     _casilla(pagina, "LC", 0).click()
     pop = pagina.locator("#plPop")

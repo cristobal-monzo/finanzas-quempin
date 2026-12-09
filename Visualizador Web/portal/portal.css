@@ -160,6 +160,22 @@ button, input, select { font: inherit; }
 .res-tit { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .res-sub { font-size: 12.5px; color: var(--texto-suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .res-vacio { margin: 10px 12px; font-size: 14px; color: var(--text-secondary); }
+/* El N° como ficha (2026-12-09, maqueta A): naranja suave antes del nombre; gris si es un TAG o un código sin N°.
+   En línea, para que sirva dentro de un título cortado con «…» o de dos líneas. */
+.n-ficha {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 20px; padding: 0 7px;
+  margin-right: 3px; vertical-align: 1px; border-radius: 999px; background: var(--tinte); border: 1px solid var(--tinte-borde);
+  color: var(--brand-orange-ink); font-size: 12px; font-weight: 900; line-height: 1; letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.n-ficha.cod { background: var(--page-plane); border-color: var(--gridline); color: var(--text-secondary); font-weight: 700; }
+.n-ficha.calza { background: var(--brand-orange-ink); border-color: var(--brand-orange-ink); color: var(--surface-card); }
+.con-ficha > .n-ficha + .cf-nom { min-width: 0; }
+/* Chica dentro de las fichas de color de la Planificación (chips, bloques, vehículos y Meses) */
+.pl-chip .n-ficha, .pl-bloque .n-ficha, .pl-veh-uso .n-ficha, .pm-chip .n-ficha, .pm-res-p .n-ficha, .pl-alarma-p .n-ficha, .pl-cob-nom .n-ficha {
+  min-width: 0; height: 17px; padding: 0 4px; font-size: 12px; margin-right: 1px;
+}
+.ej-mapa-nota button .n-ficha { margin-right: 0; cursor: pointer; }
 /* Un proyecto reconocido (2026-11-12, pedido del usuario): a su lado, botones a su Formulador, su Seguimiento o
    «En ejecución», según la etapa en que va */
 .res-fila { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-radius: 8px; }
@@ -2456,7 +2472,7 @@ details.pl-panel[open] { padding-bottom: 10px; }
   .ej-cab-estado { flex-basis: auto; width: 100%; }
 }
 .ej-cab h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 22px; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; }
-.ej-cab h2 .ej-n { font-size: 13px; }
+.ej-cab h2 .n-ficha { height: 26px; min-width: 50px; padding: 0 10px; margin-right: 0; font-size: 15px; align-self: center; }
 .ej-renombrar { align-self: center; border: 0; background: none; color: var(--text-secondary); opacity: .55; font-size: 14px; line-height: 1; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
 .ej-renombrar:hover, .ej-renombrar:focus-visible { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 .ej-sub { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
@@ -3124,7 +3140,7 @@ a.ej-d-ref:hover { text-decoration: underline; }
 .ej-kpi-v { font-size: 20px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .ej-kpi-sub { font-size: 11.5px; line-height: 1.35; }
 .ej-cab h2 { font-size: 19px; align-items: center; }
-.ej-cab h2 .ej-n { font-size: 12px; }
+.ej-cab h2 .n-ficha { height: 24px; min-width: 46px; font-size: 14px; }
 .ej-panel { gap: 8px; padding: 12px 14px 14px; border-radius: 12px; }
 .ej-panel-cab { min-height: 30px; }
 .ej-panel-cab h3 { font-size: 15px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }

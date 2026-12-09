@@ -101,7 +101,7 @@ def test_la_alarma_muestra_los_proyectos_activos_sin_asignar(navegador, sitio):
     assert _pestanas(pagina) == ["Inicio", "Planificación"]
     assert pagina.locator("#plAlarma").get_attribute("data-nivel") == "bad"
     assert pagina.locator("#plAlarma .pl-alarma-tit").inner_text() == "3 proyectos activos sin nadie asignado esta semana"
-    assert _alarma(pagina).locator(".pl-alarma-p").all_inner_texts() == list(ACTIVOS.values())
+    assert _alarma(pagina).locator(".pl-alarma-p").all_inner_texts() == ACTIVOS_VISTOS
     assert [int(x) for x in pagina.locator("#plResumen .rc-kpi-n").all_inner_texts()][:2] == [3, 3]
     assert pagina.locator("#plSemanaRango").inner_text().startswith("Esta semana · ") and pagina.locator("#plHoy").is_disabled()
     # Cada proyecto de la alarma lleva a su fila en «Por proyecto», donde los sin asignar van primero
@@ -111,7 +111,7 @@ def test_la_alarma_muestra_los_proyectos_activos_sin_asignar(navegador, sitio):
     assert pagina.locator("#plProyecto tr.alarma").count() == 3
     # El nombre abre su detalle del Recorrido
     pagina.locator('#plProyecto tr[data-clave="req:908"] .pl-proy').click()
-    assert pagina.locator("#dlgRcTit").inner_text() == "N° 908 · En obra"
+    assert pagina.locator("#dlgRcTit").inner_text() == "908 En obra"
     pagina.keyboard.press("Escape")
     assert not errores
     pagina.context.close()
@@ -414,7 +414,7 @@ def test_cambiar_quien_va_y_moverse_con_el_teclado(navegador, sitio):
     pagina.keyboard.press("End")
     assert ancla() == f"j|req:908|{iso(4)}"
     pagina.keyboard.press("Enter")
-    assert pop.is_visible() and pagina.locator("#plPopTit").inner_text() == "En obra"
+    assert pop.is_visible() and pagina.locator("#plPopTit .cf-nom").inner_text() == "En obra"
     assert not errores
     pagina.context.close()
 
@@ -426,12 +426,12 @@ def test_la_alarma_abre_el_proyecto_y_sigue_con_el_siguiente(navegador, sitio):
     sig = pagina.locator("#plPopSiguiente")
     _alarma(pagina).locator(".pl-alarma-p", has_text=nombres[0]).click()
     assert pagina.locator('.pl-vista[data-vista="proyecto"]').get_attribute("aria-pressed") == "true"
-    assert pop.is_visible() and pagina.locator("#plPopTit").inner_text() == nombres[0]
+    assert pop.is_visible() and pagina.locator("#plPopTit .cf-nom").inner_text() == nombres[0]
     assert sig.inner_text() == f"Siguiente sin nadie: {nombres[1]} ›"
     pop.locator('input[data-op="c|LC"]').check()
     assert pagina.locator(ALERTA_N).inner_text() == "2"
     sig.click()
-    assert pagina.locator("#plPopTit").inner_text() == nombres[1]
+    assert pagina.locator("#plPopTit .cf-nom").inner_text() == nombres[1]
     # Si esa semana no se trabaja en él, se marca desde la misma ventanita
     pop.locator('[data-op="pausa"]').click()
     assert pagina.locator(ALERTA_N).inner_text() == "1"
@@ -454,7 +454,7 @@ def test_asignar_en_el_tablero_general_elige_el_proyecto_y_despues_quienes(naveg
     pop.locator('[data-op="d|todos"]').click()
     pop.locator('[data-op="n|req:908"]').click()
     # El proyecto, con los mismos días elegidos y la vuelta a la lista
-    assert pagina.locator("#plPopTit").inner_text() == "En obra"
+    assert pagina.locator("#plPopTit .cf-nom").inner_text() == "En obra"
     assert pagina.locator("#plPopSub").inner_text() == "Lo que marques vale de lunes a viernes"
     pop.locator('input[data-op="c|NB"]').check()
     pop.locator('[data-op="volver"]').click()
@@ -639,7 +639,7 @@ def test_otras_semanas_copiar_la_anterior_compartir_e_imprimir(navegador, sitio)
     assert pagina.evaluate("window.__hojas") == ["pl-doc-tabla:Quién va a qué proyecto", "pl-doc-hoja:LC"]
     tabla = pagina.evaluate("window.__tabla")
     assert [f[0] for f in tabla] == ["NB", "ES", "LC", "CM", "MP", "EV", "RL"]
-    assert tabla[2][4].startswith("En obra") and tabla[2][1] == "Sin proyecto"
+    assert tabla[2][4].startswith("908 En obra") and tabla[2][1] == "Sin proyecto"
     hoja = pagina.evaluate("window.__hoja")
     assert "En obra" in hoja and "Nadie más" in hoja and "Sin proyecto asignado" in hoja and "tú" not in hoja
     # Al terminar, el documento se vacía y la página vuelve a su título
@@ -695,7 +695,7 @@ def test_la_vista_simple_sin_alarma_en_la_cabecera(navegador, sitio):
     assert (alarma.locator(".rc-kpi-n").inner_text(), alarma.locator(".rc-kpi-et").inner_text()) == ("3", "sin asignar")
     alarma.click()
     assert pagina.locator("#plAlarma").is_visible() and alarma.get_attribute("aria-expanded") == "true"
-    assert _alarma(pagina).locator(".pl-alarma-p").all_inner_texts() == list(ACTIVOS.values())
+    assert _alarma(pagina).locator(".pl-alarma-p").all_inner_texts() == ACTIVOS_VISTOS
     alarma.click()
     assert pagina.locator("#plAlarma").is_hidden()
     # «Más»: copiar, compartir, imprimir, el estado de los proyectos y el sábado; se cierra al tocar fuera o con Esc
@@ -1205,7 +1205,7 @@ def test_asignar_un_vehiculo_a_una_persona_en_un_proyecto(navegador, sitio):
     assert _vehs(pagina.locator(f'#plGeneral .pl-bloque[data-ancla="j|req:908|{lun}"]')) == [["Quempineta", "ES"], ["RAM", "LC"]]
     # Un uso del panel abre ese proyecto ese día; quitar a LC le quita también la RAM, y deshacer devuelve las dos cosas
     pagina.locator("#plVehiculos .pl-veh-uso", has_text="LC").click()
-    assert pagina.locator("#plPopTit").inner_text() == "En obra" and pop.locator('[data-op="v|LC|ram"]').get_attribute("aria-pressed") == "true"
+    assert pagina.locator("#plPopTit .cf-nom").inner_text() == "En obra" and pop.locator('[data-op="v|LC|ram"]').get_attribute("aria-pressed") == "true"
     pop.locator('input[data-op="c|LC"]').uncheck()
     assert pagina.evaluate(JS_PANEL_VEHICULOS)[0][1]["ram"] == "Libre"
     _esperar_archivo(pagina, archivo, lambda s: any(x["persona"] == "LC" and x["vehiculo"] == "" for x in s["datos"]["vehiculos"]))
@@ -1758,15 +1758,15 @@ def test_agregar_un_proyecto_escrito_o_con_su_numero(navegador, sitio):
     pagina.locator("#plAgregarNombre").fill("910. Caldera antigua")
     pagina.locator("#plAgregarOk").click()
     fila = pagina.locator('#plProyecto tr[data-clave="req:910"]')
-    assert fila.locator(".pl-proy-txt .t").inner_text() == "Caldera antigua"
-    assert fila.locator(".pl-proy-txt .s").inner_text() == "N° 910 · agregado a mano"
+    assert fila.locator(".pl-proy-txt .t .cf-nom").inner_text() == "Caldera antigua"
+    assert fila.locator(".pl-proy-txt .s").inner_text() == "agregado a mano" and fila.locator(".pl-proy-txt .n-ficha").inner_text() == "910"
     assert fila.locator("button.pl-proy").count() == 1, "abre su tarjeta del Recorrido"
     # Uno en ejecución no se agrega otra vez: lo dice el diálogo, que sigue abierto
     pagina.locator("#plAgregar").click()
     pagina.locator("#plAgregarNombre").fill("907")
     pagina.locator("#plAgregarOk").click()
     assert dlg.is_visible() and pagina.locator("#plAgregarPista").inner_text() == "Adjudicada sin ficha ya está en la planificación."
-    assert [x.split("\n")[0] for x in pagina.locator("#plAgregados li").all_inner_texts()] == ["Caldera antigua", "Galpón Quilicura"]
+    assert [x.split("\n")[0] for x in pagina.locator("#plAgregados li").all_inner_texts()] == ["910 Caldera antigua", "Galpón Quilicura"]
     pagina.locator("#plAgregarX").click()
     sobre = _esperar_archivo(pagina, LISTA, lambda s: len(s["datos"]["proyectos"]) == 2)
     assert {x["clave"]: (x["titulo"], x.get("lugar")) for x in sobre["datos"]["proyectos"]} == {

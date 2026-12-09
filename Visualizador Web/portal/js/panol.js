@@ -143,7 +143,7 @@ function pnListaFuera(cuerpo, lista, soloAtrasadas) {
   for (const k of claves) {
     const g = crear('div', 'pn-grupo');
     const nombre = grupos.get(k).find((p) => p.proyectoNombre);
-    const h = crear('h3', '', k ? `N° ${k}${nombre ? ' · ' + nombre.proyectoNombre : ''}` : 'Uso en taller');
+    const h = k ? ponerConFicha(crear('h3'), k, nombre ? nombre.proyectoNombre : '') : crear('h3', '', 'Uso en taller');
     h.append(crear('span', 'pn-cuenta', String(grupos.get(k).length)));
     g.append(h);
     const ul = crear('ul', 'pn-lista');

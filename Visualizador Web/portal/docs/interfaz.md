@@ -224,6 +224,18 @@ vuelven a pedir la contraseña. El usuario elegido y la carpeta conectada quedan
 sola por el evento `storage`, salvo que tenga algo sin guardar (`adPortalOcupado`): entonces avisa. Pruebas:
 `test_cerrar_sesion_*` en `tests/portal/test_portal_basico.py`.
 
+## El N° del proyecto como ficha (2026-12-09)
+
+Pedido del usuario (eligió la maqueta A de 6, `Documentación/Planes y análisis/2026-12-09-numero-como-insignia-maquetas.html`):
+el N° de la Planilla no es parte del nombre. Se ve como una ficha naranja suave antes del nombre («289» + «Piping
+hidrógeno»); sin N°, una ficha gris con el TAG o el código del Formulador. En `base.js`: `fichaN(n, cod)`,
+`ponerConFicha(el, n, nombre, cod)` (vacía `el`), `conFicha(...)` (un `<span>` nuevo), `nombreSinN` (saca del nombre
+ese mismo N° si venía pegado: «289 Piping», «289 - Piping») y `nombreConN` («289 · Piping») para un title o un aviso.
+Está en el buscador, el Recorrido, Ejecución, la Planificación y Meses, el Pañol, Exportar cotización y la columna N° de
+Requerimientos. Lo que llega armado como «270 - Caldera» lo convierte `../fichas.js` (ver `Visualizador Web/CLAUDE.md`).
+**Buscador**: un número busca primero por el N° («28» trae 280, 281, 289 adelante y les enciende la ficha, `.calza`);
+si no, en el texto como siempre. Las palabras buscan en el nombre; se mezclan («28 hidr»).
+
 ## La explicación en un ícono ⓘ (2026-11-05)
 
 Pedido del usuario: pantallas de gestión de proyectos mucho más limpias, sin texto explicativo a la vista; lo que

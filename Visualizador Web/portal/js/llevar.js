@@ -138,7 +138,7 @@ function llPintarLista() {
     b.type = 'button';
     b.dataset.clave = t.clave;
     b.setAttribute('aria-pressed', t.clave === ll.clave ? 'true' : 'false');
-    b.append(crear('span', 't', llNombre(t) + ' · ' + t.titulo));
+    b.append(conFicha(t.req, t.titulo, 't', rcCod(t)));
     const f = t.formulacion;
     const sub = enEjecucion
       ? [t.af ? 'Avance ' + Math.round((t.avance || 0) * 100) + ' %' : 'Sin ficha en el Análisis Financiero', t.lugar, t.responsable]

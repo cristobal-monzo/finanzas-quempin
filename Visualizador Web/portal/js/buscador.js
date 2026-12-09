@@ -28,7 +28,7 @@ function indiceBusqueda() {
   const porUid = new Map();
   rc.tarjetas.forEach((t) => {
     const it = {
-      titulo: (rcEtiqueta(t) ? rcEtiqueta(t) + ' · ' : '') + t.titulo,
+      titulo: nombreSinN(t.titulo, t.req), n: t.req, cod: !t.req && (t.tag || (t.formulacion && t.formulacion.codigo)),
       sub: ['Recorrido', (RC_ETAPAS.find((e) => e.id === t.etapa) || {}).titulo, t.accion.corto, t.responsable && (rcMia(t) ? 'tuyo' : 'a cargo de ' + t.responsable)].filter(Boolean).join(' · '),
       tipo: 'Etapa', texto: t.buscar + ' recorrido etapa',
       ir: () => { abrir('recorrido'); rcVerDetalle(t.clave); },
@@ -45,7 +45,8 @@ function indiceBusqueda() {
     if (ya) { ya.texto += ' ' + txt; return; }
     const seguimiento = () => abrir('formulador', { url: baseDe(HERR.get('formulador')) + '#/p/' + encodeURIComponent(p.uid) + '/seguimiento' });
     items.push({
-      titulo: nombreProyecto(p), sub: [esMio(p) ? 'Tu proyecto' : 'Proyecto', p.cliente, p.req ? 'N° ' + p.req : '', p.responsable && !esMio(p) ? 'a cargo de ' + p.responsable : ''].filter(Boolean).join(' · '), tipo: 'Proyecto',
+      titulo: nombreSinN(nombreProyecto(p), rcNum(p.req)), n: rcNum(p.req), cod: !rcNum(p.req) && p.codigo,
+      sub: [esMio(p) ? 'Tu proyecto' : 'Proyecto', p.cliente, rcNum(p.req) ? p.codigo : '', p.responsable && !esMio(p) ? 'a cargo de ' + p.responsable : ''].filter(Boolean).join(' · '), tipo: 'Proyecto',
       texto: txt, ir: seguimiento,
       accesos: [{ nombre: 'Formulador', ir: () => rcIr(RC_IR.ficha(p.uid)) }]
         .concat(RC_EN_FORMULACION.includes(texto(p.estado) || 'Borrador') ? [] : [{ nombre: 'Seguimiento', ir: seguimiento }])
@@ -67,13 +68,23 @@ function accesosDeTarjeta(t) {
   if (t.etapa === 'ejecucion' || t.gestion || t.entregado) out.push({ nombre: 'En ejecución', ir: () => rcIr(RC_IR.ejecucion(t.clave)) });
   return out;
 }
+/* Un número busca primero por el N° (la ficha): «28» trae 280, 281, 289... adelante y les enciende la ficha; si no, lo
+   busca en el texto, como siempre. Las palabras buscan en el nombre y lo demás. Se pueden mezclar: «28 hidr». */
+const esNumeroBuscado = (x) => /^\d{1,6}$/.test(x);
+const nCalza = (it, x) => !!it.n && String(it.n).startsWith(x);
 function buscar(q) {
   const t = norm(q).trim().split(/\s+/).filter(Boolean);
   if (!t.length) return [];
+  const nums = t.filter(esNumeroBuscado);
   return indiceBusqueda()
-    .filter((it) => t.every((x) => it.texto.includes(x)))
-    .map((it) => ({ it, peso: norm(it.titulo).startsWith(t[0]) ? 0 : norm(it.titulo).includes(t[0]) ? 1 : 2 }))
-    .sort((a, b) => a.peso - b.peso)
+    .filter((it) => t.every((x) => nCalza(it, x) || it.texto.includes(x)))
+    .map((it) => {
+      it.nCalza = nums.length > 0 && nums.some((x) => nCalza(it, x));
+      const tit = norm(it.titulo);
+      const peso = it.nCalza ? (nums.some((x) => String(it.n) === x) ? -2 : -1) : tit.startsWith(t[0]) ? 0 : tit.includes(t[0]) ? 1 : 2;
+      return { it, peso };
+    })
+    .sort((a, b) => a.peso - b.peso || (a.it.nCalza && b.it.nCalza ? Number(a.it.n) - Number(b.it.n) : 0))
     .slice(0, 10)
     .map((x) => x.it);
 }
@@ -92,7 +103,9 @@ function pintarResultados() {
     b.setAttribute('role', 'option');
     b.setAttribute('aria-selected', i === elegido ? 'true' : 'false');
     const t = crear('span', 'res-txt');
-    t.append(crear('span', 'res-tit', r.titulo), crear('span', 'res-sub', r.sub));
+    const tit = r.n || r.cod ? conFicha(r.n, r.titulo, 'res-tit', r.cod) : crear('span', 'res-tit', r.titulo);
+    if (r.nCalza) tit.querySelector('.n-ficha').classList.add('calza');
+    t.append(tit, crear('span', 'res-sub', r.sub));
     b.append(t);
     if (r.tipo) b.append(crear('span', 'chip' + (r.calc ? ' es-calc' : ''), r.tipo));
     b.addEventListener('mousedown', (e) => e.preventDefault());   // el campo no pierde el foco antes del clic

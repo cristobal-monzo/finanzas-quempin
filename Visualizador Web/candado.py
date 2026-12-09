@@ -45,6 +45,8 @@ MARCADOR_JS = "__CANDADO_JS__"
 # mismo <script> que candado.js, así cada tablero la lleva sin tocar su plantilla. El Portal y el hub
 # la enlazan (../numeros.js) y publicar.py la copia junto a ellos.
 RUTA_NUMEROS_JS = Path(__file__).resolve().with_name("numeros.js")
+# El N° del proyecto como ficha (2026-12-09): solo actúa en los tableros con <html data-fichas>.
+RUTA_FICHAS_JS = Path(__file__).resolve().with_name("fichas.js")
 
 # La sal es publica (va en el sobre) y es la misma en todos los tableros: asi la
 # clave que el navegador recuerda al escribir la contrasena en uno abre tambien
@@ -164,7 +166,7 @@ def incrustar(html: str, marcador_datos: str, texto: str, contrasena: str | None
         if marcador not in html:
             raise ValueError(f"la plantilla no tiene el marcador {marcador}")
     sobre = cifrar(texto, contrasena)
-    js = RUTA_JS.read_text(encoding="utf-8") + "\n" + RUTA_NUMEROS_JS.read_text(encoding="utf-8")
+    js = RUTA_JS.read_text(encoding="utf-8") + "\n" + RUTA_NUMEROS_JS.read_text(encoding="utf-8") + "\n" + RUTA_FICHAS_JS.read_text(encoding="utf-8")
     return marca.incrustar(html).replace(MARCADOR_JS, js).replace(marcador_datos, sobre)
 
 
