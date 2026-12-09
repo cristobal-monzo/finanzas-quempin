@@ -127,6 +127,21 @@ function pnFila(codigo, nombre, item, detalle, estado, clase) {
   return li;
 }
 const pnItem = (codigo) => ((pn.datos && pn.datos.items) || []).find((i) => i.codigo === codigo) || null;
+/* El proyecto de una salida (2026-12-09, pedido del usuario: nombre, TAG y quién la sacó). El Pañol solo guarda el N°;
+   el nombre y el TAG salen de lo que el Portal ya leyó: el apodo del AF (nombre visible), si no el título de la
+   Planilla o del cruce, y por último el que mandó el Pañol. El TAG, del cruce o de la ficha del AF con ese N°. */
+function pnProyecto(p) {
+  const n = rcNum(p.proyecto);
+  if (!n) return { n: '', tag: '', nombre: '' };
+  const d = rc.datos || {};
+  const c = (d.cruce || []).find((x) => rcNum(x && x.req) === n) || null;
+  const f = (d.af || []).find((x) => x && rcNum(x.req) === n && texto(x.tag)) || null;
+  const r = (d.requerimientos || []).find((x) => x && rcNum(x.numero) === n) || null;
+  const tag = texto(c && c.tag) || texto(f && f.tag);
+  const nombre = apodoDe(n, tag) || texto(r && r.titulo) || texto(c && c.titulo) || texto(p.proyectoNombre);
+  return { n: String(n), tag: tag.toUpperCase(), nombre };
+}
+const pnProyectoTexto = (p) => { const x = pnProyecto(p); return [`N° ${x.n || p.proyecto}`, x.tag, x.nombre].filter(Boolean).join(' · '); };
 
 // Lo que está fuera, por proyecto (N° de la Planilla); «Uso en taller» al final
 function pnListaFuera(cuerpo, lista, soloAtrasadas) {
@@ -142,14 +157,13 @@ function pnListaFuera(cuerpo, lista, soloAtrasadas) {
   const claves = [...grupos.keys()].sort((a, b) => (a === '') - (b === '') || Number(b) - Number(a));
   for (const k of claves) {
     const g = crear('div', 'pn-grupo');
-    const nombre = grupos.get(k).find((p) => p.proyectoNombre);
-    const h = crear('h3', '', k ? `N° ${k}${nombre ? ' · ' + nombre.proyectoNombre : ''}` : 'Uso en taller');
+    const h = crear('h3', '', k ? pnProyectoTexto(grupos.get(k).find((p) => p.proyectoNombre) || grupos.get(k)[0]) : 'Uso en taller');
     h.append(crear('span', 'pn-cuenta', String(grupos.get(k).length)));
     g.append(h);
     const ul = crear('ul', 'pn-lista');
     for (const p of grupos.get(k)) {
       const c = crear('span', p.atrasado ? 'pn-estado pn-mal' : 'pn-estado', p.atrasado ? `Atrasada · venció el ${pnFecha(p.vence)}` : `Vuelve el ${pnFecha(p.vence)}`);
-      ul.append(pnFila(p.codigo, p.nombre, pnItem(p.codigo), `${p.persona} · ${pnHace(p.dias)}`, c, p.atrasado ? 'pn-atrasada' : ''));
+      ul.append(pnFila(p.codigo, p.nombre, pnItem(p.codigo), `La sacó ${p.persona || '—'} · ${pnHace(p.dias)}`, c, p.atrasado ? 'pn-atrasada' : ''));
     }
     g.append(ul);
     sec.append(g);
@@ -198,8 +212,9 @@ function pnEstado(i, p) {
     return { clase: Number(i.stock) > 0 ? 'pn-ok' : 'pn-mal', corto: 'Stock ' + st, largo: Number(i.stock) > 0 ? `Quedan ${st} en el pañol.` : 'Sin stock en el pañol.' };
   }
   if (p) {
-    const donde = p.proyecto ? `en el N° ${p.proyecto}${p.proyectoNombre ? ' · ' + p.proyectoNombre : ''}` : 'para uso en taller';
-    return { clase: p.atrasado ? 'pn-mal' : '', corto: `Fuera · ${p.persona}${p.proyecto ? ' · N° ' + p.proyecto : ''}`,
+    const x = pnProyecto(p);
+    const donde = p.proyecto ? `en el ${pnProyectoTexto(p)}` : 'para uso en taller';
+    return { clase: p.atrasado ? 'pn-mal' : '', corto: `Fuera · ${p.persona}${p.proyecto ? ' · N° ' + (x.n || p.proyecto) + (x.tag ? ' · ' + x.tag : '') : ''}`,
       largo: `La tiene ${p.persona}, ${donde}. Salió el ${pnFecha(p.salida)} (${pnHace(p.dias)}); ${p.atrasado ? 'venció el ' + pnFecha(p.vence) + ': atrasada.' : 'vuelve el ' + pnFecha(p.vence) + '.'}` };
   }
   return { clase: 'pn-ok', corto: 'En el pañol', largo: 'Está en el pañol.' };
