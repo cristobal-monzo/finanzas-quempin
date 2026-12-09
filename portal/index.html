@@ -21,8 +21,8 @@
 <script src="../cuenta.js"></script>
 <!-- El QR de cada ítem del Pañol (2026-12-09, js/panol.js): el mismo generador que las etiquetas impresas del Pañol -->
 <script src="../qrcode.min.js"></script>
-<link rel="stylesheet" href="portal.css?v=16ae1e01a103">
-<meta name="quempin-version" content="master@8b45790 2026-12-09">
+<link rel="stylesheet" href="portal.css?v=ef24c8ceb1e0">
+<meta name="quempin-version" content="master@cd22cc4 2026-12-09">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -1016,6 +1016,8 @@
 
 <!-- Planificación semanal: la semana en papel. Se arma al imprimir y se vacía al terminar; en pantalla no se ve -->
 <div class="pl-doc" id="plDoc"></div>
+<!-- Pañol: la etiqueta QR en papel (2026-12-09, js/panol.js pnImprimirQr). Se arma al imprimir y se vacía al terminar -->
+<div class="pn-hoja" id="pnHoja"></div>
 
 <div class="aviso" id="aviso" role="status" aria-live="polite" hidden></div>
 
@@ -1337,7 +1339,7 @@ if (window.top !== window.self) {
 </script>
 <!-- El código del Portal, una parte por vista (portal/js/). El orden importa: base.js primero y
      arranque.js al final, que engancha todo. Ver portal/CLAUDE.md. -->
-<script src="js/base.js?v=cc713fc5b382"></script>
+<script src="js/base.js?v=820f3a6e659a"></script>
 <script src="js/conexiones.js?v=2fe0d6536559"></script>
 <script src="js/resumen.js?v=9e93223032cb"></script>
 <script src="js/accesos.js?v=607f707af5ba"></script>
@@ -1349,7 +1351,7 @@ if (window.top !== window.self) {
 <script src="js/subir.js?v=3edac8712d31"></script>
 <script src="js/escaner.js?v=4d202f3b5053"></script>
 <script src="js/rendiciones.js?v=5f45bd6e3e1e"></script>
-<script src="js/panol.js?v=94cb5d796350"></script>
+<script src="js/panol.js?v=e73adbeb70a9"></script>
 <script src="js/planilla.js?v=e8dea8130447"></script>
 <script src="js/ejecucion.js?v=22e59829b93b"></script>
 <script src="js/llevar.js?v=b5fce5874ad7"></script>
