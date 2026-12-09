@@ -206,3 +206,85 @@ def test_rendicion_con_su_pdf_lo_deja_en_publicado_y_no_en_la_carpeta(entorno):
     assert ren["pdf"] == "rendiciones/R-20261118-1000-NB.pdf"
     assert (entorno["raiz"] / "publicado" / ren["pdf"]).read_bytes() == pdf
     assert not list((entorno["chile"] / "280. Obra de ejemplo").glob("*.pdf"))
+
+
+# ── El pago de una rendición (2026-12-09) ────────────────────────────────────
+
+def _rendicion_publicada(entorno):
+    a = {"R - 1 Boleta 100.jpg": b"\xff\xd8 foto 1"}
+    _enviar(entorno["raiz"], archivos=a, rendicion=_rendicion(list(a), cantidad=1, total=1000))
+    dc.atender(entorno["raiz"], entorno["raices"])
+    return "ren0000000000001"
+
+
+def _pago(raiz, rid="ren0000000000001", usuario="NB", enviado=None, **cuerpo):
+    cuerpo.setdefault("pago", {"fecha": "2026-12-09", "referencia": "  Transf. 123  "})
+    m = {"esquema": intercambio.ESQUEMA, "id": intercambio.nuevo_id(), "tipo": dc.TIPO_PAGO, "destino": dc.DESTINO,
+         "origen": {"herramienta": "portal", "enviado": enviado or intercambio.ahora_iso(), "usuario": usuario},
+         "rendicion": {"id": rid}}
+    m.update(cuerpo)
+    if cuerpo.get("anula"):
+        m.pop("pago", None)
+    intercambio.enviar(raiz, m)
+    return m
+
+
+def _ren(raiz):
+    return intercambio.leer_publicacion(raiz, dc.PUBLICACION_RENDICIONES)["datos"]["rendiciones"][0]
+
+
+def test_un_revisor_registra_el_pago_y_queda_en_el_registro(entorno):
+    rid = _rendicion_publicada(entorno)
+    _pago(entorno["raiz"], rid)
+    assert dc.atender_pagos(entorno["raiz"]) == {"aplicados": 1, "esperan": 0, "rechazados": 0}
+    pago = _ren(entorno["raiz"])["pago"]
+    assert pago["fecha"] == "2026-12-09" and pago["usuario"] == "NB" and pago["referencia"] == "Transf. 123" and pago["registrado"]
+    assert [h["resultado"]["estado"] for h in _procesados(entorno["raiz"]) if h["tipo"] == dc.TIPO_PAGO] == ["aplicado"]
+
+
+def test_pagar_dos_veces_no_cambia_el_primer_pago(entorno):
+    rid = _rendicion_publicada(entorno)
+    _pago(entorno["raiz"], rid)
+    dc.atender_pagos(entorno["raiz"])
+    _pago(entorno["raiz"], rid, pago={"fecha": "2026-12-15"})
+    dc.atender_pagos(entorno["raiz"])
+    assert _ren(entorno["raiz"])["pago"]["fecha"] == "2026-12-09"
+    estados = sorted(h["resultado"]["estado"] for h in _procesados(entorno["raiz"]) if h["tipo"] == dc.TIPO_PAGO)
+    assert estados == ["aplicado", "sin-cambios"]
+
+
+def test_quien_no_es_revisor_no_registra_pagos(entorno):
+    rid = _rendicion_publicada(entorno)
+    _pago(entorno["raiz"], rid, usuario="LC")
+    assert dc.atender_pagos(entorno["raiz"])["rechazados"] == 1
+    assert "pago" not in _ren(entorno["raiz"])
+
+
+def test_anular_el_pago_lo_quita_y_sin_pago_no_hay_nada_que_anular(entorno):
+    rid = _rendicion_publicada(entorno)
+    _pago(entorno["raiz"], rid, anula=True)
+    dc.atender_pagos(entorno["raiz"])
+    assert "pago" not in _ren(entorno["raiz"])        # sin-cambios: no tenía
+    _pago(entorno["raiz"], rid)
+    dc.atender_pagos(entorno["raiz"])
+    assert "pago" in _ren(entorno["raiz"])
+    _pago(entorno["raiz"], rid, anula=True)
+    assert dc.atender_pagos(entorno["raiz"])["aplicados"] == 1
+    assert "pago" not in _ren(entorno["raiz"])
+
+
+def test_el_pago_de_una_rendicion_aun_no_publicada_espera_y_a_los_7_dias_se_rechaza(entorno):
+    _pago(entorno["raiz"], "ren-que-no-llega")
+    assert dc.atender_pagos(entorno["raiz"]) == {"aplicados": 0, "esperan": 1, "rechazados": 0}
+    viejo = datetime.now(timezone.utc) + timedelta(days=8)
+    assert dc.atender_pagos(entorno["raiz"], ahora=viejo)["rechazados"] == 1
+
+
+def test_el_correo_y_un_reenvio_conservan_el_pago(entorno):
+    rid = _rendicion_publicada(entorno)
+    _pago(entorno["raiz"], rid)
+    dc.atender_pagos(entorno["raiz"])
+    a = {"R - 1 Boleta 100.jpg": b"\xff\xd8 foto 1"}
+    _enviar(entorno["raiz"], archivos=a, rendicion=_rendicion(list(a), cantidad=1, total=1000))
+    dc.atender(entorno["raiz"], entorno["raices"])
+    assert _ren(entorno["raiz"])["pago"]["fecha"] == "2026-12-09"

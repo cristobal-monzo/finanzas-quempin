@@ -143,6 +143,7 @@ $('#rdTodos').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.pr
 $('#rdPdf').addEventListener('click', rdGenerarPdf);
 $('#rdEnviar').addEventListener('click', rdEnviar);
 $('#dlgRdCorreo').addEventListener('close', rdCerrarCorreo);
+$('#dlgRdPago').addEventListener('close', rdCerrarPago);
 $('#rdCorreoPdf').addEventListener('click', rdVerPdfCorreo);
 $('#rdNueva').addEventListener('click', rdNueva);
 $('#rdLector').addEventListener('click', rdAbrirLector);

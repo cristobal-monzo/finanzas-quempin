@@ -1,0 +1,14 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "procesador",
+  "generado": "2026-12-09T15:05:00-03:00",
+  "datos": {
+    "rendiciones": [
+      {
+        "id": "a1b2c3d4e5f6a7b8", "numero": "R-1", "tipo": "caja", "total": 1000, "cantidad": 1,
+        "pago": {"fecha": "2026-12-09"},
+        "documentos": []
+      }
+    ]
+  }
+}

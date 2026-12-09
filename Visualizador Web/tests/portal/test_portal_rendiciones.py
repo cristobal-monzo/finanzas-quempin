@@ -264,3 +264,80 @@ def test_rendiciones_sin_desbordes(navegador, sitio, ancho):
             .filter((e) => e.getClientRects().length).map((e) => parseFloat(getComputedStyle(e).fontSize)))""") >= 16
     assert not errores
     pagina.context.close()
+
+
+# ── El pago de una rendición (2026-12-09): lo registra un revisor; el procesador lo anota en rendiciones.json ────────────
+
+def _rd_publicada():
+    """Una rendición ya publicada por el procesador (sin pago), con la forma del ejemplo del catálogo."""
+    ejemplo = json.loads((RAIZ / "Sistema Intercambio" / "esquemas" / "ejemplos" / "publicaciones" / "rendiciones" / "valido-2.json").read_text(encoding="utf-8"))
+    ren = ejemplo["datos"]["rendiciones"][0]
+    ren.pop("pago")
+    ren["pdf"] = "rendiciones/R-20261118-1000-NB.pdf"
+    return ejemplo
+
+
+def test_los_revisores_del_portal_son_los_que_el_procesador_acepta():
+    import re
+    import sys
+    sys.path.insert(0, str(RAIZ / "Sistema Intercambio"))
+    import documentos_cc
+    registro = json.loads(re.search(r'<script type="application/json" id="portal-registro">(.*?)</script>', (RAIZ / "Visualizador Web" / "portal" / "index.html").read_text(encoding="utf-8"), re.S).group(1))
+    assert tuple(registro["revisoresRendiciones"]) == documentos_cc.REVISORES_PAGO
+
+
+def test_rendiciones_un_revisor_registra_el_pago_y_otro_usuario_no_ve_el_boton(navegador, sitio, tmp_path):
+    import subprocess
+    import sys
+
+    # Quien no es revisor ve el registro, pero sin botón para pagar
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": _rd_publicada()})
+    _menu(pagina, "Rendiciones")
+    pagina.locator("#rdEnvios li .sc-pill", has_text="Correo pendiente").wait_for()
+    assert pagina.locator("#rdEnvios .rd-pagar").count() == 0
+    assert not errores
+    pagina.context.close()
+
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="NB")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": _rd_publicada()})
+    _menu(pagina, "Rendiciones")
+    boton = pagina.locator("#rdEnvios .rd-pagar")
+    boton.wait_for()
+    assert boton.inner_text() == "Registrar pago"
+    boton.click()
+    dlg = pagina.locator("#dlgRdPago")
+    dlg.wait_for(state="visible")
+    assert "R-20261118-1000-NB" in pagina.locator("#rdPagoQue").inner_text()
+    pagina.locator("#rdPagoFecha").fill("2026-12-09")
+    pagina.locator("#rdPagoRef").fill("Transferencia 555")
+    dlg.get_by_role("button", name="Registrar pago").click()
+    pagina.locator("#rdEnvios .sc-pill", has_text="Pago en camino").wait_for()
+    assert "Pagada el 09-12-2026" in pagina.locator("#rdEnvios li").first.inner_text()
+    assert pagina.locator("#rdEnvios .rd-pagar").count() == 0          # mientras llega, no se puede apretar otra vez
+    leido = pagina.evaluate(JS_LEER_BUZON)
+    [(nombre, texto_msg)] = list(leido["mensajes"].items())
+    assert "_portal_pago-rendicion_" in nombre
+    msg = json.loads(texto_msg)
+    assert msg["tipo"] == "pago-rendicion" and msg["destino"] == "centro-costos" and msg["origen"]["usuario"] == "NB"
+    assert msg["rendicion"]["id"] == "a1b2c3d4e5f6a7b8" and msg["pago"] == {"fecha": "2026-12-09", "referencia": "Transferencia 555"}
+
+    # Lo atiende el procesador real y el Portal lo ve «Pagada»
+    raiz = tmp_path / "Intercambio"
+    (raiz / "buzon").mkdir(parents=True)
+    (raiz / "publicado").mkdir()
+    (raiz / "buzon" / nombre).write_text(texto_msg, encoding="utf-8")
+    (raiz / "publicado" / "rendiciones.json").write_text(json.dumps(_rd_publicada()), encoding="utf-8")
+    salida = subprocess.run([sys.executable, "-c", "import json, sys, documentos_cc, intercambio; from pathlib import Path; "
+                             "intercambio.asegurar_carpeta(Path(sys.argv[1])); print(json.dumps(documentos_cc.atender_pagos(Path(sys.argv[1]))))", str(raiz)],
+                            cwd=RAIZ / "Sistema Intercambio", capture_output=True, text=True, check=True).stdout
+    assert json.loads(salida) == {"aplicados": 1, "esperan": 0, "rechazados": 0}
+    publicado = json.loads((raiz / "publicado" / "rendiciones.json").read_text(encoding="utf-8"))
+    assert publicado["datos"]["rendiciones"][0]["pago"]["referencia"] == "Transferencia 555"
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": publicado})
+    _menu(pagina, "Rendiciones")
+    pagina.locator("#rdEnvios li .sc-pill", has_text="Pagada").wait_for()
+    assert pagina.locator("#rdEnvios .sc-pill", has_text="Pago en camino").count() == 0
+    assert pagina.locator("#rdEnvios .rd-pagar").inner_text() == "Anular pago"
+    assert not errores
+    pagina.context.close()

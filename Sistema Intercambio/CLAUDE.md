@@ -88,7 +88,7 @@ y `tests/test_esquemas.py` exige el mismo resultado en ambos.
 - **Mensajes**: `presupuesto-proyecto`, `venta-proyecto` y `datos-proyecto` → Análisis
   Financiero; `formulacion` → Formulador; `borrador-cotizacion` y `registro-documento` →
   Sistema QUEMPIN; `actualizar-requerimiento`, `nuevo-requerimiento`, `editar-requerimiento` y `eliminar-requerimiento` → Planilla;
-  `documento-cc` → Centro de Costos; `observacion` → mejora continua (la atiende una persona con
+  `documento-cc` y `pago-rendicion` → Centro de Costos; `observacion` → mejora continua (la atiende una persona con
   `/Observaciones_Portal`, `observaciones.py`); `pedir-vuelta` → procesador; `mover-carpeta` → carpetas
   de los proyectos (`carpetas_oferta.py`); `ajustes-oportunidades` → oportunidades («Qué buscamos» del tablero).
 - **Publicaciones**: `analisis-financiero`, `formulador-proyecto`, `requerimientos`,
