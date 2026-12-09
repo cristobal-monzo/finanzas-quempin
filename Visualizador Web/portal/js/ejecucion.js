@@ -1602,6 +1602,8 @@ function ejPintarV2(t, m, raiz, sinClave) {
   tres.append(ejOCsEl(m), ejEquipoEl(m), ejNotasEl(m));
   tres.id = 'ejSecMas';
   cuerpo.append(tres);
+  const panol = ejPanolEl(m);
+  if (panol) cuerpo.append(panol);
   raiz.append(idx, cuerpo);
 }
 // El resumen grande de arriba: avance, dinero y margen; debajo, la venta, el cierre, lo comprometido y la mano de obra
@@ -3807,6 +3809,63 @@ function ejOCsEl(m) {
   s.append(ul);
   const sum = m.ocs.filter((o) => o.estado === 'comprometida').reduce((a, o) => a + o.neto, 0);
   if (sum > 0) s.append(lineaInfo('ej-pista', ejPesos(sum) + ' comprometidos sin factura', 'Órdenes que el Centro de Costos todavía no trae: se suman al costo estimado.', 'Qué es lo comprometido'));
+  return s;
+}
+/* Lo del Pañol en este proyecto (2026-12-09, «que lo ingresado en un sitio sirva en otro»): el maestro anota el N° al
+   sacar una herramienta o un material en el Pañol; aquí se ve junto al resto del proyecto, sin volver a anotarlo.
+   Lee lo que ya publica el Pañol (panol.js, `pn`): las herramientas fuera con ese N° y los materiales que salieron para
+   él en los últimos movimientos publicados (300). Sin nada de ese N°, el panel no aparece. */
+function ejPanolDe(req, ahora) {
+  const d = pn.datos;
+  if (!d || !req) return { fuera: [], materiales: [] };
+  const fuera = pnFuera(d, ahora).filter((p) => p.proyecto === req);
+  const por = new Map();
+  (d.movimientos || []).forEach((x) => {
+    if (x.tipo !== 'salida' || x.proyecto !== req || !String(x.codigo).startsWith('M-')) return;
+    const it = pnItem(x.codigo);
+    const a = por.get(x.codigo) || { codigo: x.codigo, nombre: (it && it.nombre) || x.nombre || x.codigo, unidad: (it && it.unidad) || '', cantidad: 0, ultima: '' };
+    a.cantidad += Number(x.cantidad) || 0;
+    if (String(x.fecha) > a.ultima) a.ultima = String(x.fecha);
+    por.set(x.codigo, a);
+  });
+  return { fuera, materiales: [...por.values()].sort((a, b) => b.ultima.localeCompare(a.ultima)) };
+}
+function ejPanolEl(m) {
+  const t = m.t;
+  if (!t.req) return null;
+  if (!pn.leido && !pn.leyendo && rc.dir) {
+    pnCargar().then(() => {
+      const vista = $('#vistaEjecucion');
+      if (pn.datos && !vista.hidden && ej.clave === t.clave && !document.querySelector('dialog[open]')) ejPintar();
+    });
+  }
+  const { fuera, materiales } = ejPanolDe(t.req, Date.now());
+  if (!fuera.length && !materiales.length) return null;
+  const atras = fuera.filter((p) => p.atrasado).length;
+  const { s, cab } = ejPanel('Pañol', String(fuera.length + materiales.length), 'Lo que el taller sacó del Pañol con el N° de este proyecto: herramientas que siguen fuera y materiales que salieron (de los últimos movimientos del Pañol). Se anota en el Pañol, no aquí.');
+  cab.append(ejBoton('Abrir el Pañol', 'cx-enlace', () => abrir('panol'), 'panol'));
+  const ul = crear('ul', 'ej-lista ej-panol');
+  const fila = (codigo, titulo, detalle, der, mal) => {
+    const li = crear('li');
+    li.dataset.codigo = codigo;
+    const txt = crear('span', 'ej-li-txt');
+    txt.append(crear('b', null, titulo), crear('span', null, detalle));
+    const d = crear('span', 'ej-li-der');
+    const chip = crear('span', 'rc-chip', der);
+    if (mal) chip.dataset.nivel = 'mal';
+    d.append(chip);
+    li.append(txt, d);
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    const abrirItem = () => pnDetalle(codigo);
+    li.addEventListener('click', abrirItem);
+    li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirItem(); } });
+    ul.append(li);
+  };
+  fuera.forEach((p) => fila(p.codigo, p.nombre, `${p.persona} · salió ${pnHace(p.dias)}`, p.atrasado ? 'Atrasada' : 'Fuera', p.atrasado));
+  materiales.forEach((x) => fila(x.codigo, x.nombre, `salió ${pnFecha(x.ultima)}`, `${pnNum(x.cantidad)} ${x.unidad}`.trim(), false));
+  s.append(ul);
+  if (atras) s.append(crear('p', 'ej-pista', atras === 1 ? '1 herramienta pasó su plazo de devolución.' : `${atras} herramientas pasaron su plazo de devolución.`));
   return s;
 }
 // Quién va al proyecto esta semana, día por día, y en qué vehículo (de la Planificación semanal)

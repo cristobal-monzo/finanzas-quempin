@@ -26,3 +26,5 @@ sencilla, y verlo en el Portal.
 - Aviso del buzón del Pañol (`buzonPendientes`) cuando hay casos esperando en el PC.
 
 Pruebas: `tests/portal/test_portal_panol.py`.
+- **En la página del proyecto** (2026-12-09): «Proyectos en ejecución» muestra, por N°, las herramientas fuera y los
+  materiales que salieron (`ejPanolEl` en `ejecucion.js`, detalle en [ejecucion.md](ejecucion.md)).
