@@ -211,3 +211,31 @@ def test_si_la_descarga_rapida_da_404_baja_por_el_id(navegador, sitio):
     assert any(m == "GET" and r.endswith("/content") for m, r in sp.llamadas)
     assert errores == []
     pagina.context.close()
+
+
+def test_la_carpeta_del_equipo_se_baja_en_paralelo(navegador, sitio):
+    """2026-12-04, prueba real: con SharePoint, «Leyendo la carpeta del equipo…» tardaba mucho porque los ~120 .json
+    de publicado/formulador y buzon se bajaban de a uno. Ahora se bajan varios a la vez y cada uno una sola vez."""
+    datos = _datos()
+    for i in range(30):
+        datos[f"publicado/formulador/f{i:02d}.json"] = {"esquema": "quempin.intercambio/1", "datos": {"codigo": f"F{i}"}}
+    sp = SharePoint(datos)
+    pagina, errores = _portal_guarda(navegador, sitio, sp)
+    r = pagina.evaluate("""async () => {
+        gxBlobs.clear();
+        const f0 = window.fetch; let ahora = 0, max = 0; const urls = [];
+        window.fetch = async (u, o) => {
+            const s = String(u); const baja = s.startsWith('https://descarga.prueba/');
+            if (baja) { urls.push(s); ahora++; max = Math.max(max, ahora); await new Promise((ok) => setTimeout(ok, 40)); }
+            try { return await f0(u, o); } finally { if (baja) ahora--; }
+        };
+        await rcCargar(true);
+        window.fetch = f0;
+        const form = urls.filter((u) => u.includes('publicado/formulador/'));
+        return { max, form: form.length, distintas: new Set(form).size, formulaciones: rc.datos.formulaciones.length };
+    }""")
+    assert r["max"] > 1                                   # varias descargas a la vez
+    assert r["form"] == r["distintas"] >= 30              # cada archivo se bajó una sola vez
+    assert r["formulaciones"] >= 30
+    assert errores == []
+    pagina.context.close()

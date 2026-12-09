@@ -32,6 +32,8 @@ const GX = {
   semanasAdelante: 12,
   aLaVez: 6,
   vidaLista: 2000,                  // ms que se reusa la lista de una carpeta (la Planificación mira cada 3 s)
+  vidaLectura: 10000,               // ms que un archivo sacado de entries() se lee sin volver a listar su carpeta
+  maxPrecarga: 512 * 1024,          // .json hasta este tamaño se bajan apenas se lista su carpeta
   maxPut: 4 * 1024 * 1024,          // más grande: sesión de subida por partes
   parte: 10 * 327680                // tamaño de cada parte (múltiplo de 320 KiB, como pide Graph)
 };
@@ -241,22 +243,42 @@ async function gxPoner(padre, nombre, blob) {
   gxListas.delete(padre);
   if (!r || !r.ok) { const e = gxError('NotAllowedError', 'SharePoint no guardó ' + nombre + (r ? ' (' + r.status + ')' : '')); throw e; }
 }
-// El contenido de un archivo (Blob), de la memoria si no cambió su eTag
+// El contenido de un archivo (Blob), de la memoria si no cambió su eTag. Dos pedidos del mismo archivo a la vez
+// comparten la descarga.
+const gxBajando = new Map();       // id + eTag → promesa del Blob
 async function gxContenido(x) {
   const ya = gxBlobs.get(x.id);
   if (ya && ya.eTag === x.eTag) return ya.blob;
-  const r = await gxDescargar(x);
-  if (!r.ok) throw gxError('NotReadableError', 'No se bajó ' + x.name + ' (' + r.status + ')');
-  const blob = await r.blob();
-  gxBlobs.set(x.id, { eTag: x.eTag, blob });
-  return blob;
+  const clave = x.id + '|' + x.eTag;
+  if (gxBajando.has(clave)) return gxBajando.get(clave);
+  const p = (async () => {
+    const r = await gxDescargar(x);
+    if (!r.ok) throw gxError('NotReadableError', 'No se bajó ' + x.name + ' (' + r.status + ')');
+    const blob = await r.blob();
+    gxBlobs.set(x.id, { eTag: x.eTag, blob });
+    return blob;
+  })();
+  gxBajando.set(clave, p);
+  try { return await p; } finally { gxBajando.delete(clave); }
 }
-function gxArchivoRW(padre, nombre) {
+/* 2026-12-04, prueba real: el Portal leía de a uno los ~120 .json de publicado/formulador y buzon (rcJsonDe), y
+   «Leyendo la carpeta del equipo…» duraba mucho. Al listar una carpeta se empiezan a bajar sus .json chicos, de a
+   GX.aLaVez; el que los lee después los encuentra listos o en camino. */
+function gxPrecargar(hijos) {
+  const cola = hijos.filter((x) => x.file && /\.json$/i.test(x.name) && (x.size || 0) <= GX.maxPrecarga &&
+    !(gxBlobs.get(x.id) && gxBlobs.get(x.id).eTag === x.eTag));
+  const obrero = async () => { for (let x = cola.shift(); x; x = cola.shift()) await gxContenido(x).catch(() => {}); };
+  for (let i = 0; i < Math.min(GX.aLaVez, cola.length); i++) obrero();
+}
+// x0 (de un listado recién hecho, entries()): getFile lo usa sin volver a listar la carpeta mientras tenga menos de
+// GX.vidaLectura ms; así leer 80 archivos seguidos no lista la carpeta cada 2 s.
+function gxArchivoRW(padre, nombre, x0) {
+  const desde = Date.now();
   const h = {
     kind: 'file', name: nombre, gxPadre: padre,
     async getFile() {
-      // Siempre lo de ahora: se busca en la lista de su carpeta (fresca hace menos de GX.vidaLista)
-      const x = (await gxListar(padre)).find((i) => i.name === nombre && i.file);
+      // Lo de ahora: se busca en la lista de su carpeta (fresca hace menos de GX.vidaLista)
+      const x = x0 && Date.now() - desde < GX.vidaLectura ? x0 : (await gxListar(padre)).find((i) => i.name === nombre && i.file);
       if (!x) throw gxError('NotFoundError', nombre);
       const blob = await gxContenido(x);
       return new File([blob], nombre, { type: blob.type || 'application/json', lastModified: Date.parse(x.lastModifiedDateTime) || 0 });
@@ -282,7 +304,7 @@ function gxArchivoRW(padre, nombre) {
 }
 /* Una carpeta de SharePoint con la forma de la del navegador (FileSystemDirectoryHandle). */
 function gxCarpetaRW(id, nombre) {
-  const hijo = (x) => (x.folder ? gxCarpetaRW(x.id, x.name) : gxArchivoRW(id, x.name));
+  const hijo = (x) => (x.folder ? gxCarpetaRW(x.id, x.name) : gxArchivoRW(id, x.name, x));
   const h = {
     kind: 'directory', name: nombre, gxId: id,
     async getDirectoryHandle(n, op) {
@@ -307,7 +329,7 @@ function gxCarpetaRW(id, nombre) {
       gxListas.delete(id);
       if (!r.ok && r.status !== 404) throw gxError('NotAllowedError', 'SharePoint no borró ' + n + ' (' + r.status + ')');
     },
-    async *entries() { for (const x of await gxListar(id)) yield [x.name, hijo(x)]; },
+    async *entries() { const l = await gxListar(id); gxPrecargar(l); for (const x of l) yield [x.name, hijo(x)]; },
     async *keys() { for (const x of await gxListar(id)) yield x.name; },
     async *values() { for (const x of await gxListar(id)) yield hijo(x); },
     queryPermission: async () => 'granted', requestPermission: async () => 'granted',
