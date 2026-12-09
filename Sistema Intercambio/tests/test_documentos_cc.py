@@ -288,3 +288,76 @@ def test_el_correo_y_un_reenvio_conservan_el_pago(entorno):
     _enviar(entorno["raiz"], archivos=a, rendicion=_rendicion(list(a), cantidad=1, total=1000))
     dc.atender(entorno["raiz"], entorno["raices"])
     assert _ren(entorno["raiz"])["pago"]["fecha"] == "2026-12-09"
+
+
+# ── Editar una rendición que aún no se paga (2026-12-09): versión nueva que reemplaza a la anterior ─────────────────
+
+def _version_nueva(entorno, rid="ren0000000000002", reemplaza_id="ren0000000000001", valor_extra=0):
+    a = {"R2 - 1 Boleta 100.jpg": b"\xff\xd8 foto corregida"}
+    ren = _rendicion(list(a), rid=rid, numero="R-20261210-0900-NB", cantidad=1, total=1000 + valor_extra,
+                     reemplaza={"id": reemplaza_id, "numero": "R-20261118-1000-NB"})
+    ren["documentos"][0]["valor"] = 1000 + valor_extra
+    return _enviar(entorno["raiz"], archivos=a, rendicion=ren)
+
+
+def _lista(raiz):
+    return {r["id"]: r for r in intercambio.leer_publicacion(raiz, dc.PUBLICACION_RENDICIONES)["datos"]["rendiciones"]}
+
+
+def test_cada_documento_deja_una_copia_para_poder_corregir_la_rendicion(entorno):
+    _rendicion_publicada(entorno)
+    [doc] = _ren(entorno["raiz"])["documentos"]
+    assert doc["copia"] == "rendiciones/R-20261118-1000-NB/R - 1 Boleta 100.jpg"
+    assert (entorno["raiz"] / "publicado" / doc["copia"]).read_bytes() == b"\xff\xd8 foto 1"
+
+
+def test_la_version_corregida_reemplaza_a_la_anterior(entorno):
+    _rendicion_publicada(entorno)
+    _version_nueva(entorno, valor_extra=500)
+    assert dc.atender(entorno["raiz"], entorno["raices"])["aplicados"] == 1
+    lista = _lista(entorno["raiz"])
+    nueva, vieja = lista["ren0000000000002"], lista["ren0000000000001"]
+    assert nueva["reemplaza"] == {"id": "ren0000000000001", "numero": "R-20261118-1000-NB"} and "reemplazada" not in nueva
+    assert vieja["reemplazada"]["id"] == "ren0000000000002" and vieja["reemplazada"]["numero"] == "R-20261210-0900-NB"
+
+
+def test_no_se_puede_reemplazar_una_rendicion_pagada_ni_dos_veces(entorno):
+    _rendicion_publicada(entorno)
+    _pago(entorno["raiz"])
+    dc.atender_pagos(entorno["raiz"])
+    _version_nueva(entorno)
+    assert dc.atender(entorno["raiz"], entorno["raices"])["rechazados"] == 1
+    [rechazado] = [h for h in _procesados(entorno["raiz"]) if h["tipo"] == dc.TIPO and h["resultado"]["estado"] == "rechazado"]
+    assert "ya está pagada" in rechazado["resultado"]["detalle"][0]
+    assert "ren0000000000002" not in _lista(entorno["raiz"])
+    # Sin pago: una versión la reemplaza; otra versión distinta de la misma rendición ya no puede
+    _pago(entorno["raiz"], anula=True)
+    dc.atender_pagos(entorno["raiz"])
+    _version_nueva(entorno)
+    assert dc.atender(entorno["raiz"], entorno["raices"])["aplicados"] == 1
+    _version_nueva(entorno, rid="ren0000000000003")
+    assert dc.atender(entorno["raiz"], entorno["raices"])["rechazados"] == 1
+
+
+def test_completar_copias_de_las_rendiciones_anteriores_desde_la_carpeta_del_cc(entorno):
+    _rendicion_publicada(entorno)
+    # Una rendición de antes de las copias: sin «copia» en su documento
+    pub = intercambio.leer_publicacion(entorno["raiz"], dc.PUBLICACION_RENDICIONES)["datos"]
+    del pub["rendiciones"][0]["documentos"][0]["copia"]
+    intercambio.publicar(entorno["raiz"], dc.PUBLICACION_RENDICIONES, "procesador", pub)
+    import shutil
+    shutil.rmtree(entorno["raiz"] / "publicado" / "rendiciones")
+    assert dc.completar_copias(entorno["raiz"], entorno["raices"]) == 1
+    [doc] = _ren(entorno["raiz"])["documentos"]
+    assert (entorno["raiz"] / "publicado" / doc["copia"]).read_bytes() == b"\xff\xd8 foto 1"
+    assert dc.completar_copias(entorno["raiz"], entorno["raices"]) == 0          # idempotente
+
+
+def test_completar_copias_deja_las_pagadas_como_estan(entorno):
+    _rendicion_publicada(entorno)
+    _pago(entorno["raiz"])
+    dc.atender_pagos(entorno["raiz"])
+    pub = intercambio.leer_publicacion(entorno["raiz"], dc.PUBLICACION_RENDICIONES)["datos"]
+    del pub["rendiciones"][0]["documentos"][0]["copia"]
+    intercambio.publicar(entorno["raiz"], dc.PUBLICACION_RENDICIONES, "procesador", pub)
+    assert dc.completar_copias(entorno["raiz"], entorno["raices"]) == 0

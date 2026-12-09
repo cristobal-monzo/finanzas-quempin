@@ -71,3 +71,21 @@ def test_rendiciones_publicadas_lee_el_intercambio(tmp_path, monkeypatch):
     assert driver.rendiciones_publicadas() == RENDICIONES
     monkeypatch.setattr(driver.acc, "_modulo_hermano_fresco", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("sin intercambio")))
     assert driver.rendiciones_publicadas() == []
+
+
+def test_una_rendicion_reemplazada_no_se_usa_para_registrar(tmp_path, monkeypatch):
+    """2026-12-09: la versión corregida manda; los datos de la anterior (reemplazada) no deben registrarse."""
+    raiz = tmp_path / "Intercambio"
+    (raiz / "publicado").mkdir(parents=True)
+    nueva = dict(RENDICIONES[0], id="nueva-id-0001", numero="R-NUEVA")
+    vieja = dict(RENDICIONES[0], id="vieja-id-0001", numero="R-VIEJA", reemplazada={"id": "nueva-id-0001", "fecha": "2026-12-10T09:00:00-03:00"})
+    (raiz / "publicado" / "rendiciones.json").write_text(json.dumps({"datos": {"rendiciones": [nueva, vieja]}}), encoding="utf-8")
+
+    class _Ctx:
+        def __enter__(self):
+            return type("U", (), {"ubicar_intercambio": staticmethod(lambda *a, **k: raiz)})()
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(driver.acc, "_modulo_hermano_fresco", lambda *a, **k: _Ctx())
+    assert [r["numero"] for r in driver.rendiciones_publicadas()] == ["R-NUEVA"]

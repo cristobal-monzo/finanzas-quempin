@@ -125,7 +125,9 @@ def rendiciones_publicadas():
         with acc._modulo_hermano_fresco(acc.RAIZ_MODULO.parent / "Sistema Intercambio", "ubicacion") as ubicacion:
             raiz = ubicacion.ubicar_intercambio(acc.RAIZ_MODULO)
         with open(Path(raiz) / "publicado" / "rendiciones.json", encoding="utf-8") as f:
-            return ((json.load(f).get("datos") or {}).get("rendiciones")) or []
+            lista = ((json.load(f).get("datos") or {}).get("rendiciones")) or []
+        # Una rendición reemplazada por una versión corregida (2026-12-09) ya no vale: sus datos son los de la nueva
+        return [r for r in lista if not r.get("reemplazada")]
     except (Exception, SystemExit):
         return []
 

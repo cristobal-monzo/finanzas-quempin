@@ -494,10 +494,12 @@ def paso_documentos_cc(raiz: Path, previo, forzar):
     raices = _raices_facturas()
     r = documentos_cc.atender(raiz, raices)
     pagos = documentos_cc.atender_pagos(raiz)      # después de los documentos: una rendición recién llegada ya está publicada
+    copiadas = documentos_cc.completar_copias(raiz, raices)      # las anteriores a las copias, desde la carpeta del CC
     carpetas = documentos_cc.publicar_carpetas(raiz, {p: b for p, b in raices.items() if b.is_dir()})
     detalle = (f"{r['archivos']} archivo(s) de {r['aplicados']} envío(s) a Facturas y Boletas; "
                f"{r['esperan']} esperan; {r['rechazados']} rechazado(s); "
                + ", ".join(f"{n} carpetas {p}" for p, n in carpetas.items())
+               + (f"; {copiadas} copia(s) de rendiciones antiguas" if copiadas else "")
                + (f"; pagos de rendiciones: {pagos['aplicados']} aplicado(s), {pagos['esperan']} esperan, {pagos['rechazados']} rechazado(s)"
                   if any(pagos.values()) else ""))
     return detalle, None

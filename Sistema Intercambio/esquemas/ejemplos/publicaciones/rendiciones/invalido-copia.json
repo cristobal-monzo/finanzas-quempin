@@ -1,0 +1,16 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "procesador",
+  "generado": "2026-12-10T09:00:00-03:00",
+  "datos": {
+    "rendiciones": [
+      {
+        "id": "b2c3d4e5f6a7b8c9", "numero": "R-1", "tipo": "caja", "total": 1000, "cantidad": 1,
+        "documentos": [
+          {"pais": "CL", "carpeta": "280. Obra", "archivo": "a.jpg", "mensaje": "m", "copia": "../fuera/a.jpg",
+           "n": 1, "tipo": "Boleta", "numero": "1", "fecha": "14-10-2026", "valor": 1000}
+        ]
+      }
+    ]
+  }
+}

@@ -54,6 +54,15 @@
         "unidad": { "type": "string", "maxLength": 120 },
         "total": { "type": "integer", "minimum": 0 },
         "cantidad": { "type": "integer", "minimum": 1 },
+        "reemplaza": {
+          "type": "object",
+          "description": "Desde el 2026-12-09: esta rendición es la versión corregida de otra que aún no se pagaba (Portal: «Editar» en el registro). El procesador marca la anterior como 'reemplazada'; si ya estaba pagada, rechaza el mensaje. Va en todos los mensajes de la rendición.",
+          "properties": {
+            "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{6,64}$" },
+            "numero": { "type": "string", "minLength": 1, "maxLength": 60 }
+          },
+          "required": ["id", "numero"]
+        },
         "pdf": {
           "type": "object",
           "description": "Desde el 2026-11-18: el PDF de la rendición (resumen y una página por documento), que va adjunto en el correo. Viaja en buzon/adjuntos/<id>/ de uno solo de los mensajes de la rendición y no se copia a la carpeta del proyecto.",

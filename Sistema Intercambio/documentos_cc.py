@@ -157,6 +157,12 @@ def atender(raiz: Path, raices: dict[str, Path], ahora: datetime | None = None) 
             if ajenos:
                 rechazar("la rendición nombra documentos que no vienen en el envío: " + ", ".join(ajenos[:3]))
                 continue
+        reemplaza = (m.get("rendicion") or {}).get("reemplaza")
+        if reemplaza:
+            motivo = _no_se_puede_reemplazar(raiz, reemplaza, m["rendicion"]["id"])
+            if motivo:
+                rechazar(motivo)
+                continue
         base = raices.get(m["pais"])
         if base is None or not Path(base).is_dir():
             r["esperan"] += 1      # el sitio del Centro de Costos no está sincronizado en este equipo
@@ -196,7 +202,8 @@ def atender(raiz: Path, raices: dict[str, Path], ahora: datetime | None = None) 
             # foto, como con cualquier documento) y el detalle lo dice.
             try:
                 ruta_pdf = guardar_pdf(raiz, m, adjuntos) if pdf else None
-                publicar_rendicion(raiz, m, carpeta.name, guardados, ruta_pdf)
+                copias = guardar_copias(raiz, m, adjuntos)
+                publicar_rendicion(raiz, m, carpeta.name, guardados, ruta_pdf, copias)
             except (OSError, ValueError, intercambio.PublicacionInvalida) as e:
                 detalle.append(f"rendiciones.json no se actualizó: {e}")
         intercambio.archivar(raiz, m, "aplicado", detalle,
@@ -214,14 +221,85 @@ def guardar_pdf(raiz: Path, mensaje: dict, adjuntos: Path) -> str:
     """Deja el PDF de la rendición en publicado/rendiciones/<N°>.pdf (va adjunto en el correo y el Portal lo abre desde
     el registro). Devuelve su ruta relativa a publicado/."""
     ren = mensaje["rendicion"]
-    nombre = re.sub(r"[^\w\- ]+", "_", ren.get("numero") or ren["id"]).strip(" _")[:80] or ren["id"]
+    nombre = _nombre_rendicion(ren)
     carpeta = raiz / intercambio.CARPETA_PUBLICADO / CARPETA_PDF_RENDICIONES
     carpeta.mkdir(parents=True, exist_ok=True)
     _copiar(adjuntos / ren["pdf"]["nombre"], carpeta / f"{nombre}.pdf", ren["pdf"]["sha256"])
     return f"{CARPETA_PDF_RENDICIONES}/{nombre}.pdf"
 
 
-def publicar_rendicion(raiz: Path, mensaje: dict, carpeta: str, guardados: list[dict], pdf: str | None = None) -> None:
+def _nombre_rendicion(ren: dict) -> str:
+    return re.sub(r"[^\w\- ]+", "_", ren.get("numero") or ren["id"]).strip(" _")[:80] or ren["id"]
+
+
+def guardar_copias(raiz: Path, mensaje: dict, adjuntos: Path) -> dict[str, str]:
+    """Deja una copia de cada documento de la rendición en publicado/rendiciones/<N°>/ (2026-12-09): después de procesar
+    el mensaje los adjuntos se borran y el Portal no ve las carpetas del Centro de Costos; sin estas copias no podría
+    abrir la rendición para corregirla. Devuelve {nombre del archivo en el envío (_clave): ruta relativa a publicado/}."""
+    ren = mensaje["rendicion"]
+    carpeta = raiz / intercambio.CARPETA_PUBLICADO / CARPETA_PDF_RENDICIONES / _nombre_rendicion(ren)
+    copias = {}
+    for a in mensaje["archivos"]:
+        origen = adjuntos / a["nombre"]
+        if not origen.is_file():
+            continue
+        carpeta.mkdir(parents=True, exist_ok=True)
+        destino = carpeta / a["nombre"]
+        if not destino.exists():
+            _copiar(origen, destino, a["sha256"])
+        copias[_clave(a["nombre"])] = f"{CARPETA_PDF_RENDICIONES}/{carpeta.name}/{a['nombre']}"
+    return copias
+
+
+def completar_copias(raiz: Path, raices: dict[str, Path]) -> int:
+    """Las rendiciones anteriores a las copias (2026-12-09) se copian desde la carpeta del Centro de Costos donde quedó
+    cada archivo, para poder corregirlas. Solo las que no se pagaron ni se reemplazaron. Devuelve cuántos archivos copió."""
+    previo = intercambio.leer_publicacion(raiz, PUBLICACION_RENDICIONES)
+    lista = list(((previo or {}).get("datos") or {}).get("rendiciones") or [])
+    copiados = 0
+    for ren in lista:
+        if "pago" in ren or "reemplazada" in ren:
+            continue
+        for doc in ren.get("documentos") or []:
+            if doc.get("copia"):
+                continue
+            base = raices.get(doc.get("pais"))
+            origen = Path(base) / doc["carpeta"] / doc["archivo"] if base else None
+            if origen is None or not origen.is_file():
+                continue
+            carpeta = raiz / intercambio.CARPETA_PUBLICADO / CARPETA_PDF_RENDICIONES / _nombre_rendicion(ren)
+            carpeta.mkdir(parents=True, exist_ok=True)
+            destino = carpeta / doc["archivo"]
+            try:
+                if not destino.exists():
+                    shutil.copyfile(origen, destino)
+            except OSError:
+                continue
+            doc["copia"] = f"{CARPETA_PDF_RENDICIONES}/{carpeta.name}/{doc['archivo']}"
+            copiados += 1
+    if copiados:
+        intercambio.publicar(raiz, PUBLICACION_RENDICIONES, "procesador", {"rendiciones": lista[:MAX_RENDICIONES]})
+    return copiados
+
+
+def _no_se_puede_reemplazar(raiz: Path, reemplaza: dict, id_nueva: str) -> str:
+    """El motivo por el que la rendición que se corrige no se puede reemplazar ('' si se puede): ya está pagada, o ya la
+    reemplazó otra versión (distinta de esta)."""
+    previo = intercambio.leer_publicacion(raiz, PUBLICACION_RENDICIONES)
+    lista = ((previo or {}).get("datos") or {}).get("rendiciones") or []
+    vieja = next((x for x in lista if x.get("id") == reemplaza["id"]), None)
+    if vieja is None:
+        return ""      # no está en el registro (por ejemplo, anterior al registro): se acepta como una rendición nueva
+    if "pago" in vieja:
+        return f"la rendición {vieja.get('numero')} que se corrige ya está pagada: no se puede reemplazar"
+    por = (vieja.get("reemplazada") or {}).get("id")
+    if por and por != id_nueva:
+        return f"la rendición {vieja.get('numero')} que se corrige ya fue reemplazada por otra versión"
+    return ""
+
+
+def publicar_rendicion(raiz: Path, mensaje: dict, carpeta: str, guardados: list[dict], pdf: str | None = None,
+                       copias: dict[str, str] | None = None) -> None:
     """Agrega a rendiciones.json los documentos de un documento-cc con «rendicion», con el nombre con que quedó
     cada uno en la carpeta. Idempotente: un archivo de la carpeta ya publicado no se repite (un reenvío trae los
     mismos archivos, que el paso anterior informa como repetidos con su nombre en la carpeta)."""
@@ -240,13 +318,27 @@ def publicar_rendicion(raiz: Path, mensaje: dict, carpeta: str, guardados: list[
         lista.append(entrada)
     if pdf:
         entrada["pdf"] = pdf
+    reemplaza = ren.get("reemplaza")
+    if reemplaza and reemplaza["id"] != ren["id"]:
+        entrada["reemplaza"] = {"id": reemplaza["id"], "numero": reemplaza["numero"]}
+        vieja = next((x for x in lista if x.get("id") == reemplaza["id"]), None)
+        if vieja is not None and "pago" not in vieja and "reemplazada" not in vieja:
+            vieja["reemplazada"] = {"id": ren["id"], "numero": ren["numero"], "fecha": intercambio.ahora_iso()}
+    copias = copias or {}
     guardado = {_clave(g["nombre"]): g for g in guardados}
-    ya = {(d.get("pais"), _clave(d.get("carpeta", "")), _clave(d.get("archivo", ""))) for d in entrada["documentos"]}
+    ya = {(d.get("pais"), _clave(d.get("carpeta", "")), _clave(d.get("archivo", ""))): d for d in entrada["documentos"]}
     for doc in ren["documentos"]:
         g = guardado.get(_clave(doc["archivo"]))
-        if g is None or (mensaje["pais"], _clave(carpeta), _clave(g["guardado"])) in ya:
+        if g is None:
+            continue
+        existente = ya.get((mensaje["pais"], _clave(carpeta), _clave(g["guardado"])))
+        if existente is not None:
+            if copias.get(_clave(doc["archivo"])) and not existente.get("copia"):
+                existente["copia"] = copias[_clave(doc["archivo"])]
             continue
         nuevo = {"pais": mensaje["pais"], "carpeta": carpeta, "archivo": g["guardado"], "mensaje": mensaje["id"]}
+        if copias.get(_clave(doc["archivo"])):
+            nuevo["copia"] = copias[_clave(doc["archivo"])]
         if g.get("repetido"):
             nuevo["repetido"] = True
         nuevo.update({c: doc[c] for c in ("n", "tipo", "numero", "fecha", "proveedor", "rut", "detalle", "valor") if c in doc})

@@ -85,7 +85,7 @@ ejecutivo, con el monto total, el período (del documento más antiguo al más r
 ## El pago de una rendición (2026-12-09)
 
 Pedido del usuario: registrar formalmente el pago de las rendiciones, y poder editar las que aún no se pagan. Decidió que
-**solo los revisores** registran el pago y que editar = **corregir y reenviar como versión nueva** (fase 2, pendiente).
+**solo los revisores** registran el pago y que editar = **corregir y reenviar como versión nueva** (ver «Editar»).
 
 - **Quién**: `revisoresRendiciones` del registro (hoy `["NB"]`) = `documentos_cc.REVISORES_PAGO`; lo compara
   `test_los_revisores_del_portal_son_los_que_el_procesador_acepta`. El Portal solo esconde los botones: quien manda es el
@@ -96,6 +96,29 @@ Pedido del usuario: registrar formalmente el pago de las rendiciones, y poder ed
   El procesador (`documentos_cc.atender_pagos`) anota `pago {fecha, referencia, usuario, registrado}` en `rendiciones.json`.
   Mientras llega se ve «Pago en camino» (`rd.pagosPend`); después, «Pagada» con su fecha.
 - **Anular**: «Anular pago» (`anula: true`) quita el pago por si el revisor se equivocó. Pagar dos veces deja el primer pago.
+
+### Editar una rendición que aún no se paga
+
+«Editar» aparece en cada fila del registro (a cualquiera que pueda escribir) mientras la rendición no esté pagada, ni con
+un pago en camino, ni reemplazada, y tenga la copia de cada documento (`rdPuedeEditar`).
+
+- **Las fotos**: tras procesar un envío, los adjuntos se borran y las fotos quedan solo en la carpeta del proyecto del Centro
+  de Costos, que el Portal no ve. Por eso el procesador deja una copia de cada documento en
+  `publicado/rendiciones/<N°>/` (`documentos_cc.guardar_copias`, campo `copia` de cada documento) y, para las rendiciones
+  anteriores, las copia desde la carpeta del Centro de Costos (`completar_copias`, una vez por archivo). Es una copia más de
+  documentos que ya viven en esa biblioteca. No se borran al pagar.
+- **Cómo**: `rdEditar` baja esas copias (`rdBajarPublicado`: carpeta o SharePoint), arma el borrador con los datos ya
+  revisados (`soloImagen`: no se vuelve a leer, solo se arma la imagen) y marca `cab.reemplaza = {id, numero}`. Aparece la
+  franja «Corrigiendo la rendición …» con «Cancelar la corrección». Se corrige y se envía como cualquier rendición: número
+  nuevo, PDF nuevo y el mismo correo con el aviso «Rendición corregida … reemplaza a la rendición R-…» (asunto y cuerpo
+  también en `rdCorreoArmar`).
+- **El procesador** (`documentos_cc.publicar_rendicion`): la nueva lleva `reemplaza` y la anterior queda con `reemplazada`
+  (se ve «Reemplazada» y ya no se edita ni se paga). Si la anterior ya está pagada, o ya la reemplazó otra versión, rechaza
+  el envío (`_no_se_puede_reemplazar`): carrera entre un pago y una edición.
+- **Centro de Costos**: `/Registro_Centro_de_Costos` ignora las rendiciones `reemplazada` (`rendiciones_publicadas` del
+  `driver.py`). Un documento que se quitó en la versión corregida **sigue en la carpeta del proyecto**, ahora sin datos de
+  rendición: hay que borrarlo a mano. Si la rendición anterior ya se había registrado en el Excel del Centro de Costos, la
+  corrección no cambia ese registro: se corrige allá a mano.
 
 ## Datos en naranjo y varias boletas en una foto (2026-11-24)
 

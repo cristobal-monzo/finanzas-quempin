@@ -157,7 +157,8 @@ def test_rendiciones_de_la_foto_al_pdf_y_al_centro_de_costos(navegador, sitio, t
     otros = [dict(r, unidad="Obras <norte> & \"sur\"", deudor="  Ana   O'Brien "),
              dict(r, documentos=r["documentos"][:1], cantidad=2),                              # llegó uno de dos
              dict(r, documentos=[dict(d, fecha="") for d in r["documentos"]], periodo="Octubre 2026"),
-             dict(r, tipo="vale", numero="", documentos=[dict(d, carpeta="A") for d in r["documentos"]])]
+             dict(r, tipo="vale", numero="", documentos=[dict(d, carpeta="A") for d in r["documentos"]]),
+             dict(r, reemplaza={"id": "otra-id-00001", "numero": "R-<20261101> & Cía"})]            # una versión corregida
     _rd_correo_igual(pagina, [r] + otros)
     # El registro de rendiciones del Portal la muestra con su correo
     pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": json.loads((raiz / "publicado" / "rendiciones.json").read_text(encoding="utf-8"))})
@@ -339,5 +340,107 @@ def test_rendiciones_un_revisor_registra_el_pago_y_otro_usuario_no_ve_el_boton(n
     pagina.locator("#rdEnvios li .sc-pill", has_text="Pagada").wait_for()
     assert pagina.locator("#rdEnvios .sc-pill", has_text="Pago en camino").count() == 0
     assert pagina.locator("#rdEnvios .rd-pagar").inner_text() == "Anular pago"
+    assert not errores
+    pagina.context.close()
+
+
+# ── Editar una rendición que aún no se paga (2026-12-09): versión corregida que reemplaza a la anterior ─────────────────
+
+JS_ESCRIBIR_BYTES = """async ({ruta, datos}) => {
+    const raiz = await navigator.storage.getDirectory();
+    const bib = await raiz.getDirectoryHandle('Formulación de proyectos - Documentos', { create: true });
+    let d = await (await bib.getDirectoryHandle('.HERRAMIENTAS FORMULACIÓN', { create: true })).getDirectoryHandle('Intercambio', { create: true });
+    const partes = ruta.split('/');
+    for (const p of partes.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+    const w = await (await d.getFileHandle(partes[partes.length - 1], { create: true })).createWritable();
+    await w.write(new Uint8Array(datos));
+    await w.close();
+}"""
+
+
+def test_rendiciones_editar_una_no_pagada_la_reenvia_como_version_nueva(navegador, sitio, tmp_path):
+    import subprocess
+    import sys
+
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/centro-costos-carpetas.json": _sobre("procesador", {"paises": {
+        "CL": [{"nombre": "280. Obra de ejemplo", "req": "280", "documentos": 12}], "PE": []}})})
+    publicada = _rd_publicada()
+    ren = publicada["datos"]["rendiciones"][0]
+    copia = "rendiciones/R-20261118-1000-NB/R-20261118-1000-NB - 1 Factura 4512.png"
+    ren["documentos"][0]["copia"] = copia
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": publicada})
+    pagina.evaluate(JS_ESCRIBIR_BYTES, {"ruta": "publicado/" + copia, "datos": list(PNG_ROJO)})
+    _rd_librerias(pagina)
+    _menu(pagina, "Rendiciones")
+    boton = pagina.locator("#rdEnvios .rd-editar")
+    boton.wait_for()
+    boton.click()
+    pagina.locator("#rdEditando").wait_for(state="visible")
+    assert "R-20261118-1000-NB" in pagina.locator("#rdEditandoTxt").inner_text()
+    pagina.wait_for_function("() => document.querySelectorAll('#rdFilas > tr').length === 1")
+    fila = pagina.locator("#rdFilas > tr").first
+    assert fila.locator('[data-campo="valor"]').input_value() == "40.000" and fila.locator('[data-campo="numero"]').input_value() == "4512"
+    assert fila.locator('[data-campo="proyecto"]').input_value() == "280. Obra de ejemplo"
+    assert pagina.locator("#rdDeudor").input_value() == "Persona de Ejemplo"
+    pagina.wait_for_function("() => rd.docs.length === 1 && rd.docs.every((d) => d.estado === 'listo' && d.paginas.length)")
+
+    fila.locator('[data-campo="valor"]').fill("45.000")
+    fila.locator('[data-campo="valor"]').press("Tab")
+    pagina.locator("#rdEnviar").click()
+    dlg = pagina.locator("#dlgRdCorreo")
+    dlg.wait_for(state="visible")
+    assert "corregida" in pagina.locator("#rdCorreoAsunto").inner_text()
+    assert "reemplaza a la rendición R-20261118-1000-NB" in pagina.frame_locator("#rdCorreoCuerpo").locator("body").inner_text()
+    dlg.get_by_role("button", name="Enviar", exact=True).click()
+    pagina.locator("#rdEnviar", has_text="Rendición enviada").wait_for()
+    leido = pagina.evaluate(JS_LEER_BUZON)
+    [(nombre, texto_msg)] = list(leido["mensajes"].items())
+    msg = json.loads(texto_msg)
+    assert msg["rendicion"]["total"] == 45000 and msg["rendicion"]["reemplaza"] == {"id": "a1b2c3d4e5f6a7b8", "numero": "R-20261118-1000-NB"}
+
+    # El procesador real: la nueva reemplaza a la anterior, deja copias, y el Portal marca la vieja «Reemplazada»
+    raiz = tmp_path / "Intercambio"
+    (raiz / "buzon").mkdir(parents=True)
+    (raiz / "publicado").mkdir()
+    (raiz / "buzon" / nombre).write_text(texto_msg, encoding="utf-8")
+    for ruta, datos in leido["adjuntos"].items():
+        destino = raiz / "buzon" / "adjuntos" / ruta
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(bytes(datos))
+    (raiz / "publicado" / "rendiciones.json").write_text(json.dumps(publicada), encoding="utf-8")
+    chile = tmp_path / "Facturas y Boletas" / "Chile"
+    (chile / "280. Obra de ejemplo").mkdir(parents=True)
+    salida = subprocess.run([sys.executable, "-c", "import json, sys, documentos_cc, intercambio; from pathlib import Path; "
+                             "intercambio.asegurar_carpeta(Path(sys.argv[1])); "
+                             "print(json.dumps(documentos_cc.atender(Path(sys.argv[1]), {'CL': Path(sys.argv[2])})))", str(raiz), str(chile)],
+                            cwd=RAIZ / "Sistema Intercambio", capture_output=True, text=True, check=True).stdout
+    assert json.loads(salida)["aplicados"] == 1
+    publicado = json.loads((raiz / "publicado" / "rendiciones.json").read_text(encoding="utf-8"))
+    por_id = {r["id"]: r for r in publicado["datos"]["rendiciones"]}
+    assert por_id["a1b2c3d4e5f6a7b8"]["reemplazada"]["numero"] == msg["rendicion"]["numero"]
+    nueva = por_id[msg["rendicion"]["id"]]
+    assert nueva["reemplaza"]["numero"] == "R-20261118-1000-NB" and nueva["documentos"][0]["copia"].startswith("rendiciones/")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": publicado})
+    _menu(pagina, "Rendiciones")
+    pagina.locator("#rdEnvios .sc-pill", has_text="Reemplazada").wait_for()
+    assert "Corrige a R-20261118-1000-NB" in pagina.locator("#rdEnvios").inner_text()
+    assert not errores
+    pagina.context.close()
+
+
+def test_rendiciones_pagada_no_se_edita(navegador, sitio):
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="NB")
+    publicada = _rd_publicada()
+    ren = publicada["datos"]["rendiciones"][0]
+    ren["documentos"][0]["copia"] = "rendiciones/R-20261118-1000-NB/a.png"
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": publicada})
+    _menu(pagina, "Rendiciones")
+    pagina.locator("#rdEnvios .rd-editar").wait_for()          # sin pago: se puede editar
+    ren["pago"] = {"fecha": "2026-12-09", "usuario": "NB", "registrado": "2026-12-09T15:05:00-03:00"}
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": publicada})
+    _menu(pagina, "Rendiciones")
+    pagina.locator("#rdEnvios .sc-pill", has_text="Pagada").wait_for()
+    assert pagina.locator("#rdEnvios .rd-editar").count() == 0
     assert not errores
     pagina.context.close()

@@ -144,6 +144,7 @@ $('#rdPdf').addEventListener('click', rdGenerarPdf);
 $('#rdEnviar').addEventListener('click', rdEnviar);
 $('#dlgRdCorreo').addEventListener('close', rdCerrarCorreo);
 $('#dlgRdPago').addEventListener('close', rdCerrarPago);
+$('#rdEditandoCancelar').addEventListener('click', rdCancelarCorreccion);
 $('#rdCorreoPdf').addEventListener('click', rdVerPdfCorreo);
 $('#rdNueva').addEventListener('click', rdNueva);
 $('#rdLector').addEventListener('click', rdAbrirLector);

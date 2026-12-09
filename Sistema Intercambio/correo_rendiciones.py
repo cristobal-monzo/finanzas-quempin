@@ -136,7 +136,10 @@ def armar(ren: dict) -> tuple[str, str]:
     """El asunto y el cuerpo HTML del correo de una rendición (siempre va con su PDF adjunto)."""
     e = html.escape
     nombre, total = persona(ren), pesos(ren.get("total"))
-    asunto = f"Rendición de gastos {ren.get('numero', '')} · {nombre} · {total}"
+    anterior = (ren.get("reemplaza") or {}).get("numero")
+    asunto = f"Rendición de gastos {'corregida ' if anterior else ''}{ren.get('numero', '')} · {nombre} · {total}"
+    corrige = (f'<p style="margin:0 0 12px 0;color:{NARANJO}"><b>Rendición corregida:</b> reemplaza a la rendición '
+               f'{e(str(anterior))}, que queda sin efecto.</p>') if anterior else ""
     llegaron, cantidad = len(ren.get("documentos") or []), int(ren.get("cantidad") or 0)
     filas = [
         ("Persona", e(nombre)),
@@ -165,7 +168,7 @@ def armar(ren: dict) -> tuple[str, str]:
   </div>
   <p style="margin:0 0 12px 0">Correo automático generado para la rendición de gastos de <b>{e(nombre)}</b>
     por un monto total de <b>{e(total)}</b>. Los gastos corresponden al período {e(texto_periodo(ren))}
-    (documento más antiguo y más reciente de la rendición).</p>
+    (documento más antiguo y más reciente de la rendición).</p>{corrige}
   <table style="border-collapse:collapse;font-size:14px">{tabla}</table>{falta}
   <p style="margin:12px 0 0 0">Se adjunta el PDF de la rendición para su revisión: el resumen y una página con la imagen de
     cada documento.</p>

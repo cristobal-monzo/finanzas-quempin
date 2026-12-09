@@ -32,6 +32,22 @@
             },
             "required": ["fecha", "estado"]
           },
+          "reemplaza": {
+            "type": "object",
+            "description": "Desde el 2026-12-09: esta rendición es la versión corregida de otra (la anterior queda 'reemplazada').",
+            "properties": { "id": { "type": "string", "minLength": 1 }, "numero": { "type": "string", "minLength": 1 } },
+            "required": ["id", "numero"]
+          },
+          "reemplazada": {
+            "type": "object",
+            "description": "Desde el 2026-12-09: una versión corregida la reemplazó; ya no cuenta ni se puede editar ni pagar.",
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "description": "El id de la rendición nueva" },
+              "numero": { "type": "string", "minLength": 1 },
+              "fecha": { "type": "string", "minLength": 1 }
+            },
+            "required": ["id", "fecha"]
+          },
           "pago": {
             "type": "object",
             "description": "Desde el 2026-12-09: el pago de la rendición, registrado por un revisor desde el Portal (mensaje pago-rendicion). Sin esta clave, aún no se paga y se puede editar.",
@@ -51,6 +67,7 @@
                 "pais": { "enum": ["CL", "PE"] },
                 "carpeta": { "type": "string", "minLength": 1 },
                 "archivo": { "type": "string", "minLength": 1, "description": "El nombre con que quedó en la carpeta (puede llevar « (2)» si el nombre estaba ocupado)" },
+                "copia": { "type": "string", "pattern": "^rendiciones/[^/]+/[^/]+$", "description": "Desde el 2026-12-09: una copia del archivo original en publicado/ (relativa a publicado/), para que el Portal pueda abrir la rendición y corregirla" },
                 "repetido": { "type": "boolean", "description": "true: ya estaba en la carpeta con ese contenido; no se copió otra vez" },
                 "mensaje": { "type": "string" },
                 "n": { "type": "integer", "minimum": 1 },
