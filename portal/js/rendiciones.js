@@ -521,12 +521,29 @@ function rdEncolar(d) {
 }
 
 // ---- Agregar, quitar y guardar en este navegador -------------------------------------------------------------
-function rdCabNueva() {
+// El N° de la rendición se genera solo: R-AAAAMMDD-HHMM-<usuario> (pedido del usuario, 2026-12-09: «generar el código
+// automático»). Se renueva al subir el primer documento, con «Generar» y si la casilla queda vacía; escrito a mano, se respeta.
+function rdNumeroNuevo() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
+  return 'R-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + (estado.usuario ? '-' + estado.usuario : '');
+}
+function rdNumeroGenerar() {
+  if (!rd.cab) return;
+  rd.cab.numero = rdNumeroNuevo();
+  rd.cab.numeroAMano = false;
+  const c = $('#rdNumero');
+  if (c) c.value = rd.cab.numero;
+  rdGuardar();
+}
+// Antes del PDF y del envío: nunca sale una rendición sin N°
+function rdNumeroAsegurar() {
+  if (rd.cab && !texto(rd.cab.numero)) rdNumeroGenerar();
+}
+function rdCabNueva() {
   return {
     tipo: 'recuperacion', deudor: texto(leer(RD_CLAVE_DEUDOR, '')) || rdNombreUsuario(), periodo: '', periodoAMano: false, unidad: RD_UNIDAD,
-    numero: 'R-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + (estado.usuario ? '-' + estado.usuario : ''),
+    numero: rdNumeroNuevo(), numeroAMano: false,
     valeMonto: null, valeFecha: '', ultimoProyecto: '', enviada: null, pdf: false
   };
 }
@@ -536,6 +553,8 @@ async function rdAgregar(lista) {
   if (!rd.recuperado) rd.recuperado = rdRecuperar();
   await rd.recuperado;
   if (!rd.cab) rd.cab = rdCabNueva();
+  // El primer documento fija la fecha del N° (un borrador vacío pudo abrirse días antes), salvo uno escrito a mano o una corrección
+  if (!rd.docs.length && !rd.cab.numeroAMano && !rd.cab.reemplaza && archivos.length) rdNumeroGenerar();
   const malos = [];
   archivos.forEach((f) => {
     const esPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
@@ -887,6 +906,7 @@ async function rdEnviar() {
   if (rdNoSe()) return;      // solo lectura (js/resumen.js), salvo por SharePoint
   if (rd.enviando || !rd.docs.length || rd.cab.enviada) return;
   if (rd.docs.some((d) => d.estado === 'leyendo' || d.estado === 'pendiente')) return;
+  rdNumeroAsegurar();
   const faltan = rdFaltantes();
   if (faltan.length) {
     faltan.forEach(({ d, f }) => { d.marcar = f; rdPintarFila(d); });
@@ -1134,6 +1154,7 @@ async function rdLogo() {
 // op.datos: no lo descarga; devuelve {nombre, datos} para enviarlo con la rendición (va adjunto en el correo)
 async function rdGenerarPdf(op = {}) {
   if (rd.haciendoPdf || !rd.docs.length) return null;
+  rdNumeroAsegurar();
   rd.haciendoPdf = true;
   rdPintarResumen();
   try {
@@ -1441,8 +1462,8 @@ function rdCasilla(d, campo) {
       e.value = c.valor ? String(Math.round(c.valor)) : '';   // sin formato: numeros.js le pone los puntos al prepararla
       e.placeholder = '$';
     } else e.value = c[campo] || '';
-    if (campo === 'detalle') { e.setAttribute('list', 'rdDetalles'); e.maxLength = 40; }
-    if (campo === 'proyecto') { e.setAttribute('list', 'rdProyectos'); e.placeholder = 'Elige el proyecto'; }
+    if (campo === 'detalle') { rdCombo(e, rdComboDetalles); e.maxLength = 40; e.placeholder = 'Elige o escribe'; }
+    if (campo === 'proyecto') { rdCombo(e, rdComboProyectos); e.placeholder = 'Elige el proyecto'; e.title = c.proyecto || ''; }
     if (campo === 'rut') { e.className = 'rd-rut'; e.placeholder = 'RUT'; e.maxLength = 14; }
     if (campo === 'numero') { e.maxLength = 30; e.placeholder = 'N°'; }
     if (campo === 'proveedor') e.maxLength = 70;
@@ -1899,3 +1920,156 @@ async function rdGuardarLector(ev) {
   rdPintarCab();
   avisar('Listo: las fotos nuevas se leen con IA.');
 }
+
+// ---- Menús con la lista propia (2026-12-09, pedido del usuario: «los menús desplegables con buen formato») -----------
+/* La lista del sistema de un <datalist> no se puede pintar: salía gris, angosta (en la tabla cortaba el nombre del
+   proyecto: «Elige el proy») y distinta en cada navegador. rdCombo(casilla, fuente) le pone a una casilla de texto una
+   lista con la paleta del Portal: se abre al tocarla, al escribir o con ↓, filtra lo escrito (sin tildes; el proyecto también por su N°), se
+   maneja con ↑ ↓ Enter Esc y es más ancha que la casilla. Se puede seguir escribiendo algo que no está (el detalle, la
+   persona). Elegir = escribir el valor y disparar «input» y «change», así que la casilla sigue con sus mismos eventos.
+   Una sola lista para todas, en la capa superior (popover): no la corta la tabla ni el borde del diálogo. */
+const rdCbx = { lista: null, casilla: null, ops: [], activo: -1 };
+const rdComboProyectos = () => rdOpciones().lista.map((o) => ({ valor: o.carpeta, req: o.req || '', nota: o.nueva ? 'carpeta nueva' : '' }));
+const rdComboDetalles = () => RD_DETALLES.map((t) => ({ valor: t }));
+const rdComboPersonas = () => Object.values(RD_NOMBRES).map((t) => ({ valor: t }));
+function rdComboLista() {
+  if (rdCbx.lista) return rdCbx.lista;
+  const ul = crear('ul', 'rd-combo-lista sin-barra');
+  ul.id = 'rdComboLista';
+  ul.setAttribute('role', 'listbox');
+  if ('popover' in HTMLElement.prototype) ul.popover = 'manual'; else ul.hidden = true;
+  // Sin quitarle el foco a la casilla: el clic elige y la casilla sigue activa
+  ul.addEventListener('mousedown', (e) => e.preventDefault());
+  ul.addEventListener('click', (e) => {
+    const li = e.target.closest('[role="option"]');
+    if (li) rdComboElegir(+li.dataset.i);
+  });
+  rdCbx.lista = ul;
+  return ul;
+}
+function rdComboAbierta() {
+  const ul = rdCbx.lista;
+  return !!ul && (ul.popover ? ul.matches(':popover-open') : !ul.hidden);
+}
+function rdComboCerrar() {
+  const ul = rdCbx.lista;
+  if (!ul) return;
+  if (rdComboAbierta()) { if (ul.popover) ul.hidePopover(); else ul.hidden = true; }
+  if (rdCbx.casilla) { rdCbx.casilla.setAttribute('aria-expanded', 'false'); rdCbx.casilla.removeAttribute('aria-activedescendant'); }
+  rdCbx.casilla = null;
+  rdCbx.activo = -1;
+}
+// Lo que coincide con lo escrito: primero lo que empieza así. Con un valor ya elegido (o nada escrito), la lista entera.
+function rdComboFiltrar(todas, q) {
+  const n = norm(q).trim();
+  if (!n || todas.some((o) => norm(o.valor) === n)) return todas;
+  const empieza = [], contiene = [];
+  todas.forEach((o) => {
+    const v = norm(o.valor);
+    if (v.startsWith(n) || (o.req && norm(o.req).startsWith(n))) empieza.push(o);
+    else if (v.includes(n)) contiene.push(o);
+  });
+  return empieza.concat(contiene);
+}
+function rdComboPintar() {
+  const ul = rdComboLista();
+  const e = rdCbx.casilla;
+  ul.textContent = '';
+  const actual = norm(e.value).trim();
+  rdCbx.ops.forEach((o, i) => {
+    const li = crear('li', 'rd-combo-op');
+    li.id = 'rdComboOp' + i;
+    li.dataset.i = i;
+    li.setAttribute('role', 'option');
+    const elegido = norm(o.valor) === actual;
+    li.setAttribute('aria-selected', String(i === rdCbx.activo));
+    if (elegido) li.classList.add('elegido');
+    // «280. Obra de ejemplo»: el N° en negrita, como en el resto del Portal
+    const m = /^(\d+[A-Za-z]?)\.\s+(.*)$/.exec(o.valor);
+    if (m) li.append(crear('b', 'rd-combo-n', m[1]), crear('span', 'rd-combo-t', m[2]));
+    else li.append(crear('span', 'rd-combo-t', o.valor));
+    if (o.nota) li.append(crear('span', 'rd-combo-nota', o.nota));
+    ul.append(li);
+  });
+  if (!rdCbx.ops.length) ul.append(crear('li', 'rd-combo-vacio', 'Nada con «' + texto(e.value) + '»'));
+  if (rdCbx.activo >= 0) {
+    e.setAttribute('aria-activedescendant', 'rdComboOp' + rdCbx.activo);
+    const li = ul.children[rdCbx.activo];
+    if (li) li.scrollIntoView({ block: 'nearest' });
+  } else e.removeAttribute('aria-activedescendant');
+}
+// Debajo de la casilla (o encima si abajo no cabe), al menos 300 px de ancho y sin salirse de la pantalla
+function rdComboUbicar() {
+  const ul = rdCbx.lista, e = rdCbx.casilla;
+  if (!ul || !e) return;
+  const r = e.getBoundingClientRect();
+  if (!r.width) { rdComboCerrar(); return; }
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  const ancho = Math.min(Math.max(r.width, 300), vw - 16);
+  const abajo = vh - r.bottom - 12, arriba = r.top - 12;
+  const haciaArriba = abajo < 200 && arriba > abajo;
+  ul.style.width = ancho + 'px';
+  ul.style.left = Math.max(8, Math.min(r.left, vw - ancho - 8)) + 'px';
+  ul.style.maxHeight = Math.max(120, Math.min(320, haciaArriba ? arriba : abajo)) + 'px';
+  ul.style.top = haciaArriba ? '' : (r.bottom + 4) + 'px';
+  ul.style.bottom = haciaArriba ? (vh - r.top + 4) + 'px' : '';
+}
+function rdComboAbrir(e, fuente, todo) {
+  const ul = rdComboLista();
+  if (rdCbx.casilla && rdCbx.casilla !== e) rdComboCerrar();
+  rdCbx.casilla = e;
+  const todas = fuente();
+  rdCbx.ops = todo ? todas : rdComboFiltrar(todas, e.value);
+  const actual = norm(e.value).trim();
+  rdCbx.activo = todo ? rdCbx.ops.findIndex((o) => norm(o.valor) === actual) : (texto(e.value) && rdCbx.ops.length ? 0 : -1);
+  if (!rdCbx.ops.length && !texto(e.value)) { rdComboCerrar(); return; }
+  // Dentro de un diálogo, la lista va en el diálogo: un diálogo modal deja inerte todo lo de afuera, también un popover
+  const casa = e.closest('dialog') || document.body;
+  if (ul.parentElement !== casa) casa.append(ul);
+  e.setAttribute('aria-controls', ul.id);
+  e.setAttribute('aria-expanded', 'true');
+  rdComboPintar();
+  if (!rdComboAbierta()) { if (ul.popover) ul.showPopover(); else ul.hidden = false; }
+  rdComboUbicar();
+}
+function rdComboElegir(i) {
+  const e = rdCbx.casilla, o = rdCbx.ops[i];
+  if (!e || !o) return;
+  e.value = o.valor;
+  e.title = o.valor;
+  rdComboCerrar();
+  e.dispatchEvent(new Event('input', { bubbles: true }));
+  e.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function rdCombo(e, fuente) {
+  e.setAttribute('role', 'combobox');
+  e.setAttribute('aria-autocomplete', 'list');
+  e.setAttribute('aria-expanded', 'false');
+  e.autocomplete = 'off';
+  e.classList.add('rd-combo');
+  e.addEventListener('click', () => { if (!rdComboAbierta() || rdCbx.casilla !== e) rdComboAbrir(e, fuente, true); });
+  e.addEventListener('input', (ev) => { if (ev.isTrusted) rdComboAbrir(e, fuente, false); });
+  e.addEventListener('blur', () => { if (rdCbx.casilla === e) rdComboCerrar(); });
+  // En captura: el Enter elige antes que los otros oyentes de la casilla (p. ej. «Proyecto para todos» aplica con Enter)
+  e.addEventListener('keydown', (ev) => {
+    const abierta = rdComboAbierta() && rdCbx.casilla === e;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      if (!abierta) { rdComboAbrir(e, fuente, true); return; }
+      const n = rdCbx.ops.length;
+      if (!n) return;
+      rdCbx.activo = ev.key === 'ArrowDown' ? (rdCbx.activo + 1) % n : (rdCbx.activo <= 0 ? n - 1 : rdCbx.activo - 1);
+      rdComboPintar();
+    } else if (ev.key === 'Enter' && abierta && rdCbx.activo >= 0) {
+      ev.preventDefault();
+      rdComboElegir(rdCbx.activo);
+    } else if (ev.key === 'Escape' && abierta) {
+      ev.preventDefault();
+      ev.stopPropagation();      // cierra la lista, no el diálogo
+      rdComboCerrar();
+    } else if (ev.key === 'Tab' && abierta) rdComboCerrar();
+  }, true);
+}
+// La lista sigue a su casilla al desplazarse y se cierra si la casilla sale de la pantalla
+window.addEventListener('scroll', () => { if (rdComboAbierta()) rdComboUbicar(); }, true);
+window.addEventListener('resize', () => { if (rdComboAbierta()) rdComboUbicar(); });
