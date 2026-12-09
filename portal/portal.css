@@ -3729,6 +3729,9 @@ button.pn-fila:focus-visible { outline: 2px solid var(--brand-orange); outline-o
 .dlg .pn-det-estado { padding: 10px 12px; border-radius: 8px; background: var(--tinte); color: var(--tinte-texto); font-size: 15px; }
 .dlg .pn-det-estado.pn-ok { background: color-mix(in srgb, var(--estado-ok) 12%, transparent); color: var(--text-primary); }
 .dlg .pn-det-estado.pn-mal { background: color-mix(in srgb, var(--estado-bad) 12%, transparent); color: var(--estado-bad); }
+.pn-qr { margin: 0; display: inline-flex; flex-direction: column; align-items: center; gap: 4px; padding: 0 0 8px; background: #fff; color: #000; border-radius: 8px; }
+.pn-qr svg { width: 156px; height: 156px; display: block; }
+.pn-qr figcaption { font-weight: 900; font-size: 16px; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
 .pn-det-sec h3 { margin: 0 0 6px; font-size: 15px; font-weight: 900; }
 .pn-ficha { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 15px; }
 .pn-ficha dt { color: var(--text-secondary); }

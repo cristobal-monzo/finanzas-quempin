@@ -264,6 +264,7 @@ function pnDetalle(codigo) {
     sec.append(dl);
   } else sec.append(crear('p', 'pn-nada', 'La ficha no tiene más datos. Se completan en el Pañol.'));
   info.append(sec);
+  info.append(pnQr(i));
   // Su historial (los últimos 90 días que publica el Pañol)
   const movs = (d.movimientos || []).filter((m) => m.codigo === i.codigo);
   const h = crear('section', 'pn-det-sec');
@@ -282,6 +283,41 @@ function pnDetalle(codigo) {
   cuerpo.append(h);
   if (!dlg.open) dlg.showModal();
   cuerpo.scrollTop = 0;
+}
+
+// El QR del ítem (2026-12-09, pedido del usuario): el mismo que la etiqueta pegada en la caja. El Pañol lo arma así en
+// sus etiquetas (Pañol QUEMPIN/public/app.js, qrSvg): solo el código, alfanumérico, corrección H. Mismo dato y misma
+// corrección = la misma matriz de módulos; aquí se dibuja con createElementNS, en blanco con 4 módulos
+// de margen para que un celular lo lea también en modo oscuro.
+const PN_QR_MARGEN = 4;
+function pnQrSvg(codigo) {
+  if (!window.qrcode || !/^[HM]-\d{4,5}$/.test(codigo || '')) return null;
+  const q = window.qrcode(0, 'H');
+  q.addData(codigo, 'Alphanumeric');
+  q.make();
+  const n = q.getModuleCount(), lado = n + 2 * PN_QR_MARGEN, ns = 'http://www.w3.org/2000/svg';
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + PN_QR_MARGEN} ${y + PN_QR_MARGEN}h1v1h-1z`;
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${lado} ${lado}`);
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  const fondo = document.createElementNS(ns, 'rect');
+  fondo.setAttribute('width', lado); fondo.setAttribute('height', lado); fondo.setAttribute('fill', '#fff');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', d); path.setAttribute('fill', '#000');
+  svg.append(fondo, path);
+  return svg;
+}
+function pnQr(i) {
+  const sec = crear('section', 'pn-det-sec pn-qr-sec');
+  sec.append(crear('h3', '', 'Etiqueta QR'));
+  const svg = pnQrSvg(i.codigo);
+  if (!svg) { sec.append(crear('p', 'pn-nada', 'No se pudo dibujar el QR. Se imprime en el Pañol, pestaña Etiquetas.')); return sec; }
+  svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'QR de ' + i.codigo);
+  const fig = crear('figure', 'pn-qr');
+  fig.append(svg, crear('figcaption', '', i.codigo));
+  sec.append(fig);
+  return sec;
 }
 
 const PN_TIPOS = { salida: 'Salida', devolucion: 'Devolución', extension: 'Plazo extendido', alta: 'Alta', ingreso: 'Entrada de material', edicion: 'Ficha editada' };
