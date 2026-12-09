@@ -22,6 +22,11 @@ sencilla, y verlo en el Portal.
   serie, características, stock), sus movimientos y «Abrir en el Pañol ↗» (`url#código`, el mismo enlace del QR). Las
   fotos las baja el procesador a `publicado/panol-fotos/` (`panol.py`); `pnFoto` las lee de la carpeta conectada. En el
   teléfono (resumen o SharePoint) no hay fotos: el desglose lo dice y muestra lo demás.
+- **QR del ítem** (2026-12-09, pedido del usuario): el desglose muestra la «Etiqueta QR», la misma que se pega en la
+  caja. `pnQrSvg` la arma como el Pañol (`qrSvg` de `Pañol QUEMPIN/public/app.js`): solo el código, alfanumérico,
+  corrección H (versión 1, 21 × 21), con fondo blanco y 4 módulos de margen. El generador `Visualizador Web/qrcode.min.js`
+  es copia textual de `Pañol QUEMPIN/public/vendor/qrcode.min.js` (prueba `test_el_qr_es_la_misma_copia_que_usa_el_panol`)
+  y `publicar.py` lo sube a la raíz de gh-pages con los demás archivos comunes.
 - **Últimos movimientos**: los 40 más recientes, plegados.
 - Aviso del buzón del Pañol (`buzonPendientes`) cuando hay casos esperando en el PC.
 

@@ -74,7 +74,7 @@ CARPETA_MARCA = "Visualizador Web/marca"
 ARCHIVOS_MARCA = ("fuentes.css", "favicon.png", "logo.png")
 # Código común que el hub y el Portal enlazan desde la raíz de gh-pages (../numeros.js). Los tableros
 # lo llevan incrustado (candado.incrustar).
-ARCHIVOS_COMUNES = ("numeros.js", "candado.js", "cuenta.js")   # cuenta.js: la cuenta Microsoft 365 (2026-11-26)
+ARCHIVOS_COMUNES = ("numeros.js", "candado.js", "cuenta.js", "qrcode.min.js")   # cuenta.js: la cuenta Microsoft 365 (2026-11-26); qrcode.min.js: el QR del Pañol (2026-12-09)
 FLUJO_CI = "tests.yml"
 META_VERSION = "quempin-version"
 

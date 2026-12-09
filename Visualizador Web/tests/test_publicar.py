@@ -112,7 +112,7 @@ def test_el_portal_se_publica_con_sus_partes_y_cada_una_con_su_huella(tmp_path):
     assert sorted(huellas) == js
     assert re.search(r'<link rel="stylesheet" href="portal\.css\?v=[0-9a-f]{12}">', pagina)
     assert '<script src="../numeros.js">' in pagina and 'href="../marca/fuentes.css"' in pagina   # lo de afuera, igual
-    assert publicar.subrutas_estatico("portal") == ["portal/index.html", "portal/portal.css", "portal/js", "marca", "numeros.js", "candado.js", "cuenta.js"]
+    assert publicar.subrutas_estatico("portal") == ["portal/index.html", "portal/portal.css", "portal/js", "marca", "numeros.js", "candado.js", "cuenta.js", "qrcode.min.js"]
 
 
 def test_con_versiones_cambia_solo_si_cambia_el_archivo(tmp_path):
@@ -139,6 +139,7 @@ def test_no_publica_un_portal_que_enlaza_un_archivo_que_no_existe(tmp_path, monk
     (origen / "numeros.js").write_text("", encoding="utf-8")
     (origen / "candado.js").write_text("", encoding="utf-8")
     (origen / "cuenta.js").write_text("", encoding="utf-8")
+    (origen / "qrcode.min.js").write_text("", encoding="utf-8")
     (origen / "portal" / "portal.css").write_text("", encoding="utf-8")
     (origen / "portal" / "js" / "base.js").write_text("", encoding="utf-8")
     (origen / "portal" / "index.html").write_text(

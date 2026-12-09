@@ -139,6 +139,10 @@ def test_cada_item_muestra_su_foto_y_abre_su_desglose(navegador, sitio):
     assert ficha == ["Marca: testo", "Modelo: 300 Longlife", "Características: en maleta\nN° artículo 0564 3004"]
     assert pagina.locator("#dlgPnAbrir").get_attribute("href") == "https://panol-quempin.panol-quempin.workers.dev/#H-0001"
     assert "desde el" in pagina.locator("#dlgPanol .pn-det-sub").inner_text()
+    # Su QR (2026-12-09): el de la etiqueta del Pañol, solo el código → versión 1 (21 módulos) + 4 de margen por lado,
+    # 29 de lado
+    qr = pagina.evaluate("() => { const s = document.querySelector('#dlgPanol .pn-qr svg'); return s && [s.getAttribute('viewBox'), s.getAttribute('aria-label'), document.querySelector('#dlgPanol .pn-qr figcaption').textContent, s.getBoundingClientRect().width]; }")
+    assert qr[:3] == ["0 0 29 29", "QR de H-0001", "H-0001"] and qr[3] >= 150
     # La segunda foto
     pagina.locator("#dlgPanol .pn-tira").nth(1).click()
     pagina.wait_for_function("() => document.querySelectorAll('#dlgPanol .pn-tira')[1].getAttribute('aria-pressed') === 'true' && /2 de 2/.test(document.querySelector('#dlgPanol .pn-grande img').alt)")
@@ -165,3 +169,12 @@ def test_el_desglose_cabe_en_el_telefono(navegador, sitio):
     assert "Quedan 12,5 kg en el pañol." in pagina.locator("#dlgPanol .pn-det-estado").inner_text()
     assert not errores
     pagina.context.close()
+
+
+def test_el_qr_es_la_misma_copia_que_usa_el_panol():
+    """qrcode.min.js es copia textual del Pañol: así el Portal dibuja el mismo QR que la etiqueta pegada en la caja."""
+    panol = RAIZ.parent / "Pañol QUEMPIN" / "public" / "vendor" / "qrcode.min.js"
+    if not panol.exists():
+        pytest.skip("el Pañol no está junto a Finanzas (CI)")
+    copia = (PORTAL.parents[1] / "qrcode.min.js").read_text(encoding="utf-8")
+    assert copia.split("*/\n", 1)[1] == panol.read_text(encoding="utf-8")

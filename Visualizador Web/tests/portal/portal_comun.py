@@ -128,6 +128,7 @@ def _sitio(raiz: Path):
     shutil.copy2(PORTAL.parents[1] / "numeros.js", raiz / "finanzas-quempin" / "numeros.js")   # como lo deja publicar.py
     shutil.copy2(PORTAL.parents[1] / "candado.js", raiz / "finanzas-quempin" / "candado.js")   # abre el resumen del teléfono
     shutil.copy2(PORTAL.parents[1] / "cuenta.js", raiz / "finanzas-quempin" / "cuenta.js")     # la cuenta Microsoft 365
+    shutil.copy2(PORTAL.parents[1] / "qrcode.min.js", raiz / "finanzas-quempin" / "qrcode.min.js")   # el QR del Pañol
     pagina("/finanzas-quempin/", "Herramientas QUEMPIN", "indice")
     pagina("/finanzas-quempin/centro-de-costos/", "Centro de Costos", "cc", CABECERA_TABLERO + CANDADO + """
       <a id="aAF" href="../analisis-financiero/#proyecto=DEMO">Ficha en Análisis Financiero</a>
