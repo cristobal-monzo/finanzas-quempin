@@ -1,0 +1,33 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "calculadora",
+  "tipo": "calculos-proyecto",
+  "generado": "2026-12-09T18:00:00.000Z",
+  "autor": "NB",
+  "datos": {
+    "id": "k3j4h5q2x9",
+    "req": "N-908",
+    "modulo": "agua",
+    "nombre": "Tubería del estanque, 30 bar",
+    "entradas": {
+      "presion": 30,
+      "unidad": "bar",
+      "largo": 42
+    },
+    "resumen": {
+      "veredicto": "revisar",
+      "kpis": [
+        {
+          "etiqueta": "Diámetro",
+          "valor": "1/2 in"
+        },
+        {
+          "etiqueta": "Velocidad",
+          "valor": "18 m/s"
+        }
+      ]
+    },
+    "por": "NB",
+    "modificado": "2026-12-09T18:00:00.000Z"
+  }
+}

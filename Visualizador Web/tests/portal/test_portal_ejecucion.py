@@ -1213,3 +1213,51 @@ def test_sin_nada_del_panol_con_ese_numero_el_panel_no_aparece(navegador, sitio)
     assert pagina.locator("#ejProyecto .ej-panol").count() == 0
     assert not errores
     pagina.context.close()
+
+
+# ---- Los cálculos de la Calculadora en la página del proyecto (2026-12-09) --------------------------------------------
+
+
+def _calculo(id_, req, nombre, modulo="hidrogeno", modificado="2026-12-09T18:00:00.000Z", veredicto="revisar", eliminado=False):
+    datos = {"id": id_, "req": req, "modulo": modulo, "nombre": nombre, "entradas": {},
+             "resumen": {"veredicto": veredicto, "kpis": [{"etiqueta": "Diámetro", "valor": "1/2 in"}]},
+             "por": "NB", "modificado": modificado}
+    if eliminado:
+        datos["eliminado"] = True
+    return {"esquema": "quempin.intercambio/1", "herramienta": "calculadora", "tipo": "calculos-proyecto",
+            "generado": modificado, "autor": "NB", "datos": datos}
+
+
+def _calculos_de_908(archivos):
+    archivos["publicado/calculos/aaaaaaaa11.json"] = _calculo("aaaaaaaa11", "908", "Tubería del estanque (vieja)", modificado="2026-12-08T10:00:00.000Z")
+    archivos["publicado/calculos/aaaaaaaa11b.json"] = _calculo("aaaaaaaa11", "908", "Tubería del estanque", modificado="2026-12-09T18:00:00.000Z")
+    archivos["publicado/calculos/bbbbbbbb22.json"] = _calculo("bbbbbbbb22", "908", "Línea de GLP", modulo="gn-glp", veredicto="ok")
+    archivos["publicado/calculos/cccccccc33.json"] = _calculo("cccccccc33", "908", "Borrado", eliminado=True)
+    archivos["publicado/calculos/dddddddd44.json"] = _calculo("dddddddd44", "555", "De otro proyecto")
+
+
+def test_la_pagina_del_proyecto_muestra_sus_calculos_y_los_abre_en_la_calculadora(navegador, sitio):
+    pagina, errores = _ejecucion_con_datos(navegador, sitio, proyecto="req-908", cambiar=_calculos_de_908)
+    pagina.wait_for_function("() => document.querySelectorAll('#ejProyecto .ej-calculos li').length === 2")
+    filas = pagina.locator("#ejProyecto .ej-calculos li")
+    textos = filas.all_inner_texts()
+    # De cada id vale el más reciente; lo eliminado y lo de otro N° no entran
+    assert any("Tubería del estanque" in t and "vieja" not in t and "Revisar" in t and "Diámetro 1/2 in" in t for t in textos), textos
+    assert any("Línea de GLP" in t and "Cumple" in t for t in textos), textos
+    cuerpo = pagina.locator("#ejProyecto .ej-calculos").inner_text()
+    assert "Borrado" not in cuerpo and "otro proyecto" not in cuerpo
+    # Un clic abre la calculadora de ese módulo con ?caso=<id>
+    pagina.locator('#ejProyecto .ej-calculos li[data-calculo="bbbbbbbb22"]').click()
+    pagina.wait_for_function("() => estado.pestanas.some((p) => p.herr === 'gas' && /[?&]caso=bbbbbbbb22/.test(p.url))")
+    assert not errores
+    pagina.context.close()
+
+
+def test_sin_calculos_con_ese_numero_el_panel_no_aparece(navegador, sitio):
+    pagina, errores = _ejecucion_con_datos(navegador, sitio, proyecto="req-908",
+                                           cambiar=lambda a: a.__setitem__("publicado/calculos/dddddddd44.json", _calculo("dddddddd44", "555", "Otro")))
+    pagina.wait_for_function("() => document.querySelector('#ejProyecto .ej-kpis')")
+    pagina.wait_for_timeout(1500)
+    assert pagina.locator("#ejProyecto .ej-calculos").count() == 0
+    assert not errores
+    pagina.context.close()

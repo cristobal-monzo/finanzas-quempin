@@ -318,3 +318,16 @@ a anotarlo (`ejPanolEl`, debajo de «Órdenes de compra / Equipo / Pendientes»)
 - Un clic abre el desglose del ítem (`pnDetalle`). Solo lee: se anota en el Pañol («Abrir el Pañol»).
 - Si el Pañol aún no se leyó en esta sesión, la página lo carga (`pnCargar`) y se repinta sola.
 - Pruebas: `test_portal_ejecucion.py` (`_panol_de_908`).
+
+## Los cálculos de la Calculadora en la página del proyecto (2026-12-09)
+
+Fase 3 del plan `Documentación/Planes y análisis/2026-12-09-calculadora-con-proyectos.md`. La Calculadora Técnica guarda un
+cálculo con el N° del proyecto en `publicado/calculos/<id>.json` (esquema `calculos-proyecto`); la página del proyecto lo
+muestra en el panel «Cálculos» (`ejCalculosEl`, `ejCargarCalculos`):
+
+- De cada `id` vale el más reciente (`modificado`); lo `eliminado` y lo de otro N° no entra. Se relee cada 5 minutos.
+- Cada fila: nombre, módulo, hasta 3 KPI, quién y cuándo, y el veredicto (Cumple / Revisar / No cumple).
+- Un clic abre la calculadora de ese módulo con `?caso=<id>` (la Calculadora lo carga; ver su plan, fase 2).
+- Sin cálculos de ese N°, el panel no aparece. Solo lee. **Aún no está en el resumen del teléfono** (`PARTES` de
+  `resumen_movil.py` y `GX.publicados`): sin la carpeta conectada no se ve.
+- Pruebas: `test_portal_ejecucion.py` (`_calculos_de_908`).

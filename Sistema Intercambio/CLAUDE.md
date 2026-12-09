@@ -41,6 +41,7 @@ El usuario decidió ponerla ahí sabiendo que quien entra a la biblioteca ve
     ├── formulador/      repositorio de formulaciones: un archivo por proyecto
     ├── planificacion/   <AAAA-Www>/, lista/, cierres/ y meses/: un archivo por navegador
     ├── ejecucion/       Proyectos en ejecución: un archivo por navegador
+    ├── calculos/        un archivo por cálculo de la Calculadora Técnica guardado en un proyecto (2026-12-09)
     └── panol-fotos/     fotos de las fichas del Pañol (las baja panol.py; fuera del respaldo diario)
 ```
 
@@ -94,7 +95,7 @@ y `tests/test_esquemas.py` exige el mismo resultado en ambos.
 - **Publicaciones**: `analisis-financiero`, `formulador-proyecto`, `requerimientos`,
   `precios-referencia`, `documentos-comerciales`, `contrapartes`, `folios`, `licitaciones`,
   `oportunidades`, `oportunidades-ajustes`, `proyectos`, `centro-costos-carpetas`, `rendiciones`, `panol` (espejo del Pañol del taller, `panol.py`), `documentos-proyecto`, `estado`, `planificacion-semana`,
-  `planificacion-lista`, `planificacion-cierres`, `planificacion-meses`, `ejecucion-proyectos`, `accesos` (qué ve y edita cada persona en el
+  `planificacion-lista`, `planificacion-cierres`, `planificacion-meses`, `ejecucion-proyectos`, `calculos-proyecto` (cálculos de la Calculadora por N°, `publicado/calculos/<id>.json`), `accesos` (qué ve y edita cada persona en el
   Portal y el Formulador; lo cambia un administrador), `presencia` (quién tiene abierta qué
   semana o proyecto en el Portal, para trabajar a la vez) y `uso-portal` (qué abre el
   equipo en el Portal, anónimo; `py -3.14 uso_portal.py --dias 30` lo suma).
