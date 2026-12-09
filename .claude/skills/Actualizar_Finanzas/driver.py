@@ -337,8 +337,16 @@ def _publicar(claves):
     rc, texto = _git_gh_pages("push")
     print(texto.rstrip() or "  (push sin salida)")
     if rc != 0:
-        print("  [WARN] El commit quedo en gh-pages pero el push fallo: correr 'git push' en .worktrees/gh-pages.")
-        return False
+        # 2026-12-09: el push choco con el resumen del telefono (sube a origin cada media hora) y el commit quedo
+        # sin subir. Se pone encima de lo nuevo y se reintenta; si igual falla, el paso gh-pages del procesador lo
+        # reintenta cada 5 minutos y lo deja en estado.json.
+        try:
+            sys.path.insert(0, str(PUBLICAR.parent))
+            import publicar as _pub
+            print("  " + _pub.subir_lo_atrasado(RAIZ_GH_PAGES, espera_seg=0))
+        except Exception as error:  # noqa: BLE001 -- publicar nunca frena la corrida
+            print(f"  [WARN] El commit quedo en gh-pages pero el push fallo ({error}). El procesador lo reintenta.")
+            return False
     for _, _, subruta, clave in TABLEROS:
         if clave in claves:
             print(f"  [PUBLICADO] {URL_BASE_PAGES}/{subruta}/")

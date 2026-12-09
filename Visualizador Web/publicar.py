@@ -250,14 +250,54 @@ def revisar_gh_pages(raiz_gh_pages: Path = RAIZ_GH_PAGES) -> list[str]:
     if atras == "0":
         return []
     if not _git("status", "--porcelain", repo=raiz_gh_pages):
+        # rebase y no merge --ff-only (2026-12-09): si quedó un commit propio sin subir (un push que chocó con el
+        # resumen del teléfono), va encima de lo nuevo; sin nada propio es lo mismo que avanzar.
         try:
-            _git("merge", "--ff-only", "--quiet", "origin/gh-pages", repo=raiz_gh_pages)
+            _git("rebase", "--quiet", "origin/gh-pages", repo=raiz_gh_pages)
             print(f"[OK] gh-pages local se puso al día con origin ({atras} commit(s)).")
             return []
         except RuntimeError as error:
+            subprocess.run(["git", "-C", str(raiz_gh_pages), "rebase", "--abort"], capture_output=True)
             print(f"[AVISO] no se pudo poner al día gh-pages local ({error}).")
     return [f"gh-pages local está {atras} commit(s) atrás de origin: otra sesión publicó. "
             f'Primero: git -C "{raiz_gh_pages}" pull --ff-only']
+
+
+def subir_lo_atrasado(raiz_gh_pages: Path = RAIZ_GH_PAGES, espera_seg: int = 120, intentos: int = 3) -> str:
+    """Sube los commits de gh-pages local que no llegaron a origin. El 2026-12-09 el push de la tarea de los tableros
+    chocó con el resumen del teléfono y quedó sin subir sin que nadie lo supiera; lo llama el procesador en cada vuelta
+    (paso «gh-pages») y driver.py cuando su push falla. Si origin avanzó, los pone encima (son publicaciones de otros
+    archivos). No toca nada con algo a medias ni con un commit de hace menos de espera_seg (una sesión que está por
+    empujar). Devuelve qué hizo; lanza RuntimeError si no pudo, para que quede en estado.json."""
+    import time
+    raiz_gh_pages = Path(raiz_gh_pages)
+    if not (raiz_gh_pages / ".git").exists():
+        return "este equipo no tiene la carpeta de gh-pages"
+    try:
+        propios = int(_git("rev-list", "--count", "origin/gh-pages..HEAD", repo=raiz_gh_pages))
+    except RuntimeError:
+        return "sin origin/gh-pages todavía"
+    if not propios:
+        return "nada sin subir"
+    if _git("status", "--porcelain", repo=raiz_gh_pages):
+        return f"{propios} commit(s) sin subir, pero hay algo a medias: se espera"
+    if time.time() - int(_git("log", "-1", "--format=%ct", repo=raiz_gh_pages)) < espera_seg:
+        return f"{propios} commit(s) recién hechos: se espera a que su sesión los suba"
+    error = ""
+    for _ in range(intentos):
+        _git("fetch", "--quiet", "origin", "gh-pages", repo=raiz_gh_pages)
+        if _git("rev-list", "--count", "HEAD..origin/gh-pages", repo=raiz_gh_pages) != "0":
+            try:
+                _git("rebase", "--quiet", "origin/gh-pages", repo=raiz_gh_pages)
+            except RuntimeError as e:
+                subprocess.run(["git", "-C", str(raiz_gh_pages), "rebase", "--abort"], capture_output=True)
+                raise RuntimeError(f"{propios} commit(s) de gh-pages sin subir chocan con origin: {e}") from e
+        try:
+            _git("push", "--quiet", "origin", "HEAD:gh-pages", repo=raiz_gh_pages)
+            return f"{propios} commit(s) de gh-pages que habían quedado sin subir, subidos"
+        except RuntimeError as e:      # otro empujó entre medio: otra vuelta sobre lo nuevo
+            error = str(e)
+    raise RuntimeError(f"{propios} commit(s) de gh-pages sin subir: el push falló {intentos} veces ({error})")
 
 
 def subir_carpeta_aparte(carpeta: Path, destino: str, mensaje: str, repo: Path = RAIZ, remoto: str = "origin",

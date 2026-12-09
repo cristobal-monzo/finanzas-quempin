@@ -51,6 +51,8 @@ def _sin_mercado_publico_real(tmp_path, monkeypatch):
     monkeypatch.setattr(panol, "_pedir", _sin_panol)
     # El respaldo diario nunca escribe en %LOCALAPPDATA% real (2026-11-09).
     monkeypatch.setenv("QUEMPIN_RESPALDO_DESTINO", str(tmp_path / "respaldos"))
+    # Lo atrasado de gh-pages (2026-12-09): ninguna prueba sube la carpeta de gh-pages de verdad.
+    monkeypatch.setenv("QUEMPIN_GH_PAGES", str(tmp_path / "sin-gh-pages"))
 
     # Compra Ágil (otra API) y el correo de alertas: ninguna prueba sale a la
     # red ni manda un correo de verdad (2026-10-14).

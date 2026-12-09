@@ -140,10 +140,13 @@ Sin `--subir` deja todo en el índice y el commit y el push quedan a mano, como 
   abre con la contraseña del equipo; una parte que no cambió conserva su sobre (el historial solo crece con lo que
   cambió: ~300 KB en total, medido el 2026-11-18).
 - Antes de publicar, `publicar.py` revisa solo (2026-11-06): que `gh-pages` local tenga todo lo de origin (si
-  otra sesión publicó después, primero `pull --ff-only`) y, para el hub y el Portal, que su archivo esté
+  otra sesión publicó después, se pone al día sola con `rebase`, que deja encima un commit propio sin subir) y, para el hub y el Portal, que su archivo esté
   commiteado y con el CI de ese commit en verde (`gh run list`; sin push no hay CI). `--sin-ci` se salta lo
   segundo. La copia lleva `<meta name="quempin-version" content="rama@commit fecha">`, que las observaciones
   anotan. Igual avisa a las otras sesiones.
+- **Un push que choca** (2026-12-09): la tarea de los tableros y el resumen del teléfono pueden empujar a la vez. El que
+  pierde no se queda abajo: `subir_lo_atrasado()` pone sus commits encima y los sube (lo llama `driver.py` al fallar el
+  push y el paso `gh-pages` del procesador cada 5 minutos; si no puede, el paso queda con error en `estado.json`).
 - Si cambia la mecánica, cámbiala solo aquí: las skills enlazan a esta sección.
 
 ## Punto de control de acceso: el candado (`candado.py` + `candado.js`)
