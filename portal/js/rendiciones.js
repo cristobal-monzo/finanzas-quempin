@@ -32,13 +32,17 @@ const RD_CLAVE_DEUDOR = 'quempin_portal_rendiciones_deudor';
 // Nombre y apellido de cada persona del equipo (pedido del usuario, 2026-11-18): el registro los lleva en «nombres»
 const RD_NOMBRES = REG.nombres && typeof REG.nombres === 'object' ? REG.nombres : {};
 const rdNombreUsuario = () => RD_NOMBRES[estado.usuario] || '';
+// Quién registra el pago de una rendición (2026-12-09): los revisores. La misma lista que documentos_cc.REVISORES_PAGO
+// (el procesador rechaza el pago de cualquier otro); aquí solo decide quién ve los botones.
+const RD_REVISORES = Array.isArray(REG.revisoresRendiciones) ? REG.revisoresRendiciones : [];
+const rdEsRevisor = () => RD_REVISORES.includes(estado.usuario);
 const rdConApellido = (s) => texto(s).split(/\s+/).filter(Boolean).length >= 2;
 const RD_MESES = { ENE: 1, FEB: 2, MAR: 3, ABR: 4, MAY: 5, JUN: 6, JUL: 7, AGO: 8, SEP: 9, SET: 9, OCT: 10, NOV: 11, DIC: 12 };
 const RD_NOMBRE_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const rd = {
   cab: null, docs: [], recuperado: null, carpetas: null, envios: [], leyendoCarpeta: null, leidoCarpeta: 0,
   cola: Promise.resolve(), ocr: null, progreso: null, enviando: false, haciendoPdf: false, confirmarEnvio: false,
-  confirmarNueva: 0, abierto: null, avisoIA: false, db: null, logo: undefined, permiso: ''
+  confirmarNueva: 0, abierto: null, avisoIA: false, db: null, logo: undefined, permiso: '', pagosPend: {}, pagando: null
 };
 // Punto de miles fijo, como numeros.js: no depende del idioma del navegador.
 const rdMiles = (n) => String(Math.round(Math.abs(+n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -767,10 +771,27 @@ function rdRegistro(publicadas, mensajes) {
       fechas: docs.map((d) => texto(d.fecha)).filter(Boolean), detalle: g ? g.detalle : [],
       correo: r.correo && texto(r.correo.fecha) ? r.correo : null,
       pdf: /^rendiciones\/[^/]+\.pdf$/.test(texto(r.pdf)) ? texto(r.pdf) : '',
+      publicada: true,      // ya está en rendiciones.json: se puede pagar
+      pagoPublicado: !!(r.pago && texto(r.pago.fecha)),
+      pago: r.pago && texto(r.pago.fecha) ? { fecha: texto(r.pago.fecha), referencia: texto(r.pago.referencia), usuario: texto(r.pago.usuario) } : null,
       estado: r.correo && texto(r.correo.fecha) ? 'correo' : g && g.estado === 'camino' ? 'camino' : 'aplicado'
     };
   });
-  return lista.concat([...porId.values()]).sort((a, b) => b.enviado.localeCompare(a.enviado)).slice(0, 60);
+  const todas = lista.concat([...porId.values()]).sort((a, b) => b.enviado.localeCompare(a.enviado)).slice(0, 60);
+  rdAplicarPagosPendientes(todas);
+  return todas;
+}
+// Lo que un revisor registró y el procesador aún no aplica (unos minutos): se ve como «Pago en camino». Cuando lo
+// publicado ya dice lo mismo, se olvida.
+function rdAplicarPagosPendientes(lista) {
+  Object.keys(rd.pagosPend).forEach((id) => {
+    const p = rd.pagosPend[id];
+    const e = lista.find((x) => x.id === id);
+    if (!e || (p.anula ? !e.pagoPublicado : e.pagoPublicado)) { delete rd.pagosPend[id]; return; }
+    e.pagoEnCamino = true;
+    if (!p.anula) e.pago = { fecha: p.fecha, referencia: p.referencia, usuario: p.usuario };
+    else e.pagoAnulaEnCamino = true;
+  });
 }
 // Del documento más antiguo al más reciente (fechas dd-mm-aaaa), como en el correo
 function rdRango(fechas) {
@@ -1552,7 +1573,14 @@ function rdPintarEnvios() {
     const [nivel, txt] = NIVEL[e.estado];
     const pill = crear('span', 'sc-pill', txt);
     pill.dataset.nivel = nivel;
-    cab.append(crear('span', 'sc-env-nom', [e.numero, e.deudor].filter(Boolean).join(' · ') || 'Rendición'), pill);
+    const pills = crear('span', 'sc-env-pills');
+    pills.append(pill);
+    if (e.pago) {
+      const pp = crear('span', 'sc-pill', e.pagoAnulaEnCamino ? 'Anulación en camino' : e.pagoEnCamino ? 'Pago en camino' : 'Pagada');
+      pp.dataset.nivel = e.pagoEnCamino ? 'warn' : 'ok';
+      pills.append(pp);
+    }
+    cab.append(crear('span', 'sc-env-nom', [e.numero, e.deudor].filter(Boolean).join(' · ') || 'Rendición'), pills);
     const f = e.enviado ? new Date(e.enviado) : null;
     const cuando = f && !isNaN(f) ? f.toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     const rango = rdRango(e.fechas || []);
@@ -1561,15 +1589,85 @@ function rdPintarEnvios() {
     const fc = e.correo ? new Date(e.correo.fecha) : null;
     li.append(crear('span', 'sc-env-det', ['Enviada ' + cuando + (e.usuario ? ' por ' + e.usuario : ''),
       fc && !isNaN(fc) ? 'correo ' + fc.toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''].filter(Boolean).join(' · ')));
+    if (e.pago) {
+      const fp = rdFechaCL(e.pago.fecha.slice(0, 10)) || e.pago.fecha;
+      li.append(crear('span', 'sc-env-det', ['Pagada el ' + fp, e.pago.referencia, e.pago.usuario && 'registrada por ' + e.pago.usuario].filter(Boolean).join(' · ')));
+    }
+    const acc = crear('span', 'rd-env-acc');
     if (e.pdf) {
       const b = crear('button', 'cx-enlace rd-ver-pdf', 'Ver PDF');
       b.type = 'button';
       b.addEventListener('click', () => rdAbrirPdfRegistro(e.pdf, b));
-      li.append(b);
+      acc.append(b);
     }
+    // Pagar y anular el pago: solo un revisor y solo con una vía para escribir (carpeta o SharePoint)
+    if (rdEsRevisor() && e.publicada && rdModo() && !e.pagoEnCamino) {
+      const b = crear('button', 'cx-enlace rd-pagar', e.pago ? 'Anular pago' : 'Registrar pago');
+      b.type = 'button';
+      b.addEventListener('click', () => (e.pago ? rdAnularPago(e) : rdAbrirPago(e)));
+      acc.append(b);
+    }
+    if (acc.childElementCount) li.append(acc);
     if (e.estado === 'rechazado' && e.detalle.length) li.append(crear('span', 'sc-env-det mal', e.detalle[0]));
     ul.append(li);
   });
+}
+
+// ---- El pago de una rendición (2026-12-09, pedido del usuario): un revisor lo registra; desde entonces no se edita.
+//      Va como mensaje `pago-rendicion` al buzón; el procesador lo anota en rendiciones.json (documentos_cc.atender_pagos)
+function rdAbrirPago(e) {
+  if (rdNoSe() || !rdEsRevisor()) return;
+  rd.pagando = e;
+  $('#rdPagoQue').textContent = [e.numero, e.deudor, rdPesos(e.total)].filter(Boolean).join(' · ');
+  const hoy = new Date();
+  $('#rdPagoFecha').value = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+  $('#rdPagoRef').value = '';
+  const dlg = $('#dlgRdPago');
+  dlg.returnValue = '';
+  dlg.showModal();
+  $('#rdPagoFecha').focus();
+}
+function rdCerrarPago() {
+  const e = rd.pagando;
+  rd.pagando = null;
+  if (!e || $('#dlgRdPago').returnValue !== 'pagar') return;
+  const fecha = $('#rdPagoFecha').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) { avisar('Falta la fecha del pago.'); return; }
+  rdEnviarPago(e, { pago: { fecha, referencia: $('#rdPagoRef').value.trim() } });
+}
+function rdAnularPago(e) {
+  if (rdNoSe() || !rdEsRevisor()) return;
+  if (!window.confirm('¿Anular el pago de ' + (e.numero || 'esta rendición') + '? Volverá a poder editarse.')) return;
+  rdEnviarPago(e, { anula: true });
+}
+async function rdEnviarPago(e, cuerpo) {
+  if (rdNoSe() || !rdEsRevisor()) return;
+  const modo = rdModo();
+  try {
+    const esc = await rdEscritor();
+    const enviado = scAhora();
+    const id = scId();
+    const msg = {
+      esquema: 'quempin.intercambio/1', id, tipo: 'pago-rendicion', destino: 'centro-costos',
+      origen: { herramienta: 'portal', enviado, usuario: estado.usuario },
+      rendicion: e.numero ? { id: e.id, numero: e.numero } : { id: e.id }
+    };
+    if (cuerpo.anula) msg.anula = true;
+    else {
+      msg.pago = { fecha: cuerpo.pago.fecha };
+      if (cuerpo.pago.referencia) msg.pago.referencia = cuerpo.pago.referencia;
+    }
+    await esc.mensaje(enviado.slice(0, 19).replace(/[-:]/g, '').replace('T', '-') + '_portal_pago-rendicion_' + id + '.json', JSON.stringify(msg, null, 1));
+    rd.pagosPend[e.id] = cuerpo.anula ? { anula: true } : { fecha: cuerpo.pago.fecha, referencia: cuerpo.pago.referencia || '', usuario: estado.usuario };
+    rdAplicarPagosPendientes(rd.envios);
+    avisar(cuerpo.anula ? 'Anulación enviada: el registro la aplica en unos minutos.' : 'Pago registrado: el registro lo aplica en unos minutos.');
+  } catch (err) {
+    console.error(err);
+    avisar('No se pudo ' + (cuerpo.anula ? 'anular' : 'registrar') + ' el pago: ' +
+      (modo === 'sharepoint' ? 'revisa la conexión y el permiso de Microsoft.' : 'revisa que OneDrive esté funcionando y la carpeta del equipo conectada.'));
+  } finally {
+    rdPintarEnvios();
+  }
 }
 
 // El PDF de una rendición del registro (publicado/rendiciones/<N°>.pdf), el mismo que fue adjunto en el correo

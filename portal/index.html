@@ -19,8 +19,8 @@
 <script src="../candado.js"></script>
 <!-- La cuenta Microsoft 365 de cada persona (2026-11-26): js/accesos.js la pide y la usa -->
 <script src="../cuenta.js"></script>
-<link rel="stylesheet" href="portal.css?v=b9c81d2bd825">
-<meta name="quempin-version" content="master@fc864b0 2026-12-09">
+<link rel="stylesheet" href="portal.css?v=7ecd77a9253a">
+<meta name="quempin-version" content="master@f2a1352 2026-12-09">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -688,6 +688,24 @@
   </form>
 </dialog>
 
+<!-- Rendiciones (2026-12-09): registrar el pago de una rendición; solo lo ven los revisores (revisoresRendiciones del registro) -->
+<dialog id="dlgRdPago" aria-labelledby="dlgRdPagoTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dlgRdPagoTit">Registrar el pago</h2>
+    <button class="dlg-x" value="" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <p class="rd-nota" id="rdPagoQue"></p>
+    <div class="rd-dlg-campos">
+      <label>Fecha del pago<input type="date" id="rdPagoFecha" required></label>
+      <label>N° de transferencia o comprobante (opcional)<input type="text" id="rdPagoRef" maxlength="80" autocomplete="off"></label>
+    </div>
+    <p class="rd-nota">Una vez pagada, la rendición ya no se puede editar. Si te equivocas, el revisor puede anular el pago.</p>
+    <div class="dlg-acc">
+      <button class="cx-enlace" value="">Volver</button>
+      <button class="btn-pri" id="rdPagoGuardar" value="pagar">Registrar pago</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- Clic derecho: el menú del portal y la ventana para reportar un error u observación (2026-10-30) -->
 <dialog id="menuCtx" aria-label="Opciones" autofocus tabindex="-1">
   <div class="ctx-lista" id="menuCtxLista" role="menu"></div>
@@ -1018,6 +1036,7 @@
   "administradores": ["CM"],
   "personal": ["NB", "ES", "LC", "CM", "MP", "EV", "RL"],
   "nombres": {"NB": "Nicolás Becker", "ES": "Enzo Saavedra", "CM": "Cristóbal Monzó", "LC": "Lucas Contreras", "MP": "Matías Pérez", "EV": "Eric Vergara", "RL": "René Loyola"},
+  "revisoresRendiciones": ["NB"],
   "vehiculos": [{"id": "quempineta", "nombre": "Quempineta", "articulo": "la"}, {"id": "ram", "nombre": "RAM", "articulo": "la"}],
   "grupos": [
     {"id": "ofertar", "nombre": "Captar y ofertar", "corto": "Ofertar", "icono": "portapapeles"},
@@ -1321,14 +1340,14 @@ if (window.top !== window.self) {
 <script src="js/meses.js?v=760c5c0818f7"></script>
 <script src="js/subir.js?v=3edac8712d31"></script>
 <script src="js/escaner.js?v=4d202f3b5053"></script>
-<script src="js/rendiciones.js?v=ce3542a48ebc"></script>
+<script src="js/rendiciones.js?v=d76c7c87032d"></script>
 <script src="js/panol.js?v=1304c5bb39f8"></script>
 <script src="js/planilla.js?v=e8dea8130447"></script>
-<script src="js/ejecucion.js?v=dd33e9e11af5"></script>
+<script src="js/ejecucion.js?v=fa9d6f1664e2"></script>
 <script src="js/llevar.js?v=b5fce5874ad7"></script>
 <script src="js/buscador.js?v=595fa169c9f2"></script>
 <script src="js/observaciones.js?v=345b2c2c555d"></script>
 <script src="js/tema.js?v=eec696a4a418"></script>
-<script src="js/arranque.js?v=4a70f2621782"></script>
+<script src="js/arranque.js?v=850b50d52f10"></script>
 </body>
 </html>
