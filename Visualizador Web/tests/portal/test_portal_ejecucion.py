@@ -1165,3 +1165,51 @@ def test_proyectos_en_ejecucion_cabe_en_el_telefono(navegador, sitio, ancho):
     assert pagina.evaluate(derecha) <= ancho + 0.5
     assert not errores
     pagina.context.close()
+
+
+# ---- El Pañol en la página del proyecto (2026-12-09) ------------------------------------------------------------------
+# «Que lo ingresado en un sitio sirva en otro»: el N° que el maestro anota al sacar algo del Pañol se ve en el proyecto.
+
+
+def _panol_de_908(archivos, con_908=True):
+    from datetime import datetime, timedelta, timezone
+    iso = lambda dias: (datetime.now(timezone.utc) + timedelta(days=dias)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    p908 = "908" if con_908 else "777"
+    archivos["publicado/panol.json"] = _sobre("procesador", {
+        "url": "https://panol-quempin.panol-quempin.workers.dev/", "plazoDias": 7, "buzonPendientes": 0,
+        "items": [
+            {"codigo": "H-0001", "tipo": "herramienta", "nombre": "Analizador de gases", "unidad": "Un.", "stock": 1, "baja": False},
+            {"codigo": "H-0002", "tipo": "herramienta", "nombre": "Taladro percutor", "unidad": "Un.", "stock": 1, "baja": False},
+            {"codigo": "M-0001", "tipo": "material", "nombre": "Electrodo 7018", "unidad": "kg", "stock": 12.5, "baja": False}],
+        "fuera": [
+            {"codigo": "H-0001", "nombre": "Analizador de gases", "persona": "Juan Maestro", "proyecto": p908, "proyectoNombre": "En obra", "salida": iso(-10), "vence": iso(-3)},
+            {"codigo": "H-0002", "nombre": "Taladro percutor", "persona": "Pedro Soto", "proyecto": "", "proyectoNombre": "", "salida": iso(-1), "vence": iso(6)}],
+        "movimientos": [
+            {"fecha": iso(-2), "tipo": "salida", "codigo": "M-0001", "nombre": "Electrodo 7018", "cantidad": 2.5, "persona": "Juan Maestro", "proyecto": p908, "nota": ""},
+            {"fecha": iso(-1), "tipo": "salida", "codigo": "M-0001", "nombre": "Electrodo 7018", "cantidad": 1.5, "persona": "Juan Maestro", "proyecto": p908, "nota": ""},
+            {"fecha": iso(-1), "tipo": "salida", "codigo": "M-0001", "nombre": "Electrodo 7018", "cantidad": 9, "persona": "Otro", "proyecto": "555", "nota": ""}]})
+
+
+def test_la_pagina_del_proyecto_muestra_lo_que_el_panol_sacó_con_su_numero(navegador, sitio):
+    pagina, errores = _ejecucion_con_datos(navegador, sitio, proyecto="req-908", cambiar=_panol_de_908)
+    pagina.wait_for_function("() => document.querySelectorAll('#ejProyecto .ej-panol li').length === 2")
+    filas = pagina.locator("#ejProyecto .ej-panol li")
+    assert filas.nth(0).get_attribute("data-codigo") == "H-0001"
+    assert "Atrasada" in filas.nth(0).inner_text() and "Juan Maestro" in filas.nth(0).inner_text()
+    # Los materiales suman solo las salidas de este N° (2,5 + 1,5), no las del 555; la herramienta sin proyecto no entra
+    assert "4 kg" in filas.nth(1).inner_text()
+    assert "Taladro" not in pagina.locator("#ejProyecto .ej-panol").inner_text()
+    # Un clic abre el desglose del ítem
+    filas.nth(0).click()
+    pagina.locator("#dlgPanol[open]").wait_for()
+    assert not errores
+    pagina.context.close()
+
+
+def test_sin_nada_del_panol_con_ese_numero_el_panel_no_aparece(navegador, sitio):
+    pagina, errores = _ejecucion_con_datos(navegador, sitio, proyecto="req-908", cambiar=lambda a: _panol_de_908(a, con_908=False))
+    pagina.wait_for_function("() => document.querySelector('#ejProyecto .ej-kpis')")
+    pagina.wait_for_timeout(1500)
+    assert pagina.locator("#ejProyecto .ej-panol").count() == 0
+    assert not errores
+    pagina.context.close()
