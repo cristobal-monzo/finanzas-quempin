@@ -726,6 +726,9 @@ dialog.solo-ver .pl-vista { pointer-events: none; }
 .sc-env-pills { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .rd-env-acc { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 #dlgRdPago .dlg { width: min(520px, 94vw); }
+.rd-editando { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 10px 14px; border-radius: 12px;
+  border: 1px solid var(--brand-orange); background: var(--tinte); font-size: 13.5px; font-weight: 700; }
+.rd-editando[hidden] { display: none; }
 .sc-pill { flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 900; white-space: nowrap; border: 1px solid var(--gridline); color: var(--text-secondary); }
 .sc-pill[data-nivel="ok"] { border-color: var(--estado-ok); color: var(--estado-ok); }
 .sc-pill[data-nivel="warn"] { border-color: var(--estado-warn); color: var(--text-primary); }

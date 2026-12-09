@@ -457,6 +457,15 @@ async function rdLeer(d) {
     }
     if (d.paginas.length) d.mini = rdLienzo(await rdCargarImagen(d.paginas[0]), { max: 160, rot: d.rot }).toDataURL('image/jpeg', 0.7);
     rdPintarFila(d);
+    if (d.soloImagen) {
+      // Una rendición abierta para corregirla (2026-12-09): ya tiene sus datos revisados; solo falta la imagen, no se vuelve a leer
+      d.soloImagen = false;
+      d.estado = 'listo';
+      rdGuardar();
+      rdPintarFila(d);
+      rdPintarResumen();
+      return;
+    }
     let campos = null;
     const ia = fuente === 'pdf' ? null : rdLectorIA();
     if (ia && d.paginas.length) {
@@ -609,7 +618,7 @@ async function rdGuardarYa() {
       docs: rd.docs.map((d) => ({
         id: d.id, nombre: d.nombre, archivo: d.archivo, esPdf: d.esPdf, rot: d.rot, paginas: d.paginas, paginasTotal: d.paginasTotal,
         mini: d.mini, fuente: d.fuente, campos: d.campos, dudas: d.dudas, editado: d.editado, error: d.error, texto: d.texto,
-        estado: d.estado === 'leyendo' || d.estado === 'pendiente' ? 'pendiente' : d.estado
+        estado: d.estado === 'leyendo' || d.estado === 'pendiente' ? 'pendiente' : d.estado, soloImagen: !!d.soloImagen
       }))
     }, 'actual');
     await new Promise((listo, mal) => { tx.oncomplete = listo; tx.onerror = () => mal(tx.error); tx.onabort = () => mal(tx.error); });
@@ -772,6 +781,9 @@ function rdRegistro(publicadas, mensajes) {
       correo: r.correo && texto(r.correo.fecha) ? r.correo : null,
       pdf: /^rendiciones\/[^/]+\.pdf$/.test(texto(r.pdf)) ? texto(r.pdf) : '',
       publicada: true,      // ya está en rendiciones.json: se puede pagar
+      tipo: texto(r.tipo), periodo: texto(r.periodo), unidad: texto(r.unidad), documentos: docs,
+      reemplaza: r.reemplaza && texto(r.reemplaza.id) ? { id: texto(r.reemplaza.id), numero: texto(r.reemplaza.numero) } : null,
+      reemplazada: r.reemplazada && texto(r.reemplazada.id) ? { id: texto(r.reemplazada.id), numero: texto(r.reemplazada.numero) } : null,
       pagoPublicado: !!(r.pago && texto(r.pago.fecha)),
       pago: r.pago && texto(r.pago.fecha) ? { fecha: texto(r.pago.fecha), referencia: texto(r.pago.referencia), usuario: texto(r.pago.usuario) } : null,
       estado: r.correo && texto(r.correo.fecha) ? 'correo' : g && g.estado === 'camino' ? 'camino' : 'aplicado'
@@ -921,6 +933,7 @@ function rdRendicionParaCorreo() {
   };
   if (texto(cab.periodo)) ren.periodo = texto(cab.periodo);
   if (texto(cab.unidad)) ren.unidad = texto(cab.unidad);
+  if (cab.reemplaza) ren.reemplaza = { id: cab.reemplaza.id, numero: cab.reemplaza.numero };
   return ren;
 }
 // Copia de armar() de Sistema Intercambio/correo_rendiciones.py: el mismo asunto y el mismo HTML.
@@ -932,7 +945,9 @@ function rdCorreoArmar(ren) {
   const pesos = (n) => '$ ' + rdMiles(n);
   const nombre = String(ren.deudor || '').split(/\s+/).filter(Boolean).join(' ') || '(sin nombre)';
   const total = pesos(ren.total);
-  const asunto = 'Rendición de gastos ' + (ren.numero || '') + ' · ' + nombre + ' · ' + total;
+  const anterior = ren.reemplaza && ren.reemplaza.numero;
+  const asunto = 'Rendición de gastos ' + (anterior ? 'corregida ' : '') + (ren.numero || '') + ' · ' + nombre + ' · ' + total;
+  const corrige = anterior ? '<p style="margin:0 0 12px 0;color:' + NAR + '"><b>Rendición corregida:</b> reemplaza a la rendición ' + e(String(anterior)) + ', que queda sin efecto.</p>' : '';
   const docs = ren.documentos || [];
   const llegaron = docs.length, cantidad = Math.trunc(+ren.cantidad || 0);
   const fechas = docs.map((d) => /^(\d{2})-(\d{2})-(\d{4})$/.exec(d.fecha || '')).filter(Boolean).map((m) => m[3] + m[2] + m[1]).sort();
@@ -969,7 +984,7 @@ function rdCorreoArmar(ren) {
     ' </div>' +
     ' <p style="margin:0 0 12px 0">Correo automático generado para la rendición de gastos de <b>' + e(nombre) + '</b>' +
     ' por un monto total de <b>' + e(total) + '</b>. Los gastos corresponden al período ' + e(periodo) +
-    ' (documento más antiguo y más reciente de la rendición).</p>' +
+    ' (documento más antiguo y más reciente de la rendición).</p>' + corrige +
     ' <table style="border-collapse:collapse;font-size:14px">' + tabla + '</table>' + falta +
     ' <p style="margin:12px 0 0 0">Se adjunta el PDF de la rendición para su revisión: el resumen y una página con la imagen de' +
     ' cada documento.</p>' +
@@ -1064,6 +1079,7 @@ async function rdEnviarConfirmado(informe) {
       }
       if (texto(cab.periodo)) rendicion.periodo = texto(cab.periodo);
       if (texto(cab.unidad)) rendicion.unidad = texto(cab.unidad);
+      if (cab.reemplaza) rendicion.reemplaza = { id: cab.reemplaza.id, numero: cab.reemplaza.numero };
       const msg = {
         esquema: 'quempin.intercambio/1', id, tipo: 'documento-cc', destino: 'centro-costos', origen, pais, carpeta, archivos,
         nota: 'Rendición ' + rendicion.numero + (rendicion.deudor ? ' de ' + rendicion.deudor : ''), rendicion
@@ -1339,6 +1355,9 @@ function rdPintarCab() {
     const e = $(s);
     if (document.activeElement !== e) e.value = v || '';
   });
+  const corrige = $('#rdEditando');
+  corrige.hidden = !c.reemplaza || !!c.enviada;
+  if (!corrige.hidden) $('#rdEditandoTxt').textContent = 'Corrigiendo la rendición ' + (c.reemplaza.numero || '') + ': al enviarla reemplaza a la anterior.';
   $('#rdValeMontoC').hidden = c.tipo !== 'vale';
   $('#rdValeFechaC').hidden = c.tipo !== 'vale';
   const ia = rdLectorIA();
@@ -1580,6 +1599,10 @@ function rdPintarEnvios() {
       pp.dataset.nivel = e.pagoEnCamino ? 'warn' : 'ok';
       pills.append(pp);
     }
+    if (e.reemplazada) {
+      const pr = crear('span', 'sc-pill', 'Reemplazada');
+      pills.append(pr);
+    }
     cab.append(crear('span', 'sc-env-nom', [e.numero, e.deudor].filter(Boolean).join(' · ') || 'Rendición'), pills);
     const f = e.enviado ? new Date(e.enviado) : null;
     const cuando = f && !isNaN(f) ? f.toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
@@ -1593,6 +1616,8 @@ function rdPintarEnvios() {
       const fp = rdFechaCL(e.pago.fecha.slice(0, 10)) || e.pago.fecha;
       li.append(crear('span', 'sc-env-det', ['Pagada el ' + fp, e.pago.referencia, e.pago.usuario && 'registrada por ' + e.pago.usuario].filter(Boolean).join(' · ')));
     }
+    if (e.reemplazada) li.append(crear('span', 'sc-env-det', 'Reemplazada por ' + (e.reemplazada.numero || 'una versión corregida')));
+    if (e.reemplaza) li.append(crear('span', 'sc-env-det', 'Corrige a ' + (e.reemplaza.numero || 'una rendición anterior')));
     const acc = crear('span', 'rd-env-acc');
     if (e.pdf) {
       const b = crear('button', 'cx-enlace rd-ver-pdf', 'Ver PDF');
@@ -1600,8 +1625,16 @@ function rdPintarEnvios() {
       b.addEventListener('click', () => rdAbrirPdfRegistro(e.pdf, b));
       acc.append(b);
     }
+    // Editar: mientras no esté pagada ni reemplazada, y con las copias de sus documentos (las anteriores a las copias las
+    // completa el procesador)
+    if (rdPuedeEditar(e)) {
+      const b = crear('button', 'cx-enlace rd-editar', 'Editar');
+      b.type = 'button';
+      b.addEventListener('click', () => rdEditar(e, b));
+      acc.append(b);
+    }
     // Pagar y anular el pago: solo un revisor y solo con una vía para escribir (carpeta o SharePoint)
-    if (rdEsRevisor() && e.publicada && rdModo() && !e.pagoEnCamino) {
+    if (rdEsRevisor() && e.publicada && rdModo() && !e.pagoEnCamino && !e.reemplazada) {
       const b = crear('button', 'cx-enlace rd-pagar', e.pago ? 'Anular pago' : 'Registrar pago');
       b.type = 'button';
       b.addEventListener('click', () => (e.pago ? rdAnularPago(e) : rdAbrirPago(e)));
@@ -1611,6 +1644,70 @@ function rdPintarEnvios() {
     if (e.estado === 'rechazado' && e.detalle.length) li.append(crear('span', 'sc-env-det mal', e.detalle[0]));
     ul.append(li);
   });
+}
+
+// ---- Editar una rendición que aún no se paga (2026-12-09, pedido del usuario): se abre con sus documentos y datos, se corrige
+//      y se envía como versión nueva que reemplaza a la anterior (`rendicion.reemplaza`; el procesador marca la anterior)
+function rdPuedeEditar(e) {
+  return !!(e.publicada && rdModo() && !e.pago && !e.pagoEnCamino && !e.reemplazada && Array.isArray(e.documentos) && e.documentos.length &&
+    e.documentos.every((d) => d && /^rendiciones\/[^/]+\/[^/]+$/.test(texto(d.copia))));
+}
+// Un archivo de publicado/ (relativo): de la carpeta del equipo o, sin ella, de SharePoint
+async function rdBajarPublicado(ruta) {
+  if (mv.activo && rdModo() === 'sharepoint') return new Blob([await gxBajarRuta('publicado/' + ruta)]);
+  let d = await rcSub(rc.dir, 'publicado');
+  const partes = ruta.split('/');
+  for (const p of partes.slice(0, -1)) d = await d.getDirectoryHandle(p);
+  return (await d.getFileHandle(partes[partes.length - 1])).getFile();
+}
+async function rdEditar(e, boton) {
+  if (rdNoSe() || !rdPuedeEditar(e)) return;
+  if (rd.docs.length && rd.cab && !rd.cab.enviada && !rd.cab.pdf && !window.confirm('Ya tienes una rendición en curso. ¿La reemplazas por la que vas a corregir?')) return;
+  boton.disabled = true;
+  boton.textContent = 'Abriendo…';
+  try {
+    const docs = [];
+    for (const dd of e.documentos.slice().sort((a, b) => (a.n || 0) - (b.n || 0))) {
+      const blob = await rdBajarPublicado(dd.copia);
+      const nombre = dd.copia.split('/').pop();
+      const tipo = /\.pdf$/i.test(nombre) ? 'application/pdf' : /\.png$/i.test(nombre) ? 'image/png' : /\.heic$/i.test(nombre) ? 'image/heic' : 'image/jpeg';
+      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(dd.fecha || '');
+      docs.push({
+        id: scId().slice(0, 12), nombre, archivo: new File([blob], nombre, { type: tipo }), esPdf: tipo === 'application/pdf', rot: 0, paginas: [],
+        paginasTotal: 1, mini: '', fuente: '', texto: '', error: '', dudas: [], editado: RD_CAMPOS.slice(), estado: 'pendiente', soloImagen: true,
+        campos: { tipo: texto(dd.tipo), numero: texto(dd.numero), fecha: m ? m[3] + '-' + m[2] + '-' + m[1] : '', proveedor: texto(dd.proveedor), rut: texto(dd.rut),
+          detalle: texto(dd.detalle), proyecto: texto(dd.carpeta), valor: +dd.valor || null }
+      });
+    }
+    rd.cab = Object.assign(rdCabNueva(), {
+      tipo: ['vale', 'recuperacion', 'caja'].includes(e.tipo) ? e.tipo : 'recuperacion', deudor: e.deudor || rd.cab.deudor,
+      unidad: e.unidad || RD_UNIDAD, periodo: e.periodo, periodoAMano: !!e.periodo, reemplaza: { id: e.id, numero: e.numero }
+    });
+    rd.docs = docs;
+    rd.confirmarEnvio = false;
+    docs.forEach(rdEncolar);
+    rdGuardar();
+    rdPintarCab();
+    rdPintar();
+    const donde = $('#rdDeudor');
+    if (donde) donde.scrollIntoView({ block: 'center' });
+    avisar('Rendición abierta para corregirla: al enviarla reemplaza a ' + (e.numero || 'la anterior') + '.');
+  } catch (err) {
+    console.error(err);
+    avisar('No se pudo abrir la rendición para corregirla: no se encontraron sus documentos. Espera unos minutos y vuelve a intentarlo.');
+  } finally {
+    rdPintarEnvios();
+  }
+}
+function rdCancelarCorreccion() {
+  if (!rd.cab || !rd.cab.reemplaza) return;
+  if (!window.confirm('¿Cancelar la corrección? Se descarta lo que cambiaste y la rendición original queda como estaba.')) return;
+  rd.docs = [];
+  rd.cab = rdCabNueva();
+  rd.confirmarEnvio = false;
+  rdGuardar();
+  rdPintarCab();
+  rdPintar();
 }
 
 // ---- El pago de una rendición (2026-12-09, pedido del usuario): un revisor lo registra; desde entonces no se edita.

@@ -19,8 +19,8 @@
 <script src="../candado.js"></script>
 <!-- La cuenta Microsoft 365 de cada persona (2026-11-26): js/accesos.js la pide y la usa -->
 <script src="../cuenta.js"></script>
-<link rel="stylesheet" href="portal.css?v=7ecd77a9253a">
-<meta name="quempin-version" content="master@ecd583c 2026-12-09">
+<link rel="stylesheet" href="portal.css?v=f5d9c9263b8b">
+<meta name="quempin-version" content="master@1c5e474 2026-12-09">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -377,6 +377,10 @@
                 <button class="cx-enlace" id="rdNueva" type="button">Nueva rendición</button>
               </div>
             </header>
+            <div class="rd-editando" id="rdEditando" role="status" hidden>
+              <span id="rdEditandoTxt"></span>
+              <button class="cx-enlace" id="rdEditandoCancelar" type="button">Cancelar la corrección</button>
+            </div>
             <div class="rd-cuerpo">
               <div class="rd-principal">
                 <section class="rd-tarjeta" aria-label="Datos de la rendición">
@@ -1340,7 +1344,7 @@ if (window.top !== window.self) {
 <script src="js/meses.js?v=760c5c0818f7"></script>
 <script src="js/subir.js?v=3edac8712d31"></script>
 <script src="js/escaner.js?v=4d202f3b5053"></script>
-<script src="js/rendiciones.js?v=d76c7c87032d"></script>
+<script src="js/rendiciones.js?v=0806677f3a8f"></script>
 <script src="js/panol.js?v=1304c5bb39f8"></script>
 <script src="js/planilla.js?v=e8dea8130447"></script>
 <script src="js/ejecucion.js?v=fa9d6f1664e2"></script>
@@ -1348,6 +1352,6 @@ if (window.top !== window.self) {
 <script src="js/buscador.js?v=595fa169c9f2"></script>
 <script src="js/observaciones.js?v=345b2c2c555d"></script>
 <script src="js/tema.js?v=eec696a4a418"></script>
-<script src="js/arranque.js?v=850b50d52f10"></script>
+<script src="js/arranque.js?v=71d5aba853dd"></script>
 </body>
 </html>
