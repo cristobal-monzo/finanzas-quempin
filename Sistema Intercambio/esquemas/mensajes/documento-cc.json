@@ -21,7 +21,7 @@
       "type": "object",
       "description": "Informativo: el proyecto del Recorrido que se eligió",
       "properties": {
-        "req": { "type": "string", "pattern": "^[0-9]{1,5}$" },
+        "req": { "type": "string", "pattern": "^[0-9]{1,5}t?$", "description": "N° de la Planilla, o el N° temporal «001t» de un proyecto de Gestión sin N° (recorrido.js)" },
         "titulo": { "type": "string" }
       }
     },
