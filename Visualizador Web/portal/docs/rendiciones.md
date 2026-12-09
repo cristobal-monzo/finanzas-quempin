@@ -155,3 +155,9 @@ Microsoft 365 y la cámara con recorte automático.
   Heckbert, bilineal) a un JPG `Escaneo AAAAMMDD-HHMMSS.jpg` de hasta 2 200 px; «Usar y sacar otra» vuelve a abrir la
   cámara en el mismo toque. «Recortar» en la ventana de un documento hace lo mismo con una foto ya subida y la vuelve a
   leer. Pruebas: `tests/portal/test_portal_escaner.py` (fotos dibujadas en la página).
+
+## Proyectos que ofrece la lista (2026-12-09)
+
+`rdOpciones()`: las carpetas del Centro de Costos, los proyectos en ejecución sin carpeta y, por pedido del usuario, los
+requerimientos vivos de la Planilla (`RC_VIVOS`: Evaluación, Ofertado, Adjudicado) que tengan N°. Los que no tienen carpeta
+salen «(carpeta nueva)» y el procesador la crea al enviar. No entran No adjudicado, Descartado ni Cerrado.

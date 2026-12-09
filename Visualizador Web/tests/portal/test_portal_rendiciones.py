@@ -444,3 +444,27 @@ def test_rendiciones_pagada_no_se_edita(navegador, sitio):
     assert pagina.locator("#rdEnvios .rd-editar").count() == 0
     assert not errores
     pagina.context.close()
+
+
+def test_rendiciones_ofrece_los_requerimientos_vivos_de_la_planilla(navegador, sitio):
+    """Pedido del usuario (2026-12-09): los proyectos de «Requerimientos» (Evaluación, Ofertado, Adjudicado) se ofrecen
+    como proyecto de una rendición aunque no tengan carpeta; los de otro estado, no."""
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/centro-costos-carpetas.json": _sobre("procesador", {"paises": {
+        "CL": [{"nombre": "Gastos Generales", "req": None, "documentos": 3}], "PE": []}})})
+    _rd_librerias(pagina)
+    _menu(pagina, "Rendiciones")
+    pagina.wait_for_function("() => document.querySelectorAll('#rdProyectos option').length >= 1")
+    nombres = pagina.evaluate("""() => {
+      rc.tarjetas = [
+        { req: '351', titulo: 'Oferta viva', etapa: 'oferta', planilla: { estado: 'Ofertado' } },
+        { req: '352', titulo: 'En evaluacion', etapa: 'requerimiento', planilla: { estado: 'Evaluación' } },
+        { req: '353', titulo: 'Perdida', etapa: 'oferta', planilla: { estado: 'No adjudicado' } },
+        { req: '354', titulo: 'Descartada', etapa: 'requerimiento', planilla: { estado: 'Descartado' } },
+        { req: '', titulo: 'Sin numero', etapa: 'requerimiento', planilla: { estado: 'Ofertado' } }];
+      return rdOpciones().lista.map((o) => o.carpeta);
+    }""")
+    assert "351. Oferta viva" in nombres and "352. En evaluacion" in nombres and "Gastos Generales" in nombres, nombres
+    assert not [n for n in nombres if n.startswith(("353", "354", "Sin numero"))], nombres
+    assert not errores
+    pagina.context.close()
