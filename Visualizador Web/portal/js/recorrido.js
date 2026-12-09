@@ -662,6 +662,7 @@ function rcCargar(forzar) {
   const vigente = () => turno === rcTurno;
   const rcSinDatos = (por) => { if (vigente()) rcSinDatosYa(por); };
   let rapido = false;
+  const medida = gxGuarda() ? { t: performance.now(), p: gx.pedidos, b: gx.bajados } : null;   // Conexiones (graph.js)
   const lectura = (async () => {
     // Sin la carpeta (el teléfono, o un computador que no la conectó), el resumen cifrado de solo lectura (js/resumen.js)
     let dir = null;
@@ -713,6 +714,7 @@ function rcCargar(forzar) {
       if (vigente()) setTimeout(() => rcCargar(true), 0);      // ahora lo de SharePoint
     }
     if (!vigente()) return;
+    if (medida && rc.dir && rc.dir.gxId) gxAnotar(medida, rapido);
     rc.leyendo = null;
     rcVueltaAlLeer();
     if (!$('#vistaRecorrido').hidden) rcPintar();

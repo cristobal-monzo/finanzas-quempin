@@ -111,6 +111,11 @@ tocar. Una vista nueva lleva su documento ahí, no un bloque en este archivo.
   buzón: primero los adjuntos, al final el mensaje; el procesador espera los adjuntos que OneDrive aún no baja. El resto
   del Portal sigue en solo lectura en el teléfono. La primera vez, «Dar permiso en Microsoft» (`gxDarPermiso`). Pruebas
   del teléfono: `test_portal_movil.py` (`test_en_el_telefono_la_rendicion_se_envia_por_sharepoint`).
+  **Leer y guardar todo por SharePoint** (fase 2, 2026-12-04; «También guardar en SharePoint», `quempin_portal_graph = '2'`):
+  `gxCarpetaRW` imita la carpeta del navegador. Rápido desde el 2026-12-09: descargas en paralelo, lo bajado queda en
+  IndexedDB `qpn-graph` (al abrir pinta con eso), y la consulta **delta** de Graph dice en un pedido qué carpetas cambiaron;
+  las demás listas se reusan (hasta 10 min). Si delta falla, se lista como antes. Conexiones muestra lo medido
+  (`gxTextoMedida()`: al abrir, última revisión, pedidos, «delta: sí/no»). Pruebas: `test_portal_graph_guardar.py`.
 - **Escritura en la carpeta**: un archivo por navegador
   (`quempin_portal_dispositivo`), para que OneDrive nunca junte dos versiones; se
   une todo y en cada casilla manda el cambio más reciente (`t`), también si es

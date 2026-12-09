@@ -26,8 +26,9 @@ lee su `CLAUDE.md`** (carga solo al leer archivos de esa carpeta).
   suites). Corre la suite completa antes de dar algo por bueno: por probar
   carpeta por carpeta se coló una divergencia entre el tablero y el Excel.
 - Tronco: `master` (desde el 2026-11-09; `auditoria-proceso-errores` quedó
-  fusionada). La carpeta principal no cambia de rama: cada tema va en
-  `.worktrees/<rama>` desde `master` y entra con merge cuando pasan las pruebas.
+  fusionada). La carpeta principal no cambia de rama: cada tema va en un worktree
+  **fuera de OneDrive**, `C:\Users\quemp\worktrees\finanzas\<rama>` (2026-12-09, regla 10 de la raíz),
+  desde `master`, y entra con merge cuando pasan las pruebas. Solo `.worktrees/gh-pages` queda aquí.
 - **Las 5 tareas programadas corren el código de este árbol** (`Sistema
   Intercambio/tarea_procesador.cmd`, `tarea_pedidos.cmd` y `tarea_planilla.cmd`,
   `.claude/skills/Actualizar_Finanzas/tarea_programada.cmd` y

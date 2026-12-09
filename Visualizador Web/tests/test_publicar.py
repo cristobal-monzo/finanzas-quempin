@@ -337,3 +337,57 @@ def test_en_linea_se_compara_con_el_commit_y_no_con_el_disco(tmp_path):
     servido = {"marca/fuentes.css": b"a\nb\n"}
     assert publicar.verificar_en_linea(["marca/fuentes.css"], repo, espera_max=0,
                                        bajar=lambda u: servido[u.split(publicar.URL_BASE)[1].split("?")[0]], dormir=lambda _: None) == []
+
+
+def test_lo_que_quedo_sin_subir_a_gh_pages_se_sube_encima_de_lo_nuevo(tmp_path):
+    """2026-12-09: el push de la tarea de los tableros chocó con el resumen del teléfono y el commit quedó en
+    gh-pages local sin que nadie lo supiera. subir_lo_atrasado lo pone encima de lo nuevo y lo sube; revisar_gh_pages
+    ya no se traba con esa carpeta (antes pedía pull --ff-only, que falla)."""
+    import subprocess
+    origen = tmp_path / "origen.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "gh-pages", str(origen)], check=True)
+    gh = _repo(tmp_path / "gh")
+    subprocess.run(["git", "-C", str(gh), "checkout", "-q", "-b", "gh-pages"], check=True)
+    _commit(gh, "index.html", "hub")
+    subprocess.run(["git", "-C", str(gh), "remote", "add", "origin", str(origen)], check=True)
+    subprocess.run(["git", "-C", str(gh), "push", "-q", "-u", "origin", "gh-pages"], check=True)
+    assert publicar.subir_lo_atrasado(gh, espera_seg=0) == "nada sin subir"
+    _commit(gh, "cc/index.html", "tablero")                       # la tarea hizo commit...
+    otra = tmp_path / "otra"
+    subprocess.run(["git", "clone", "-q", "-b", "gh-pages", str(origen), str(otra)], check=True)
+    for args in (["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+        subprocess.run(["git", "-C", str(otra), *args], check=True)
+    _commit(otra, "portal/datos/indice.json", "{}")                # ...y el resumen subió antes que su push
+    subprocess.run(["git", "-C", str(otra), "push", "-q", "origin", "gh-pages"], check=True)
+    subprocess.run(["git", "-C", str(gh), "fetch", "-q", "origin"], check=True)
+
+    assert "recién hechos" in publicar.subir_lo_atrasado(gh, espera_seg=3600)   # su sesión puede estar por subirlo
+    (gh / "a-medias.txt").write_text("x", encoding="utf-8")
+    assert "a medias" in publicar.subir_lo_atrasado(gh, espera_seg=0)
+    (gh / "a-medias.txt").unlink()
+    assert "subidos" in publicar.subir_lo_atrasado(gh, espera_seg=0)
+    arbol = subprocess.run(["git", "-C", str(origen), "ls-tree", "-r", "--name-only", "gh-pages"],
+                           capture_output=True, text=True, check=True).stdout.split()
+    assert arbol == ["cc/index.html", "index.html", "portal/datos/indice.json"]
+    assert publicar.subir_lo_atrasado(gh, espera_seg=0) == "nada sin subir"
+    assert publicar.subir_lo_atrasado(tmp_path / "no-hay", espera_seg=0).startswith("este equipo no tiene")
+
+
+def test_revisar_gh_pages_pone_encima_un_commit_propio_que_no_alcanzo_a_subir(tmp_path):
+    import subprocess
+    origen = tmp_path / "origen.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "gh-pages", str(origen)], check=True)
+    gh = _repo(tmp_path / "gh")
+    subprocess.run(["git", "-C", str(gh), "checkout", "-q", "-b", "gh-pages"], check=True)
+    _commit(gh, "index.html", "hub")
+    subprocess.run(["git", "-C", str(gh), "remote", "add", "origin", str(origen)], check=True)
+    subprocess.run(["git", "-C", str(gh), "push", "-q", "origin", "gh-pages"], check=True)
+    _commit(gh, "cc/index.html", "tablero")
+    otra = tmp_path / "otra"
+    subprocess.run(["git", "clone", "-q", "-b", "gh-pages", str(origen), str(otra)], check=True)
+    for args in (["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+        subprocess.run(["git", "-C", str(otra), *args], check=True)
+    _commit(otra, "portal/datos/indice.json", "{}")
+    subprocess.run(["git", "-C", str(otra), "push", "-q", "origin", "gh-pages"], check=True)
+    assert publicar.revisar_gh_pages(gh) == []
+    assert (gh / "portal" / "datos" / "indice.json").exists() and (gh / "cc" / "index.html").exists()

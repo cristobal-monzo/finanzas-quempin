@@ -535,6 +535,17 @@ def paso_panol(raiz: Path, previo, forzar):
     return "; ".join(partes), r["firma"]
 
 
+def paso_gh_pages(raiz: Path, previo, forzar):
+    """Lo publicado que quedó sin subir a GitHub Pages (2026-12-09): un push de los tableros que chocó con el resumen
+    del teléfono quedaba en gh-pages local sin que nadie lo supiera. Sin nada pendiente no usa la red. Si no se puede
+    subir, el paso queda con error en estado.json (y el vigilante avisa)."""
+    if str(AQUI.parent / "Visualizador Web") not in sys.path:
+        sys.path.insert(0, str(AQUI.parent / "Visualizador Web"))
+    import publicar
+    otra = os.environ.get("QUEMPIN_GH_PAGES")       # las pruebas la apuntan a tmp_path
+    return publicar.subir_lo_atrasado(Path(otra) if otra else publicar.RAIZ_GH_PAGES), None
+
+
 def paso_proyectos(raiz: Path, previo, forzar):
     carpetas = proyectos.carpetas_de_proyectos(AQUI, RAIZ_FACTURAS_CL if RAIZ_FACTURAS_CL.is_dir() else None)
     # La dirección web de la carpeta del Centro de Costos (2026-10-29), para «Facturas del proyecto» del Portal
@@ -581,6 +592,7 @@ PASOS = (
     ("documentos-cc", paso_documentos_cc),
     ("correo-rendiciones", paso_correo_rendiciones),
     ("panol", paso_panol),
+    ("gh-pages", paso_gh_pages),
     ("proyectos", paso_proyectos),
     ("respaldo", paso_respaldo),
 )

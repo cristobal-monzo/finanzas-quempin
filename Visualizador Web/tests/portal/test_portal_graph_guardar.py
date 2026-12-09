@@ -3,7 +3,7 @@
 Intercambio en SharePoint (gxCarpetaRW), también con la carpeta de OneDrive conectada. Un SharePoint de mentira en
 memoria responde por Graph: listar, bajar, guardar (PUT), crear carpetas (POST) y borrar (DELETE)."""
 import json
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from portal_comun import *  # noqa: F401,F403
 
@@ -27,11 +27,48 @@ class SharePoint:
         self.version = {}
         self.llamadas = []
         self.descarga_rota = False      # como SharePoint justo después de un cambio: la dirección rápida da 404
+        self.sin_delta = False          # como un SharePoint que no da la consulta delta: el Portal lista como antes
+        self.fotos = {}                 # token de delta → lo que había entonces (id → (versión, carpeta))
 
     def _carpetas_de(self, ruta):
         partes = ruta.split("/")
         for i in range(1, len(partes)):
             self.carpetas.add("/".join(partes[:i]))
+
+    def _padre(self, ruta):
+        return ruta.rsplit("/", 1)[0] if "/" in ruta else RAIZ_ID
+
+    def _foto(self):
+        f = {c: ("carpeta", self._padre(c)) for c in self.carpetas if c}
+        for r, b in self.archivos.items():
+            f[r] = (f"v{self.version.get(r, 1)}:{hash(b)}", self._padre(r))
+        return f
+
+    def delta(self, route, token):
+        """Como SharePoint desde la raíz de la biblioteca: lo que cambió desde el token, con las carpetas de más arriba
+        (también la de Intercambio y una de afuera); lo borrado viene sin su carpeta."""
+        self.llamadas.append(("GET", "delta"))
+        if self.sin_delta:
+            route.fulfill(status=400, headers=CORS, body="{}")
+            return
+        ahora, items = self._foto(), []
+        if token != "latest":
+            antes = self.fotos[token]
+            cambiados = {r for r in ahora if antes.get(r) != ahora[r]}
+            borrados = set(antes) - set(ahora)
+            arriba = {"/".join(r.split("/")[:i]) for r in cambiados | borrados for i in range(1, r.count("/") + 1)}
+            for r in sorted(cambiados | (arriba & set(ahora))):
+                x = {"id": r, "name": r.rsplit("/", 1)[-1], "parentReference": {"id": ahora[r][1]}}
+                x["folder" if ahora[r][0] == "carpeta" else "file"] = {}
+                items.append(x)
+            if cambiados or borrados:
+                items.append({"id": RAIZ_ID, "name": "Intercambio", "folder": {}, "parentReference": {"id": "afuera"}})
+                items.append({"id": "otra-cosa", "name": "x.docx", "file": {}, "parentReference": {"id": "afuera"}})
+            items += [{"id": r, "deleted": {"state": "deleted"}} for r in sorted(borrados)]
+        token = str(len(self.fotos) + 1)
+        self.fotos[token] = ahora
+        body = {"value": items, "@odata.deltaLink": f"https://graph.microsoft.com/v1.0/drives/{DRIVE}/root/delta?token={token}"}
+        route.fulfill(status=200, content_type="application/json", headers=CORS, body=json.dumps(body))
 
     def ruta(self, id_):
         return "" if id_ == RAIZ_ID else id_
@@ -56,6 +93,9 @@ class SharePoint:
             route.fulfill(status=204, headers=CORS)
             return
         ruta = unquote(urlparse(req.url).path)
+        if ruta == f"/v1.0/drives/{DRIVE}/root/delta":
+            self.delta(route, parse_qs(urlparse(req.url).query)["token"][0])
+            return
         self.llamadas.append((req.method, ruta))
         assert ruta.startswith(ITEMS), ruta
         resto = ruta[len(ITEMS):]
@@ -262,8 +302,74 @@ def test_al_volver_a_abrir_pinta_con_lo_guardado_y_baja_solo_lo_que_cambio(naveg
                              "rc.datos.formulaciones.some((f) => f.datos.codigo === 'F0-NUEVA')")
     bajados = [r for m, r in sp.llamadas if m == "GET" and r.endswith("/content")]
     assert all("formulador/f0.json" in r for r in bajados)          # vía la descarga rápida, o por el id
+    # Con delta (2026-12-09) se vuelven a listar solo la carpeta del equipo y las que llevan a lo que cambió
+    listadas = sorted({r[len(ITEMS):-len("/children")] for m, r in sp.llamadas if m == "GET" and r.endswith("/children")})
+    assert listadas == sorted([RAIZ_ID, "publicado", "publicado/formulador"]), listadas
+    assert ("GET", "delta") in sp.llamadas
     assert pagina.evaluate("rc.dir.gxId") and pagina.evaluate("rcEscribe()")
     pagina.evaluate("gxOlvidar()")
     assert not pagina.evaluate("gxHayGuardado()")
+    assert errores == []
+    pagina.context.close()
+
+
+def _listadas(sp):
+    return sorted(r[len(ITEMS):-len("/children")] for m, r in sp.llamadas if m == "GET" and r.endswith("/children"))
+
+
+def test_con_delta_una_revision_sin_cambios_no_vuelve_a_listar_las_carpetas(navegador, sitio):
+    """2026-12-09 (punto 1 de las mejoras): antes cada revisión volvía a listar todas las carpetas que lee el Portal.
+    Con delta, un pedido dice qué cambió; sin cambios solo se lista la carpeta del equipo."""
+    datos = _datos()
+    for i in range(3):
+        datos[f"publicado/formulador/f{i}.json"] = {"esquema": "quempin.intercambio/1", "datos": {"codigo": f"F{i}"}}
+    sp = SharePoint(datos)
+    pagina, errores = _portal_guarda(navegador, sitio, sp)
+    pagina.evaluate("GX.vidaLista = 0")                  # sin esperar los 2 s de la lista en memoria
+    sp.llamadas.clear()
+    pagina.evaluate("rcCargar(true)")
+    assert _listadas(sp) == [RAIZ_ID]
+    assert ("GET", "delta") in sp.llamadas
+    # Otro computador cambia una formulación: se listan solo su carpeta y las de más arriba, y se ve el cambio
+    sp.archivos["publicado/formulador/f1.json"] = json.dumps({"esquema": "quempin.intercambio/1", "datos": {"codigo": "F1-NUEVA"}}).encode()
+    sp.version["publicado/formulador/f1.json"] = 5
+    sp.llamadas.clear()
+    pagina.evaluate("rcCargar(true)")
+    assert pagina.evaluate("rc.datos.formulaciones.some((f) => f.datos.codigo === 'F1-NUEVA')")
+    # (la del equipo puede ir dos veces: la lista de siempre va en paralelo con delta, que también la marca)
+    assert sorted(set(_listadas(sp))) == sorted([RAIZ_ID, "publicado", "publicado/formulador"])
+    # Lo que guarda este navegador marca su carpeta: la lista siguiente lo trae aunque delta aún no lo diga
+    pagina.evaluate("""async () => {
+        const b = await rc.dir.getDirectoryHandle('buzon');
+        const w = await (await b.getFileHandle('propio.json', { create: true })).createWritable();
+        await w.write('{}'); await w.close();
+    }""")
+    assert pagina.evaluate("""async () => {
+        const b = await rc.dir.getDirectoryHandle('buzon');
+        for await (const [n] of b.entries()) if (n === 'propio.json') return true;
+        return false;
+    }""")
+    # Lo medido queda a la vista en Conexiones (punto 2)
+    texto = pagina.evaluate("gxTextoMedida()")
+    assert "al abrir" in texto and "pedidos" in texto and "delta: sí" in texto, texto
+    assert pagina.evaluate("gx.carga.pedidos > 0 && gx.ultima.pedidos > 0")
+    assert errores == []
+    pagina.context.close()
+
+
+def test_sin_delta_lista_como_antes_y_ve_los_cambios(navegador, sitio):
+    datos = _datos()
+    datos["publicado/formulador/f0.json"] = {"esquema": "quempin.intercambio/1", "datos": {"codigo": "F0"}}
+    sp = SharePoint(datos)
+    sp.sin_delta = True
+    pagina, errores = _portal_guarda(navegador, sitio, sp)
+    pagina.evaluate("GX.vidaLista = 0")
+    sp.archivos["publicado/formulador/f0.json"] = json.dumps({"esquema": "quempin.intercambio/1", "datos": {"codigo": "F0-NUEVA"}}).encode()
+    sp.version["publicado/formulador/f0.json"] = 3
+    sp.llamadas.clear()
+    pagina.evaluate("rcCargar(true)")
+    assert pagina.evaluate("rc.datos.formulaciones.some((f) => f.datos.codigo === 'F0-NUEVA')")
+    assert len(_listadas(sp)) > 3                         # todas, como antes
+    assert "delta: no" in pagina.evaluate("gxTextoMedida()")
     assert errores == []
     pagina.context.close()

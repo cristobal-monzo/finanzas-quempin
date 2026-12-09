@@ -32,12 +32,14 @@ const GX = {
   semanasAdelante: 12,
   aLaVez: 10,                       // descargas a la vez (SharePoint responde por HTTP/2)
   vidaLista: 2000,                  // ms que se reusa la lista de una carpeta (la Planificación mira cada 3 s)
+  vidaConfianza: 10 * 60000,        // con delta, ms que una lista sin cambios se reusa sin volver a pedirla
   vidaLectura: 10000,               // ms que un archivo sacado de entries() se lee sin volver a listar su carpeta
   maxPrecarga: 512 * 1024,          // .json hasta este tamaño se bajan apenas se lista su carpeta
   maxPut: 4 * 1024 * 1024,          // más grande: sesión de subida por partes
   parte: 10 * 327680                // tamaño de cada parte (múltiplo de 320 KiB, como pide Graph)
 };
-const gx = { cache: new Map(), falta: null, error: '', leidos: 0, ms: 0, cuando: 0, deGuardado: false, rapidoHecho: false };
+const gx = { cache: new Map(), falta: null, error: '', leidos: 0, ms: 0, cuando: 0, deGuardado: false, rapidoHecho: false,
+  pedidos: 0, bajados: 0, visible: 0, carga: null, ultima: null };   // lo que se mide (Conexiones, 2026-12-09)
 
 const gxModoGuardado = () => { try { return localStorage.getItem(GX.encendido) || '0'; } catch (e) { return '0'; } };
 const gxEncendido = () => gxModoGuardado() === '1' || gxModoGuardado() === '2';
@@ -47,6 +49,7 @@ const gxHayCuenta = () => typeof window.QuempinCuenta === 'object' && !!QuempinC
 async function gxPedir(ruta, reintento) {
   let t = await QuempinCuenta.token(GX.scope);
   if (!t) { const e = new Error('sin permiso'); e.falta = 'permiso'; throw e; }
+  gx.pedidos += 1;
   const r = await fetch(GX.api + ruta, { headers: { Authorization: 'Bearer ' + t } });
   if (r.status === 401 && !reintento) { await QuempinCuenta.token(GX.scope, true); return gxPedir(ruta, true); }
   if (r.status === 429 && !reintento) {
@@ -76,7 +79,7 @@ const gxJson = (x) => x.file && /\.json$/i.test(x.name);
 async function gxDescargar(x) {
   let r = null;
   const url = x['@microsoft.graph.downloadUrl'];
-  if (url) { try { r = await fetch(url); } catch (e) { r = null; } }
+  if (url) { gx.pedidos += 1; try { r = await fetch(url); } catch (e) { r = null; } }
   if (r && r.ok) return r;
   return gxLlamar('GET', 'drives/' + GX.drive + '/items/' + x.id + '/content');
 }
@@ -197,6 +200,7 @@ async function gxLlamar(metodo, ruta, cuerpo, tipo, reintento) {
   const h = { Authorization: 'Bearer ' + t };
   if (tipo) h['Content-Type'] = tipo;
   let r;
+  gx.pedidos += 1;
   try { r = await fetch(ruta.startsWith('https:') ? ruta : GX.api + ruta, { method: metodo, headers: h, body: cuerpo }); }
   catch (x) { const e = new Error('sin conexión con SharePoint'); e.falta = 'red'; throw e; }
   if (r.status === 401 && !reintento) { await QuempinCuenta.token(GX.scope, true); return gxLlamar(metodo, ruta, cuerpo, tipo, true); }
@@ -242,6 +246,8 @@ async function gxDbPoner(almacen, clave, valor) {
 }
 async function gxOlvidar() {
   gxListas.clear(); gxBlobs.clear();
+  Object.assign(gxDelta, { link: '', base: 0, revisado: 0, ok: false, pausa: 0 });
+  gxDelta.sucias.clear();
   const db = await gxDb();
   if (db) db.close();
   gxDbP = null;
@@ -251,26 +257,99 @@ async function gxOlvidar() {
 const gxListando = new Map();
 async function gxListar(id, fresco) {
   const ya = gxListas.get(id);
-  if (!fresco && ya && Date.now() - ya.t < GX.vidaLista) return ya.hijos;
+  if (!fresco && ya && Date.now() - ya.t < GX.vidaLista && !gxDelta.sucias.has(id)) return ya.hijos;
   if (gx.deGuardado && !fresco) {
     const g = ya || await gxDbLeer('listas', id);
     if (g) return g.hijos;
   }
+  if (!fresco && !gxListando.has(id)) {
+    const g = ya || await gxDbLeer('listas', id);
+    if (g && await gxSinCambios(id, g)) { gxListas.set(id, g); return g.hijos; }
+  }
   if (gxListando.has(id)) return gxListando.get(id);
+  const t = Date.now();              // antes de pedirla: lo que cambie mientras tanto lo trae el próximo delta
+  gxDelta.sucias.delete(id);
   const p = gxHijos(id).then((hijos) => {
-    gxListas.set(id, { t: Date.now(), hijos });
-    gxDbPoner('listas', id, { t: Date.now(), hijos });
+    gxListas.set(id, { t, hijos });
+    gxDbPoner('listas', id, { t, hijos });
     return hijos;
   });
   gxListando.set(id, p);
   try { return await p; } finally { gxListando.delete(id); }
+}
+/* Qué cambió (consulta delta de Graph, 2026-12-09, pedido del usuario: «dale con toda tu propuesta»). Antes cada carpeta
+   se volvía a listar cada GX.vidaLista ms: la Planificación mira cada 3 s y eran ~10 pedidos por vuelta y por persona.
+   Ahora un solo pedido dice qué cambió en la biblioteca desde el anterior, y la lista de una carpeta sin cambios se reusa
+   (hasta GX.vidaConfianza, por si acaso). En SharePoint delta solo se pide desde la raíz de la biblioteca: trae también
+   lo de otras carpetas, que no se usa. Una lista sirve si se pidió después de empezar la cadena de deltas (base) y
+   ningún delta marcó su carpeta. La cadena se guarda en IndexedDB con lo marcado, para el Portal que se vuelve a abrir.
+   Si delta falla (sin permiso, vencido, SharePoint no lo da), se lista como antes y se reintenta en un minuto. */
+const gxDelta = { link: '', base: 0, revisado: 0, ok: false, pausa: 0, sucias: new Set(), p: null };
+const gxSucia = (id) => { gxListas.delete(id); gxDelta.sucias.add(id); };
+async function gxDeltaPaginas(ruta) {
+  const items = [];
+  for (;;) {
+    const j = await gxPedir(ruta);
+    (j.value || []).forEach((x) => items.push(x));
+    if (j['@odata.nextLink']) { ruta = j['@odata.nextLink'].replace(GX.api, ''); continue; }
+    if (!j['@odata.deltaLink']) throw new Error('delta sin deltaLink');
+    return { items, link: j['@odata.deltaLink'].replace(GX.api, '') };
+  }
+}
+// Marca la carpeta de cada cosa que cambió. Lo borrado puede venir sin su carpeta: se busca en las listas guardadas.
+function gxDeltaMarcar(items) {
+  for (const x of items) {
+    const padre = x.parentReference && x.parentReference.id;
+    if (padre) gxDelta.sucias.add(padre);
+    else for (const [id, l] of gxListas) if (l.hijos.some((h) => h.id === x.id)) gxDelta.sucias.add(id);
+    if (x.deleted && x.folder) gxDelta.sucias.add(x.id);
+  }
+}
+// true si delta está al día (revisado hace menos de GX.vidaLista); false si no se puede usar
+async function gxDeltaRevisar() {
+  if (gxDelta.p) return gxDelta.p;
+  if (gxDelta.ok && Date.now() - gxDelta.revisado < GX.vidaLista) return true;
+  if (Date.now() < gxDelta.pausa) return false;
+  gxDelta.p = (async () => {
+    const t0 = Date.now();
+    try {
+      if (!gxDelta.link) {
+        const g = await gxDbLeer('listas', '_delta');
+        if (g && g.link && t0 - g.revisado < GX.vidaConfianza) {
+          Object.assign(gxDelta, { link: g.link, base: g.base });
+          (g.sucias || []).forEach((id) => gxDelta.sucias.add(id));
+        }
+      }
+      if (!gxDelta.link) {
+        const r = await gxDeltaPaginas('drives/' + GX.drive + '/root/delta?token=latest');
+        Object.assign(gxDelta, { link: r.link, base: t0 });
+      } else {
+        const r = await gxDeltaPaginas(gxDelta.link);
+        gxDeltaMarcar(r.items);
+        gxDelta.link = r.link;
+      }
+      Object.assign(gxDelta, { ok: true, revisado: t0 });
+      gxDbPoner('listas', '_delta', { link: gxDelta.link, base: gxDelta.base, revisado: t0, sucias: [...gxDelta.sucias] });
+      return true;
+    } catch (e) {
+      Object.assign(gxDelta, { link: '', ok: false, pausa: Date.now() + 60000 });
+      return false;
+    } finally { gxDelta.p = null; }
+  })();
+  return gxDelta.p;
+}
+// ¿La lista l de la carpeta id sigue igual que en SharePoint?
+async function gxSinCambios(id, l) {
+  if (!l || !l.t || Date.now() - l.t > GX.vidaConfianza) return false;
+  if (!(await gxDeltaRevisar())) return false;
+  return l.t >= gxDelta.base && !gxDelta.sucias.has(id);
 }
 // Si hay una lectura guardada de la carpeta del equipo: la primera vuelta de rcCargar la usa para pintar al tiro
 async function gxHayGuardado() { return !!(await gxDbLeer('listas', GX.carpeta)); }
 async function gxCrearCarpeta(padre, nombre) {
   const r = await gxLlamar('POST', 'drives/' + GX.drive + '/items/' + padre + '/children',
     JSON.stringify({ name: nombre, folder: {}, '@microsoft.graph.conflictBehavior': 'fail' }), 'application/json');
-  gxListas.delete(padre);
+  gxSucia(padre);
   if (r.status === 409) {               // otro la creó recién
     const x = (await gxListar(padre, true)).find((i) => i.name === nombre && i.folder);
     if (x) return x;
@@ -294,7 +373,7 @@ async function gxPoner(padre, nombre, blob) {
       if (!r.ok && r.status !== 202) break;
     }
   }
-  gxListas.delete(padre);
+  gxSucia(padre);
   if (!r || !r.ok) { const e = gxError('NotAllowedError', 'SharePoint no guardó ' + nombre + (r ? ' (' + r.status + ')' : '')); throw e; }
 }
 // El contenido de un archivo (Blob), de la memoria si no cambió su eTag. Dos pedidos del mismo archivo a la vez
@@ -311,6 +390,7 @@ async function gxContenido(x) {
     const r = await gxDescargar(x);
     if (!r.ok) throw gxError('NotReadableError', 'No se bajó ' + x.name + ' (' + r.status + ')');
     const blob = await r.blob();
+    gx.bajados += 1;
     gxBlobs.set(x.id, { eTag: x.eTag, blob });
     gxDbPoner('archivos', x.id, { eTag: x.eTag, blob });
     return blob;
@@ -383,7 +463,7 @@ function gxCarpetaRW(id, nombre) {
       const x = (await gxListar(id, true)).find((i) => i.name === n);
       if (!x) throw gxError('NotFoundError', n);
       const r = await gxLlamar('DELETE', 'drives/' + GX.drive + '/items/' + x.id);
-      gxListas.delete(id);
+      gxSucia(id);
       if (!r.ok && r.status !== 404) throw gxError('NotAllowedError', 'SharePoint no borró ' + n + ' (' + r.status + ')');
     },
     async *entries() { const l = await gxListar(id); gxPrecargar(l); for (const x of l) yield [x.name, hijo(x)]; },
@@ -402,7 +482,8 @@ async function gxAbrirRW() {
   if (!gxGuarda()) { gx.falta = 'apagado'; return null; }
   if (!gxHayCuenta()) { gx.falta = 'cuenta'; return null; }
   try {
-    await gxListar(GX.carpeta, true);
+    // delta en paralelo: la cadena empieza antes de las demás listas, así esas sirven la próxima vez
+    await Promise.all([gxListar(GX.carpeta, true), gxDeltaRevisar()]);
     gx.cuando = Date.now();
     gx.error = '';
     gxPintar();
@@ -413,6 +494,32 @@ async function gxAbrirRW() {
     gxPintar();
     return null;
   }
+}
+
+/* Cuánto tarda leer la carpeta del equipo y cuántos pedidos hace (2026-12-09, pedido del usuario: la fase 2 se publicó sin
+   medir con la carpeta real y la lentitud la vio él). Lo anota rcCargar; se ve en Conexiones. visible = desde que se abrió
+   la página hasta pintar con lo guardado; carga = la primera lectura completa; ultima = la revisión más reciente. */
+function gxAnotar(m, rapido) {
+  const ahora = performance.now();
+  if (rapido) { gx.visible = Math.round(ahora); return; }
+  const d = { ms: Math.round(ahora - m.t), pedidos: gx.pedidos - m.p, bajados: gx.bajados - m.b, cuando: Date.now() };
+  if (!gx.carga) gx.carga = Object.assign({ alDia: Math.round(ahora) }, d);
+  gx.ultima = d;
+  gxPintar();
+}
+const gxSeg = (ms) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+function gxTextoMedida() {
+  const partes = [];
+  if (gx.carga) {
+    partes.push('al abrir: ' + (gx.visible ? 'visible en ' + gxSeg(gx.visible) + ', ' : '') + 'al día en ' + gxSeg(gx.carga.alDia) +
+      ' (' + gx.carga.pedidos + ' pedidos, ' + gx.carga.bajados + ' archivos bajados)');
+  }
+  if (gx.ultima && gx.ultima !== gx.carga) {
+    partes.push('última revisión ' + new Date(gx.ultima.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) +
+      ': ' + gxSeg(gx.ultima.ms) + ', ' + gx.ultima.pedidos + ' pedidos');
+  }
+  partes.push('delta: ' + (gxDelta.ok ? 'sí' : 'no'));
+  return partes.join(' · ');
 }
 
 // Pasa por Microsoft para dar el permiso de leer y escribir archivos (la primera vez, o si venció)
@@ -434,7 +541,7 @@ function gxPintar() {
   let txt = 'Apagado: sin la carpeta, el Portal lee el resumen de cada 30 minutos.';
   if (si && gx.falta === 'permiso') txt = 'Falta dar el permiso de Microsoft para leer los archivos.';
   else if (si && gx.falta === 'red') txt = 'No se pudo leer SharePoint: ' + gx.error;
-  else if (gxGuarda() && gx.cuando) txt = 'Leyendo y guardando en SharePoint (revisado ' + new Date(gx.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) + ').';
+  else if (gxGuarda() && gx.cuando) txt = 'Leyendo y guardando en SharePoint · ' + gxTextoMedida() + '.';
   else if (si && gx.cuando) txt = 'Leído ' + new Date(gx.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) + ' en ' + (gx.ms / 1000).toFixed(1) + ' s (' + gx.leidos + ' archivos nuevos).';
   else if (si) txt = 'Encendido: se usa cuando la carpeta no está conectada (el teléfono, otro computador).';
   $('#gxEstado').textContent = txt;

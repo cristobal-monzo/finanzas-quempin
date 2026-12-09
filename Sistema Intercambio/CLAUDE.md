@@ -131,7 +131,9 @@ app.integraciones.ecosistema procesar`, con su Python 3.11) → Mercado Público
 vuelta) → proyectos entregados (`cierre_entregados.py`, cada vuelta) →
 carpetas de facturas → documentos del Portal (`documentos_cc.py`) → correo de las rendiciones (`correo_rendiciones.py`,
 por Outlook de ese PC) → el Pañol (`panol.py`: lee el Pañol de Cloudflare, publica `panol.json`, baja las fotos nuevas a
-`publicado/panol-fotos/` (40 por vuelta) y le sube los N° adjudicados; sin red no falla) → `proyectos.json` → `estado.json`.
+`publicado/panol-fotos/` (40 por vuelta) y le sube los N° adjudicados; sin red no falla) → `gh-pages` (2026-12-09: sube los
+commits de `.worktrees/gh-pages` que quedaron sin subir, p. ej. un push de los tableros que chocó con el resumen del
+teléfono; sin nada pendiente no usa la red; si no puede, queda con error en `estado.json`) → `proyectos.json` → `estado.json`.
 
 - **Turnos** (`TURNO_SEG`): Mercado Público y Oportunidades consultan la API cada 3 horas (eran 50–170 s de cada vuelta);
   la última vez queda en `_turnos` de `procesador_estado.json`. Entre turnos, `estado.json` repite su último resultado
