@@ -1604,6 +1604,8 @@ function ejPintarV2(t, m, raiz, sinClave) {
   cuerpo.append(tres);
   const panol = ejPanolEl(m);
   if (panol) cuerpo.append(panol);
+  const calculos = ejCalculosEl(m);
+  if (calculos) cuerpo.append(calculos);
   raiz.append(idx, cuerpo);
 }
 // El resumen grande de arriba: avance, dinero y margen; debajo, la venta, el cierre, lo comprometido y la mano de obra
@@ -3866,6 +3868,76 @@ function ejPanolEl(m) {
   materiales.forEach((x) => fila(x.codigo, x.nombre, `salió ${pnFecha(x.ultima)}`, `${pnNum(x.cantidad)} ${x.unidad}`.trim(), false));
   s.append(ul);
   if (atras) s.append(crear('p', 'ej-pista', atras === 1 ? '1 herramienta pasó su plazo de devolución.' : `${atras} herramientas pasaron su plazo de devolución.`));
+  return s;
+}
+/* Los cálculos de la Calculadora Técnica guardados en este proyecto (2026-12-09, plan «Calculadora con proyectos»): la
+   Calculadora los deja en publicado/calculos/<id>.json con el N° de la Planilla; aquí se ven con su veredicto y un clic
+   los abre en la Calculadora (?caso=<id>). Solo lee. Sin cálculos de ese N°, el panel no aparece. */
+const ejCalculos = { lista: [], leido: 0, leyendo: null };
+const EJ_CALC_MODULOS = { hidrogeno: 'Hidrógeno', 'gn-glp': 'Gas natural / GLP', 'otros-gases': 'Otros gases', diametro: 'Diámetro de tubería' };
+const EJ_CALC_HERR = { hidrogeno: 'hidrogeno', 'gn-glp': 'gas', 'otros-gases': 'otros-gases', diametro: 'diametro' };
+const EJ_CALC_VEREDICTO = { ok: ['Cumple', 'ok'], revisar: ['Revisar', 'warn'], 'no-cumple': ['No cumple', 'mal'] };
+const EJ_CALC_RELEER_MS = 5 * 60 * 1000;
+function ejCalculosFirma(lista) { return lista.map((d) => d.id + '@' + d.modificado).sort().join('|'); }
+function ejCargarCalculos() {
+  if (ejCalculos.leyendo) return ejCalculos.leyendo;
+  const dir = rc.dir;
+  if (!dir) return Promise.resolve(false);
+  ejCalculos.leyendo = (async () => {
+    const por = new Map();
+    for (const sobre of await rcJsonDe(await rcSub(dir, 'publicado', 'calculos'))) {
+      const d = sobre && sobre.tipo === 'calculos-proyecto' && sobre.datos;
+      if (!d || !d.id || !d.req || !EJ_CALC_MODULOS[d.modulo]) continue;
+      const previo = por.get(d.id);
+      if (!previo || String(d.modificado) > String(previo.modificado)) por.set(d.id, d);   // el más reciente de cada id
+    }
+    const antes = ejCalculosFirma(ejCalculos.lista);
+    ejCalculos.lista = [...por.values()].filter((d) => !d.eliminado);
+    ejCalculos.leido = Date.now();
+    return ejCalculosFirma(ejCalculos.lista) !== antes;
+  })().catch((e) => { console.error(e); return false; }).then((cambio) => { ejCalculos.leyendo = null; return cambio; });
+  return ejCalculos.leyendo;
+}
+function ejCalculosDe(req) { return req ? ejCalculos.lista.filter((d) => String(d.req) === String(req)).sort((a, b) => String(b.modificado).localeCompare(String(a.modificado))) : []; }
+function ejAbrirCalculo(d) {
+  const herr = HERR.get(EJ_CALC_HERR[d.modulo]);
+  if (!herr) return;
+  const u = new URL(urlDe(herr), location.href);
+  u.searchParams.set('caso', d.id);
+  abrir(herr.id, { url: u.href });
+}
+function ejCalculosEl(m) {
+  const t = m.t;
+  if (!t.req) return null;
+  if (rc.dir && !ejCalculos.leyendo && (!ejCalculos.leido || Date.now() - ejCalculos.leido > EJ_CALC_RELEER_MS)) {
+    ejCargarCalculos().then((cambio) => {
+      const vista = $('#vistaEjecucion');
+      if (cambio && !vista.hidden && ej.clave === t.clave && !document.querySelector('dialog[open]')) ejPintar();
+    });
+  }
+  const lista = ejCalculosDe(t.req);
+  if (!lista.length) return null;
+  const { s } = ejPanel('Cálculos', String(lista.length), 'Cálculos de la Calculadora Técnica guardados con el N° de este proyecto. Se guardan desde la Calculadora, eligiendo el proyecto; un clic lo abre ahí con sus datos.');
+  const ul = crear('ul', 'ej-lista ej-calculos');
+  lista.forEach((d) => {
+    const li = crear('li');
+    li.dataset.calculo = d.id;
+    const txt = crear('span', 'ej-li-txt');
+    const kpis = ((d.resumen && d.resumen.kpis) || []).slice(0, 3).map((k) => k.etiqueta + ' ' + k.valor).join(' · ');
+    const fecha = Date.parse(d.modificado);
+    txt.append(crear('b', null, d.nombre), crear('span', null, [EJ_CALC_MODULOS[d.modulo], kpis, d.por, Number.isFinite(fecha) ? pnFecha(d.modificado) : ''].filter(Boolean).join(' · ')));
+    const der = crear('span', 'ej-li-der');
+    const v = EJ_CALC_VEREDICTO[d.resumen && d.resumen.veredicto];
+    if (v) { const chip = crear('span', 'rc-chip', v[0]); chip.dataset.nivel = v[1]; der.append(chip); }
+    li.append(txt, der);
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    li.title = 'Abrir en la Calculadora';
+    li.addEventListener('click', () => ejAbrirCalculo(d));
+    li.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ejAbrirCalculo(d); } });
+    ul.append(li);
+  });
+  s.append(ul);
   return s;
 }
 // Quién va al proyecto esta semana, día por día, y en qué vehículo (de la Planificación semanal)

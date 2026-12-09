@@ -32,6 +32,7 @@ const GX = {
   semanasAdelante: 12,
   aLaVez: 10,                       // descargas a la vez (SharePoint responde por HTTP/2)
   vidaLista: 2000,                  // ms que se reusa la lista de una carpeta (la Planificación mira cada 3 s)
+  vidaDelta: 3000,                  // ms que vale una consulta delta: una por revisión (antes se repetía si la revisión duraba más de 2 s)
   vidaConfianza: 10 * 60000,        // con delta, ms que una lista sin cambios se reusa sin volver a pedirla
   vidaLectura: 10000,               // ms que un archivo sacado de entries() se lee sin volver a listar su carpeta
   maxPrecarga: 512 * 1024,          // .json hasta este tamaño se bajan apenas se lista su carpeta
@@ -59,14 +60,23 @@ async function gxPedir(ruta, reintento) {
   if (!r.ok) { const e = new Error('Graph respondió ' + r.status); e.falta = r.status === 403 ? 'permiso' : 'red'; throw e; }
   return r.json();
 }
+// De qué es cada pedido (lista, delta, baja, guarda), para el detalle de Conexiones (2026-12-09: la primera medida real
+// dio 18 pedidos por revisión y no se sabía de qué). gxNombres: id de carpeta → nombre, sacado de las listas.
+const gxTraza = [];
+const gxNombres = new Map([[GX.carpeta, 'Intercambio']]);
+function gxAnotarPedido(tipo, que) {
+  gxTraza.push({ t: performance.now(), tipo, que: que || '' });
+  if (gxTraza.length > 500) gxTraza.splice(0, gxTraza.length - 500);
+}
 // Los hijos de una carpeta (todas las páginas), con la dirección de descarga de cada archivo
 async function gxHijos(id) {
   const sel = '$select=id,name,size,file,folder,lastModifiedDateTime,eTag,@microsoft.graph.downloadUrl&$top=999';
   let ruta = 'drives/' + GX.drive + '/items/' + id + '/children?' + sel;
   const salida = [];
   while (ruta) {
+    gxAnotarPedido('lista', gxNombres.get(id) || id);
     const j = await gxPedir(ruta);
-    (j.value || []).forEach((x) => salida.push(x));
+    (j.value || []).forEach((x) => { salida.push(x); if (x.folder) gxNombres.set(x.id, x.name); });
     ruta = j['@odata.nextLink'] ? j['@odata.nextLink'].replace(GX.api, '') : '';
   }
   return salida;
@@ -79,7 +89,7 @@ const gxJson = (x) => x.file && /\.json$/i.test(x.name);
 async function gxDescargar(x) {
   let r = null;
   const url = x['@microsoft.graph.downloadUrl'];
-  if (url) { gx.pedidos += 1; try { r = await fetch(url); } catch (e) { r = null; } }
+  if (url) { gx.pedidos += 1; gxAnotarPedido('baja', x.name); try { r = await fetch(url); } catch (e) { r = null; } }
   if (r && r.ok) return r;
   return gxLlamar('GET', 'drives/' + GX.drive + '/items/' + x.id + '/content');
 }
@@ -201,6 +211,7 @@ async function gxLlamar(metodo, ruta, cuerpo, tipo, reintento) {
   if (tipo) h['Content-Type'] = tipo;
   let r;
   gx.pedidos += 1;
+  gxAnotarPedido(metodo === 'GET' ? 'baja' : 'guarda', decodeURIComponent((ruta.match(/:\/([^:]+):\//) || [])[1] || ''));
   try { r = await fetch(ruta.startsWith('https:') ? ruta : GX.api + ruta, { method: metodo, headers: h, body: cuerpo }); }
   catch (x) { const e = new Error('sin conexión con SharePoint'); e.falta = 'red'; throw e; }
   if (r.status === 401 && !reintento) { await QuempinCuenta.token(GX.scope, true); return gxLlamar(metodo, ruta, cuerpo, tipo, true); }
@@ -289,6 +300,7 @@ const gxSucia = (id) => { gxListas.delete(id); gxDelta.sucias.add(id); };
 async function gxDeltaPaginas(ruta) {
   const items = [];
   for (;;) {
+    gxAnotarPedido('delta');
     const j = await gxPedir(ruta);
     (j.value || []).forEach((x) => items.push(x));
     if (j['@odata.nextLink']) { ruta = j['@odata.nextLink'].replace(GX.api, ''); continue; }
@@ -296,19 +308,34 @@ async function gxDeltaPaginas(ruta) {
     return { items, link: j['@odata.deltaLink'].replace(GX.api, '') };
   }
 }
-// Marca la carpeta de cada cosa que cambió. Lo borrado puede venir sin su carpeta: se busca en las listas guardadas.
-function gxDeltaMarcar(items) {
+/* Marca la carpeta de cada cosa que cambió, solo si su lista guardada ya no sirve. 2026-12-09, primera medida real: 18
+   pedidos por revisión. Delta trae también todas las carpetas de más arriba de cada cambio (su eTag cambia con lo de
+   adentro), y un archivo de presencia hacía volver a listar presencia, publicado y la del equipo. Una carpeta que sigue
+   con el mismo nombre en la lista de su madre no la cambia; un archivo con el mismo eTag que ya está en la lista
+   (lo que guardó este navegador) tampoco. Lo borrado puede venir sin su carpeta: se busca en las listas guardadas. */
+async function gxDeltaMarcar(items) {
   for (const x of items) {
     const padre = x.parentReference && x.parentReference.id;
-    if (padre) gxDelta.sucias.add(padre);
-    else for (const [id, l] of gxListas) if (l.hijos.some((h) => h.id === x.id)) gxDelta.sucias.add(id);
     if (x.deleted && x.folder) gxDelta.sucias.add(x.id);
+    if (!padre) {
+      for (const [id, l] of gxListas) if (l.hijos.some((h) => h.id === x.id)) gxDelta.sucias.add(id);
+      continue;
+    }
+    if (gxDelta.sucias.has(padre)) continue;
+    // Una lista en camino se espera y se compara con ella: si ya trae lo mismo, salió después del cambio
+    const enCamino = gxListando.has(padre) ? await gxListando.get(padre).catch(() => null) : null;
+    const l = enCamino ? { hijos: enCamino } : (gxListas.get(padre) || await gxDbLeer('listas', padre));
+    if (!l) continue;                                                       // una carpeta que este Portal no guarda
+    const ya = l.hijos.find((h) => h.id === x.id);
+    const igual = ya && !x.deleted && x.name && ya.name === x.name &&
+      (x.folder ? !!ya.folder : !!x.eTag && ya.eTag === x.eTag);
+    if (!igual) gxDelta.sucias.add(padre);
   }
 }
-// true si delta está al día (revisado hace menos de GX.vidaLista); false si no se puede usar
+// true si delta está al día (revisado hace menos de GX.vidaDelta); false si no se puede usar
 async function gxDeltaRevisar() {
   if (gxDelta.p) return gxDelta.p;
-  if (gxDelta.ok && Date.now() - gxDelta.revisado < GX.vidaLista) return true;
+  if (gxDelta.ok && Date.now() - gxDelta.revisado < GX.vidaDelta) return true;
   if (Date.now() < gxDelta.pausa) return false;
   gxDelta.p = (async () => {
     const t0 = Date.now();
@@ -325,7 +352,7 @@ async function gxDeltaRevisar() {
         Object.assign(gxDelta, { link: r.link, base: t0 });
       } else {
         const r = await gxDeltaPaginas(gxDelta.link);
-        gxDeltaMarcar(r.items);
+        await gxDeltaMarcar(r.items);
         gxDelta.link = r.link;
       }
       Object.assign(gxDelta, { ok: true, revisado: t0 });
@@ -503,9 +530,26 @@ function gxAnotar(m, rapido) {
   const ahora = performance.now();
   if (rapido) { gx.visible = Math.round(ahora); return; }
   const d = { ms: Math.round(ahora - m.t), pedidos: gx.pedidos - m.p, bajados: gx.bajados - m.b, cuando: Date.now() };
+  const n = { lista: 0, delta: 0, baja: 0, guarda: 0 };
+  const carpetas = [];
+  gxTraza.filter((x) => x.t >= m.t).forEach((x) => {
+    n[x.tipo] += 1;
+    if (x.tipo === 'lista' && !carpetas.includes(x.que)) carpetas.push(x.que);
+  });
+  d.detalle = Object.assign(n, { carpetas });
   if (!gx.carga) gx.carga = Object.assign({ alDia: Math.round(ahora) }, d);
   gx.ultima = d;
   gxPintar();
+}
+// «(3 listas: publicado, presencia, Intercambio; 1 delta; 2 bajadas; 1 guardada)»
+function gxTextoDetalle(n) {
+  if (!n) return '';
+  const p = [];
+  if (n.lista) p.push(n.lista + (n.lista === 1 ? ' lista' : ' listas') + ': ' + n.carpetas.slice(0, 6).join(', ') + (n.carpetas.length > 6 ? '…' : ''));
+  if (n.delta) p.push(n.delta + ' delta');
+  if (n.baja) p.push(n.baja + (n.baja === 1 ? ' bajada' : ' bajadas'));
+  if (n.guarda) p.push(n.guarda + (n.guarda === 1 ? ' guardada' : ' guardadas'));
+  return p.length ? ' (' + p.join('; ') + ')' : '';
 }
 const gxSeg = (ms) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
 function gxTextoMedida() {
@@ -516,7 +560,7 @@ function gxTextoMedida() {
   }
   if (gx.ultima && gx.ultima !== gx.carga) {
     partes.push('última revisión ' + new Date(gx.ultima.cuando).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) +
-      ': ' + gxSeg(gx.ultima.ms) + ', ' + gx.ultima.pedidos + ' pedidos');
+      ': ' + gxSeg(gx.ultima.ms) + ', ' + gx.ultima.pedidos + ' pedidos' + gxTextoDetalle(gx.ultima.detalle));
   }
   partes.push('delta: ' + (gxDelta.ok ? 'sí' : 'no'));
   return partes.join(' · ');
