@@ -387,9 +387,10 @@
                     <button type="button" data-tipo="vale">Vale a rendir</button><button type="button" data-tipo="recuperacion">Recuperación de gastos</button><button type="button" data-tipo="caja">Caja chica</button>
                   </div>
                   <div class="rd-campos">
-                    <label class="rd-campo"><span>Nombre del deudor</span><input id="rdDeudor" type="text" maxlength="80" autocomplete="off" list="rdPersonas" placeholder="Nombre y apellido"></label>
+                    <label class="rd-campo"><span>Nombre del deudor</span><input id="rdDeudor" type="text" maxlength="80" autocomplete="off" placeholder="Nombre y apellido"></label>
                     <label class="rd-campo"><span>Período</span><input id="rdPeriodo" type="text" maxlength="60" autocomplete="off" placeholder="Sale de las fechas"></label>
-                    <label class="rd-campo"><span>N° documento</span><input id="rdNumero" type="text" maxlength="40" autocomplete="off"></label>
+                    <!-- El N° se genera solo (R-AAAAMMDD-HHMM-<usuario>); «Generar» pone uno nuevo (pedido del usuario, 2026-12-09) -->
+                    <div class="rd-campo"><label for="rdNumero">N° de rendición</label><span class="rd-con-boton"><input id="rdNumero" type="text" maxlength="40" autocomplete="off" placeholder="Se genera solo"><button class="rd-generar" id="rdNumeroNuevo" type="button" title="Generar un N° nuevo con la fecha y hora de ahora">Generar</button></span></div>
                     <label class="rd-campo"><span>Unidad presupuestaria</span><input id="rdUnidad" type="text" maxlength="80" autocomplete="off"></label>
                     <label class="rd-campo" id="rdValeMontoC" hidden><span>Monto del vale</span><input id="rdValeMonto" type="text" inputmode="numeric" data-num="entero" maxlength="16" autocomplete="off" placeholder="$"></label>
                     <label class="rd-campo" id="rdValeFechaC" hidden><span>Fecha del vale</span><input id="rdValeFecha" type="date"></label>
@@ -400,7 +401,7 @@
                     <h2 id="rdTDocs">Documentos</h2>
                     <div class="rd-todos" id="rdTodosC" hidden>
                       <label for="rdTodos">Proyecto para todos</label>
-                      <input id="rdTodos" type="text" list="rdProyectos" autocomplete="off" placeholder="N° o nombre">
+                      <input id="rdTodos" type="text" autocomplete="off" placeholder="Busca por N° o nombre">
                       <button class="cx-enlace" id="rdTodosAplicar" type="button">Aplicar</button>
                     </div>
                   </div>
@@ -421,6 +422,7 @@
                       <tbody id="rdFilas"></tbody>
                     </table>
                   </div>
+                  <!-- Las opciones de los menús; las muestra la lista propia (rdCombo), no la del sistema -->
                   <datalist id="rdProyectos"></datalist><datalist id="rdPersonas"></datalist>
                   <datalist id="rdDetalles"></datalist>
                 </section>

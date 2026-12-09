@@ -120,9 +120,15 @@ document.querySelectorAll('.rd-tipo button').forEach((b) => b.addEventListener('
     rd.cab[campo] = e.target.value;
     if (campo === 'periodo') { rd.cab.periodoAMano = !!e.target.value.trim(); if (!rd.cab.periodoAMano) rdPeriodoAuto(); }
     if (campo === 'deudor') guardar(RD_CLAVE_DEUDOR, e.target.value.trim());
+    if (campo === 'numero') rd.cab.numeroAMano = !!e.target.value.trim();
     rdGuardar();
   });
 });
+// El N° de la rendición: «Generar» pone uno nuevo; vacío, se genera solo al salir de la casilla
+$('#rdNumeroNuevo').addEventListener('click', rdNumeroGenerar);
+$('#rdNumero').addEventListener('blur', rdNumeroAsegurar);
+rdCombo($('#rdDeudor'), rdComboPersonas);
+rdCombo($('#rdTodos'), rdComboProyectos);
 $('#rdValeMonto').addEventListener('input', (e) => { if (!rd.cab) return; rd.cab.valeMonto = rdMonto(e.target.value); rdPintarResumen(); rdGuardar(); });
 const rdAplicarTodos = () => {
   const o = rdProyectoDe($('#rdTodos').value);

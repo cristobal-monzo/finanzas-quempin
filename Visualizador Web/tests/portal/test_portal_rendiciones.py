@@ -249,6 +249,80 @@ def test_rendiciones_datos_en_naranjo_estan_bien_y_otra_boleta_de_la_misma_foto(
     pagina.context.close()
 
 
+def test_rendiciones_menus_con_lista_propia_y_n_automatico(navegador, sitio):
+    """Pedido del usuario (2026-12-09): los menús con la lista del Portal (no la del sistema) y el N° de la rendición que se
+    genera solo. Proyecto: se filtra sin tildes, también por el N°; ↓ y Enter eligen; Esc cierra sin elegir. El N°: «Generar»
+    pone uno nuevo, vacío vuelve solo, y escrito a mano no lo cambia el primer documento."""
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/centro-costos-carpetas.json": _sobre("procesador", {"paises": {
+        "CL": [{"nombre": "280. Obra de ejemplo", "req": "280", "documentos": 12}, {"nombre": "303. Planta de hidrógeno", "req": "303", "documentos": 2}],
+        "PE": []}})})
+    _rd_librerias(pagina)
+    _menu(pagina, "Rendiciones")
+    pagina.wait_for_function("() => document.querySelectorAll('#rdProyectos option').length >= 2")
+    # Ninguna casilla abre la lista del sistema
+    assert pagina.evaluate("() => document.querySelectorAll('#vistaRendir input[list]').length") == 0
+    # El N° de la rendición
+    n = pagina.locator("#rdNumero")
+    assert re.fullmatch(r"R-\d{8}-\d{4}-LC", n.input_value())
+    n.fill("")
+    n.press("Tab")
+    assert re.fullmatch(r"R-\d{8}-\d{4}-LC", n.input_value())
+    n.fill("RG-15")
+    pagina.locator("#rdNumeroNuevo").click()
+    assert re.fullmatch(r"R-\d{8}-\d{4}-LC", n.input_value())
+    n.fill("RG-15")
+    _rd_subir(pagina, [RD_FACTURA, RD_VOUCHER], ["factura.png", "voucher.png"])
+    assert n.input_value() == "RG-15"
+    # La persona: la lista con el equipo, que filtra lo escrito
+    deudor = pagina.locator("#rdDeudor")
+    deudor.fill("")
+    deudor.press_sequentially("luc")
+    lista = pagina.locator("#rdComboLista")
+    lista.wait_for()
+    assert lista.locator('[role="option"]').all_inner_texts() == ["Lucas Contreras"]
+    deudor.press("Enter")
+    assert deudor.input_value() == "Lucas Contreras" and not lista.is_visible()
+    # El proyecto de una fila: «hidro» encuentra «hidrógeno»; ↓ Enter elige y queda guardado
+    proy = pagina.locator("#rdFilas > tr").nth(0).locator('[data-campo="proyecto"]')
+    proy.click()
+    assert lista.locator('[role="option"]').count() >= 2 and proy.get_attribute("aria-expanded") == "true"
+    proy.press_sequentially("hidro")
+    assert [t.split("\n")[0] for t in lista.locator('[role="option"]').all_inner_texts()] == ["303"]
+    proy.press("Escape")
+    assert not lista.is_visible() and proy.input_value() == "hidro"
+    proy.press("ArrowDown")
+    proy.fill("")
+    proy.press_sequentially("280")
+    proy.press("Enter")
+    assert proy.input_value() == "280. Obra de ejemplo"
+    pagina.wait_for_function("() => rd.docs[0].campos.proyecto === '280. Obra de ejemplo'")
+    # «Proyecto para todos»: Enter elige de la lista y aplica a todas las filas
+    todos = pagina.locator("#rdTodos")
+    todos.click()
+    todos.press_sequentially("303")
+    todos.press("Enter")
+    pagina.wait_for_function("() => rd.docs.every((d) => d.campos.proyecto === '303. Planta de hidrógeno')")
+    # Detalle: con el clic se ve la lista entera; también se puede escribir otro
+    det = pagina.locator("#rdFilas > tr").nth(1).locator('[data-campo="detalle"]')
+    det.click()
+    assert lista.locator('[role="option"]').count() == 11
+    lista.locator('[role="option"]', has_text="Peajes").click()
+    assert det.input_value() == "Peajes" and not lista.is_visible()
+    pagina.wait_for_function("() => rd.docs[1].campos.detalle === 'Peajes'")
+    # En el diálogo del documento (modal): la lista va dentro de él, si no, el diálogo la deja inerte; Esc cierra la lista, no el diálogo
+    pagina.locator("#rdFilas .rd-mini").first.click()
+    det = pagina.locator('#rdDlgCampos [data-campo="detalle"]')
+    det.click()
+    lista.locator('[role="option"]', has_text="Colación").click()
+    assert det.input_value() == "Colación"
+    det.click()
+    det.press("Escape")
+    assert pagina.locator("#dlgRdDoc").evaluate("d => d.open") and not lista.is_visible()
+    assert not errores
+    pagina.context.close()
+
+
 @pytest.mark.parametrize("ancho", [390, 1280])
 def test_rendiciones_sin_desbordes(navegador, sitio, ancho):
     pagina, errores = _abrir_portal(navegador, sitio, ancho=ancho, alto=844, movil=ancho < 760)
