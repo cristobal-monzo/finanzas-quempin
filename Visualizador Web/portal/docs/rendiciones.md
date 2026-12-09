@@ -38,7 +38,20 @@ por eso cada dato dudoso queda en naranjo y el envío con datos en naranjo pide 
 - El borrador vive en IndexedDB `qpn-rendiciones` (almacén `borrador`, clave `actual`), con los archivos: sigue ahí al
   volver a abrir el Portal. «Nueva rendición» pide un segundo toque si no se envió ni se descargó.
 - `quempin_portal_rendiciones_lector` (dirección y clave del lector con IA) y `quempin_portal_rendiciones_deudor`.
-- Número de la rendición: `R-AAAAMMDD-HHMM-<usuario>`.
+- Número de la rendición («N° de rendición» en la pantalla, «N° documento» en el PDF): `R-AAAAMMDD-HHMM-<usuario>`, se genera
+  solo (pedido del usuario, 2026-12-09, `rdNumeroNuevo`). Se renueva al subir el primer documento (un borrador vacío pudo
+  abrirse días antes), con «Generar» y si la casilla queda vacía; antes del PDF y del envío nunca falta (`rdNumeroAsegurar`).
+  Escrito a mano (`cab.numeroAMano`) o en una corrección, no se toca.
+
+## Los menús (2026-12-09)
+
+Pedido del usuario: «los menús desplegables con buen formato». La lista del sistema de un `<datalist>` no se puede pintar
+(gris, angosta, cortaba el nombre del proyecto). Proyecto, Detalle, la persona y «Proyecto para todos» usan `rdCombo(casilla,
+fuente)`: una lista propia (`#rdComboLista`, popover) con la paleta del Portal, más ancha que la casilla, que filtra sin tildes
+(el proyecto también por su N°) y se maneja con ↑ ↓ Enter Esc. Elegir escribe el valor y dispara `input` y `change`: la casilla
+sigue con sus eventos de siempre. Dentro de un diálogo modal la lista va dentro de él (si no, el diálogo la deja inerte). Los
+`<datalist>` quedan solo como depósito de las opciones. El Tipo sigue siendo un `<select>`, con la flecha y la lista de los
+tableros (`appearance: base-select`).
 
 ## El PDF
 

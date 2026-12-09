@@ -789,15 +789,73 @@ dialog.solo-ver .pl-vista { pointer-events: none; }
 }
 .rd-tabla > thead > tr > th:nth-child(1) { width: 26px; }
 .rd-tabla > thead > tr > th:nth-child(2) { width: 92px; }
-.rd-tabla > thead > tr > th:nth-child(3) { width: 12%; }
-.rd-tabla > thead > tr > th:nth-child(4) { width: 12%; }
+.rd-tabla > thead > tr > th:nth-child(3) { width: 11%; }
+.rd-tabla > thead > tr > th:nth-child(4) { width: 9%; }
 .rd-tabla > thead > tr > th:nth-child(5) { width: 128px; }
-.rd-tabla > thead > tr > th:nth-child(9) { width: 11%; }
+.rd-tabla > thead > tr > th:nth-child(7) { width: 12%; }
+.rd-tabla > thead > tr > th:nth-child(9) { width: 10%; }
 .rd-tabla > thead > tr > th:nth-child(10) { width: 36px; }
 .rd-tabla > thead > tr > th.num, .rd-tabla > tbody > tr > td.num input { text-align: right; }
 .rd-tabla > tbody > tr > td { padding: 6px 5px; border-bottom: 1px solid var(--gridline); vertical-align: top; min-width: 0; }
 .rd-tabla > tbody > tr > td.rd-n { padding-top: 14px; font-size: 13px; font-weight: 900; color: var(--texto-suave); }
 .rd-tabla .rd-rut { margin-top: 4px; min-height: 28px; font-size: 12px; }
+/* Los menús de Rendiciones (2026-12-09, pedido del usuario: «los menús desplegables con buen formato»). El Tipo es un
+   <select> con la flecha y la lista de los tableros (bloque «Menús desplegables» del CLAUDE.md de Visualizador Web);
+   Proyecto, Detalle y la persona son casillas con la lista propia (rdCombo, js/rendiciones.js): la misma flecha. */
+/* :is(.rendir, dialog) pesa más que «.rd-tabla input» y que la marca naranja (.duda), que borran la flecha con «background» */
+:is(.rendir, dialog) :is(.rd-tabla, .rd-dlg-campos) select, :is(.rendir, dialog) input.rd-combo {
+  -webkit-appearance: none; appearance: none; padding-right: 28px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23898781' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; background-size: 12px;
+}
+.rd-tabla select, .rd-dlg-campos select { cursor: pointer; }
+:is(.rendir, dialog) input.rd-combo[aria-expanded="true"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ff5100' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E"); }
+@supports (appearance: base-select) {
+  .rd-tabla select, .rd-dlg-campos select, .rd-tabla select::picker(select), .rd-dlg-campos select::picker(select) { appearance: base-select; }
+  .rd-tabla select::picker-icon, .rd-dlg-campos select::picker-icon { display: none; }
+  .rd-tabla select, .rd-dlg-campos select { overflow: clip; overflow-clip-margin: content-box; }
+  .rd-tabla select::picker(select), .rd-dlg-campos select::picker(select) {
+    margin-block: 4px; padding: 5px; max-height: min(340px, 70vh); overflow-y: auto;
+    background: var(--surface-card); color: var(--text-primary);
+    border: 1px solid var(--border-hairline); border-radius: 10px;
+    box-shadow: 0 14px 38px rgba(0,0,0,0.16), 0 2px 6px rgba(0,0,0,0.06);
+  }
+  .rd-tabla select option, .rd-dlg-campos select option {
+    gap: 8px; padding: 8px 10px; border-radius: 6px; font-weight: 400; line-height: 1.3; color: inherit; background: transparent; cursor: pointer;
+  }
+  .rd-tabla select option:hover, .rd-dlg-campos select option:hover { background: color-mix(in srgb, var(--brand-orange) 12%, transparent); }
+  .rd-tabla select option:focus-visible, .rd-dlg-campos select option:focus-visible { background: color-mix(in srgb, var(--brand-orange) 12%, transparent); outline: 2px solid var(--brand-orange); outline-offset: -2px; }
+  .rd-tabla select option:checked, .rd-dlg-campos select option:checked,
+  .rd-tabla select option::checkmark, .rd-dlg-campos select option::checkmark { color: var(--brand-orange-ink); font-weight: 700; }
+}
+/* La lista propia: en la capa superior (popover), pegada a su casilla (rdComboUbicar pone top/left/ancho) */
+.rd-combo-lista {
+  position: fixed; inset: auto; margin: 0; z-index: 60; box-sizing: border-box; list-style: none;
+  padding: 5px; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface-card); color: var(--text-primary);
+  border: 1px solid var(--border-hairline); border-radius: 10px;
+  box-shadow: 0 14px 38px rgba(0,0,0,0.16), 0 2px 6px rgba(0,0,0,0.06);
+  font-size: 13.5px;
+}
+.rd-combo-lista[hidden] { display: none; }
+.rd-combo-op {
+  display: flex; align-items: baseline; gap: 8px; padding: 8px 10px; border-radius: 6px; cursor: pointer; line-height: 1.3;
+}
+.rd-combo-op:hover, .rd-combo-op[aria-selected="true"] { background: color-mix(in srgb, var(--brand-orange) 12%, transparent); }
+.rd-combo-op[aria-selected="true"] { box-shadow: inset 3px 0 0 var(--brand-orange); }
+.rd-combo-op.elegido { color: var(--brand-orange-ink); font-weight: 700; }
+.rd-combo-n { flex: 0 0 auto; min-width: 2.6em; font-weight: 900; font-variant-numeric: tabular-nums; }
+.rd-combo-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rd-combo-nota { flex: 0 0 auto; padding: 1px 7px; border-radius: 999px; background: var(--page-plane); color: var(--texto-suave); font-size: 11.5px; font-weight: 700; }
+.rd-combo-vacio { padding: 8px 10px; color: var(--texto-suave); font-size: 13px; }
+/* El N° de la rendición con su botón «Generar» dentro de la misma casilla */
+.rd-con-boton { position: relative; display: flex; }
+.rd-con-boton input { padding-right: 82px; }
+.rd-generar {
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%); min-height: 26px; padding: 0 9px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--gridline); background: var(--page-plane); color: var(--brand-orange-ink); font: inherit; font-size: 12px; font-weight: 700;
+}
+.rd-generar:hover, .rd-generar:focus-visible { border-color: var(--brand-orange); }
 .rd-doc { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .rd-mini {
   width: 46px; height: 58px; padding: 0; border-radius: 6px; border: 1px solid var(--gridline); background: var(--page-plane);
@@ -909,7 +967,13 @@ dialog.solo-ver .pl-vista { pointer-events: none; }
   .rd-tabla > tbody > tr > td.rd-acc { position: absolute; top: 12px; right: 0; }
   .rd-tabla > tbody > tr > td.rd-prov, .rd-tabla > tbody > tr > td.rd-proy { grid-column: 1 / -1; }
   .rd-todos { flex: 1 1 100%; flex-wrap: wrap; }
+  .rd-todos label { flex: 1 1 100%; }
   .rd-todos input { flex: 1 1 160px; }
+  /* Los tres tipos de rendición en una fila de tres, sin que «Caja chica» baje sola */
+  .rd-tipo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: stretch; }
+  .rd-tipo button { min-height: 40px; padding: 4px 6px; line-height: 1.2; }
+  .rd-combo-lista { font-size: 16px; }
+  .rd-combo-op { padding: 11px 10px; }
   .rd-campo input, .rd-tabla input, .rd-tabla select, .rd-todos input, .rd-dlg-campos input, .rd-dlg-campos select, .rd-lector-campos input, .rd-tabla .rd-rut { font-size: 16px; min-height: 40px; }
 }
 /* El teléfono por ancho de pantalla: también los diálogos y la vista aún oculta (la consulta de contenedor no los alcanza) */
