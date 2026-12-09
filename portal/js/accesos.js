@@ -71,7 +71,8 @@ function accSalir() {
   cerrarUsuario(false);
   if (!confirm('¿Salir de tu cuenta de Microsoft en este equipo? Para volver a usar el Portal hay que entrar de nuevo.')) return;
   if (adPortalOcupado() && !confirm('Hay algo sin guardar o abierto. ¿Salir igual?')) return;
-  QuempinCuenta.salir({ microsoft: true, vuelta: accVuelta() });
+  // Lo bajado de SharePoint con esta cuenta no queda en el equipo (js/graph.js)
+  gxOlvidar().finally(() => QuempinCuenta.salir({ microsoft: true, vuelta: accVuelta() }));
 }
 
 // ---- Los niveles -------------------------------------------------------------------------------------------

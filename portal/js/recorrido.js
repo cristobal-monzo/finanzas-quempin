@@ -661,12 +661,21 @@ function rcCargar(forzar) {
   const turno = ++rcTurno;
   const vigente = () => turno === rcTurno;
   const rcSinDatos = (por) => { if (vigente()) rcSinDatosYa(por); };
+  let rapido = false;
   const lectura = (async () => {
     // Sin la carpeta (el teléfono, o un computador que no la conectó), el resumen cifrado de solo lectura (js/resumen.js)
     let dir = null;
-    // Fase 2 de Graph (js/graph.js): con «Guardar en SharePoint», la carpeta es SharePoint, también si la de OneDrive está
+    // Fase 2 de Graph (js/graph.js): con «Guardar en SharePoint», la carpeta es SharePoint, también si la de OneDrive está.
+    // La primera lectura al abrir el Portal usa lo guardado en este navegador (pinta al tiro, sin esperar a la red) y
+    // en seguida otra trae lo de ahora (2026-12-09).
     if (gxGuarda()) {
-      dir = await gxAbrirRW();
+      if (!rc.leido && !gx.rapidoHecho && gxHayCuenta() && await gxHayGuardado()) {
+        gx.rapidoHecho = true;
+        rapido = gx.deGuardado = true;
+        dir = gxCarpetaRW(GX.carpeta, 'Intercambio');
+      } else {
+        dir = await gxAbrirRW();
+      }
       if (!vigente()) return;
       if (dir) mvSoltar();
     }
@@ -699,6 +708,10 @@ function rcCargar(forzar) {
     rc.dir = dir;      // la Planificación semanal lee y guarda en la misma carpeta
     await accLeer(dir);      // quién ve y edita qué (js/accesos.js)
   })().catch((e) => { console.error(e); rcSinDatos('error'); }).then(() => {
+    if (rapido) {
+      gx.deGuardado = false;
+      if (vigente()) setTimeout(() => rcCargar(true), 0);      // ahora lo de SharePoint
+    }
     if (!vigente()) return;
     rc.leyendo = null;
     rcVueltaAlLeer();
