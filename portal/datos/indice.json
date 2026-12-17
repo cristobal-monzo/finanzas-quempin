@@ -1,11 +1,11 @@
 {
  "version": 1,
- "revisado": "2026-12-09T18:50:18-03:00",
+ "revisado": "2026-12-17T10:35:28-03:00",
  "partes": {
-  "base": "34a362aca18ded28",
-  "planificacion": "6c62431b473c77dc",
+  "base": "c4e4ffb6a51a8f9e",
+  "planificacion": "e614ffd1b8b18a5b",
   "ejecucion": "a33a4585f047880c",
-  "formulador": "919e9b9efe32dd20",
-  "estado": "6847d5407afee20f"
+  "formulador": "74e26a393753c7e6",
+  "estado": "5ccbb829b24a965a"
  }
 }
