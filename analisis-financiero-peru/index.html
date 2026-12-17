@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-fichas>
 <head>
 <!-- DOCTYPE + charset + viewport (Fase 0, auditoria 2026-09-21): sin
      DOCTYPE el navegador renderizaba en modo quirks; sin charset, cualquier
@@ -2542,8 +2542,104 @@ var QuempinCandado = (function () {
 
   window.QuempinNumeros = { canonico: canonico, mostrar: mostrar, preparar: preparar };
 })();
+
+/* fichas.js — El N° del proyecto como ficha en los tableros (2026-12-09, pedido del usuario, maqueta A).
+   Una sola copia: candado.incrustar() la mete en cada tablero, junto a numeros.js. Solo actúa si el <html> lleva
+   data-fichas (Centro de Costos, Análisis Financiero, Flujo de Caja): ahí un proyecto se escribe «289 - Piping
+   hidrógeno» (TAG - apodo) en tablas, menús y textos. Este script lo muestra como una ficha «289» antes del nombre
+   «Piping hidrógeno», sin tocar los datos: lo que el tablero filtra u ordena sigue igual.
+   Reglas: solo un texto que es entero «N° - Nombre» (2 a 6 cifras, el nombre empieza con letra); nada dentro de un
+   campo, un gráfico (svg, canvas), un script o algo marcado data-sin-ficha. En un <option>, el value queda fijo y
+   la ficha se ve en la lista del menú si el navegador la dibuja (Chrome y Edge 135+); si no, «289 Piping hidrógeno». */
+(function () {
+  'use strict';
+  var raiz = document.documentElement;
+  if (!raiz || !raiz.hasAttribute('data-fichas') || window.__quempinFichas) return;
+  window.__quempinFichas = true;
+  var PATRON = /^(\s*)(\d{2,6}) - (\S.*?)(\s*)$/;
+  var LETRA = /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ¿¡"«(]/;
+  var SALTAR = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, SELECT: 0, svg: 1, SVG: 1, CANVAS: 1, TITLE: 1, NOSCRIPT: 1, CODE: 1, PRE: 1 };
+
+  var css = document.createElement('style');
+  css.textContent =
+    ':where(.n-ficha){display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:19px;padding:0 6px;' +
+    'margin-right:6px;vertical-align:1px;border-radius:999px;background:#fff2eb;border:1px solid #f3c2a8;color:#b23a00;' +
+    'font-size:0.85em;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;box-sizing:border-box}' +
+    ':where(:root[data-theme="dark"] .n-ficha){background:#3a2417;border-color:#6b3a1f;color:#ff8a4d}' +
+    '@media (prefers-color-scheme: dark){:where(:root:not([data-theme="light"]) .n-ficha){background:#3a2417;border-color:#6b3a1f;color:#ff8a4d}}' +
+    ':where(.n-ficha-sep){font-size:0}:where(option .n-ficha-sep){display:none}';
+  (document.head || raiz).appendChild(css);
+
+  function saltar(el) {
+    for (var e = el; e && e !== raiz; e = e.parentNode) {
+      if (e.nodeType !== 1) continue;
+      if (SALTAR[e.nodeName] === 1 || e.namespaceURI === 'http://www.w3.org/2000/svg') return true;
+      if (e.isContentEditable || (e.hasAttribute && e.hasAttribute('data-sin-ficha'))) return true;
+      if (e.classList && e.classList.contains('n-ficha')) return true;
+    }
+    return false;
+  }
+  function ficha(n) {
+    var s = document.createElement('span');
+    s.className = 'n-ficha';
+    s.textContent = n;
+    s.title = 'N° ' + n;
+    return s;
+  }
+  // Un nodo de texto «289 - Nombre» → [ficha 289][« »][Nombre]. El espacio queda en el texto (la copia y el
+  // textContent dicen «289 Nombre») pero no se ve: la ficha ya separa.
+  function convertirTexto(nodo) {
+    var m = PATRON.exec(nodo.nodeValue);
+    if (!m || !LETRA.test(m[3])) return;
+    var p = nodo.parentNode;
+    if (!p || saltar(p)) return;
+    if (p.nodeName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', p.textContent);
+    var frag = document.createDocumentFragment();
+    if (m[1]) frag.appendChild(document.createTextNode(m[1]));
+    frag.appendChild(ficha(m[2]));
+    var sep = document.createElement('span');
+    sep.className = 'n-ficha-sep';
+    sep.textContent = ' ';
+    frag.appendChild(sep);
+    frag.appendChild(document.createTextNode(m[3] + m[4]));
+    p.replaceChild(frag, nodo);
+  }
+  function recorrer(desde) {
+    if (desde.nodeType === 3) { convertirTexto(desde); return; }
+    if (desde.nodeType !== 1 && desde.nodeType !== 11) return;
+    if (desde.nodeType === 1 && saltar(desde)) return;
+    var w = document.createTreeWalker(desde, NodeFilter.SHOW_TEXT, null);
+    var lista = [];
+    for (var n = w.nextNode(); n; n = w.nextNode()) if (/\d - /.test(n.nodeValue)) lista.push(n);
+    lista.forEach(convertirTexto);
+  }
+  var pendientes = [];
+  var programado = false;
+  function procesar() {
+    programado = false;
+    var l = pendientes;
+    pendientes = [];
+    l.forEach(function (n) { if (n.isConnected) recorrer(n); });
+  }
+  function encolar(n) {
+    pendientes.push(n);
+    if (!programado) { programado = true; (window.queueMicrotask || setTimeout)(procesar); }
+  }
+  function empezar() {
+    recorrer(document.body);
+    new MutationObserver(function (cambios) {
+      cambios.forEach(function (c) {
+        if (c.type === 'characterData') encolar(c.target);
+        else for (var i = 0; i < c.addedNodes.length; i++) encolar(c.addedNodes[i]);
+      });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  if (document.body) empezar();
+  else document.addEventListener('DOMContentLoaded', empezar);
+  window.QuempinFichas = { recorrer: recorrer, ficha: ficha };
+})();
 </script>
-<script id="af-data-b64" type="text/plain">{"v":2,"kdf":"PBKDF2-SHA256","it":600000,"sal":"cXVlbXBpbi10YWJsZXJvcy0yMDI2","iv":"992KYHzVkLDL40uj","comp":"gzip","datos":"Xvtp+d6ck2h1J8Mj8X4sf53iwZVtQ6L9cyCkMP6V0O6FzjaYisUSGc/SjLMmu5YhA38bZFxa2VfrnQ0qZcTMoGjdqD5ae0JeDq5nVyHIAjyEFIw8E7A7BXRGi0hRwJmrnw2cCxhYxRuAE7fft0YX5MJVT2NWxsrK2PdtRQkATae99LFR6NG8bmjnRm+d07FyB7H/oav0wIMQ80ltsIdEBScDC9x5CNmCsJamgmc9aVeB9fAnPh3/Y7yNH5gUe5PGDiN1zuIYPQqC8hH2KIU2LoXNfsW/dDak+/L6bwf2ZNzM2mBVmL+sTKy0Q0yOsdrbGM453Qf0qjTUuzukFkiUiFwOTwbRAdwRKkhuyzf8NaNZGo3UGmjFOy3Stjeqf9uhSwsuEeXAbDLT7AOAiZldskd132jnipNIahFG5eAdBcc4Ybnr9UX0M9UGvgPgjRQ8AlFJTkpn1dYR57xygYmDtCk81GPGUAvIrQDxi58q4zzneZVRPwevC5F+AyHZMHY0PPlGyDFq2YxAlxdPtFQNx7qdO6T9clPHC04cD5HZh6yh/gg/+HPlXL4qmyPJ0wcCd15DRIs7BWJpU52NSwd+FWk96irfmNWBXl7W4HzIaA3ADQ8dMTdLR1uODHSEkimIAEJK8pRQfvuJ4VivBzKs//GLpWtvbBFQl61oxYy0IJFboXO/yQMGCx1Ed53KhB8Uo+aHQ6yzuDBB97ui81rzqxjriVrigZc8/a/ER680ttoX8jwC+Yp/dmNk2AIm33LgoGPuU+yTWNrHNfmET2eS1Eg8YU4NIX9S8VJwGIT7Q1R6p8ic5q41oqe9jTsJRmVq2Pf4bSMAQEldmgSP79HoWrjo+gMiMQCkY03t8dZ/dA0DwqXW+eKpIQHDsbUrXZiNrGrvQvW7TU6yiIWVMqQUZb0YzHR9yyn2EBRpcUXo/ly9gFr3w2S/s3tSYxefR3r88SQ+/eBeBVRHsDN/hy7Duij3arE1dASBnHSsK6eA/ZqOJfbnN/vAWpipqxUWp/TLnU3qoijqjOZauDsicx6lxaZWF5aM0wd/CTjT/WjYS6uWzjADFF/3TexZOKHtiIgIG30wDDnL9n0keSlgy/7wKKl4myCSbwZ9Ciqk0wkffJNrfbi3qn+sUAKCB7tN1Pc3vsEzWdN09gW2YNab++wU/tLRsqi4q6QaU16FAtp4kpdFoAOE2+Rs3dM3jTwBEE1rYwTl0LthPsqOK9pHLg3Pisgm0qEnQ9xvl/a2/As7Jq7IB06M/hdstUACGzPcvljErvFCBhE3y2sZ7FE5W3LIdVucHKk+JlfiGvPX4SxTb3u4/QuE3WgVX/IOS16e6kVgHl1V1ihCzPqAufYIBXHl30cx9Q+iaBHz0AXYxR0fR1pXBX/lonx1gwL9cMaLEAq/fGLbu85NRwJ5BCWwm4cm90VVL0hAgkFFFCjm/IaDlfFtOU068+QzEnH2s2BYLrzfPtAv4MZAaM6nlrEvbsgYx5uTn4PVJjoMdOb0tfkiD4EAfEYlxyl2oI4VlumZXRBLOjGKtU3ACiBgdEv11tvH8t/cXuX4C4ISWdHtp5wqje9jc4MAy4eCjneTwMB42oBXD3X1xTz4l2mHWLMZdwmFCwZqzS/XKKaRyskhVLYxEGpirdydELXlJhj1TgFa265U80trViAw9cDp"}</script>
+<script id="af-data-b64" type="text/plain">{"v":2,"kdf":"PBKDF2-SHA256","it":600000,"sal":"cXVlbXBpbi10YWJsZXJvcy0yMDI2","iv":"AF9kS+INVMcbufhx","comp":"gzip","datos":"0zS4yKYvJY1uH6h9/wZpLKCB/tAy3pLXxm76tsMVtlgbCjHzKyibYCD+shyYuYuwQFTWDt/3iCbKAeLBV0ZQH5ALWQY52uqTAWZ2KxDUMj41IEap2LaC03GRAeZW/1wzqzIBSqgA9yG6nNmet35Ynf6UpSqWe+/eccqfyxvBbmgfDx1jx30ZDm9tc3IHJOa6uWJMHCqiDB9a/fyzyV8WHUm/s7vIyI0+Fmb49KOoA3wwjaMmu5mi7WO7/ZHiWMXMHEHjuJfPc8Pq3CVIonYZRAYHaVvvxx9QUXkaL/5E2MW5wIqVIQafWHLU2rvstI1b9S9Q/dX1YBzoLip3cNgHuvD0oq1zWRGCNLKSN7voHDtFdUxymHiVCaXssjyHgaqBBo8YPs/TrEUEsiVVBPUqcPRvvT/ZvT8bf83j98VeYf7Opp/ib9lgqQGeEbINvz1ifnbAKl/5Z7ZjjB5nDaGh4jI8chpvAeCkE5GnvmfTC8C1fK11hcjNQpnR6uBHkbAmbq8+8hJzi8ZiXOad/L3CDCEsiJzmI3XXkTL/LPYr8s/CmJvT1GuqslK8XuqdKYV5S9uwz5R8wOVXbfEd00FGbBf5+z49I4FbJ00B+cFhwh6Xf3+zYA7pafDawe44GqS72fmirA28/UxrOkZYzN6eOYZiC8gojb4t0gME+bbxAEfnxwGdFp63+lrsjHEt9DI2Q0TCkA8UJsdzBHIwWtRYdkanzAZ6schxstnSlboXZlBkK14RNPLuh/LhqfisIoKH698ZFibfpdXBuj9idNDSs66w2A+bu9CiiIAwkIrYVQTP5wl9Zi4K3I+JvUu4M4+MayRJSMy0TmAs2Ka7Iw4NXV/5ALNUBll1BIgNWWsNWyPjXvpnH9VFIz6gx9Vwy8oXN2HDddW94vlFDAifRptNCesAEHX43oK9KLgUtKaYOZTWoyxE9kFzxYiRPVIZtDTtzujNF6g5rUUdp6uebnHhi7ASd62gNEpefKwN0LrmIUhDAI5WgN4BfLrgVvRy7DSdhTkJGb4YFjr4eeFBEIXVzuNqi3aqBcVymKTiL4uDa6etyjwBropTRZ5MO7efBafAfGbYQLSrxxTtexRs+PnmRcrBrFuGAnwVn/hBC2adTHcuIIPYjee+IUQpMXD9rgPBC8veWubXw2/HL2W7ZluKLq3zLyw7LB3LcBDbsg//Cmv91XNU7bI28Co552Mu8oipsuXpvosvM8WfhqjHbqJtQORzIDyRmszE4dtUrjPBareKmap70+K8q2ktLWnC4B3rxdGp4ovmoULSXf9yq3yUd3gWllve1OkR2qaLMN5rD9YRrVh/gsQ02NVx/WxtaljNmTYjXPS5zbvdW+KqXxG0ht8D7Le3qbJJd8ZQ+vvDqddANmBAAlIoHaR9SffVQheBFYPCj9LA8qNIf3wWw9uV6N0wg9pvovrWRJDKhtjRBpMMlWd73To/giF5xxz7N0TlVV5r4J9bS65M/TfpJKpD0o5ht/No7vgx9thW4p+S1I4O8cvAWccNzHZyP76jMZHbwSaMV1ZJK0cCPV29QkB5RIf32Q+JkmLf393nk5V0NwRVQAWGM8IPmhyobfEWtnPNhORh/Py9KyiGp9Pbzz6J/oJzfy+cLCifusojADJs+rJUDlg4/YnAObeYqJYCwyqz+2TvGi4Fjv/o"}</script>
 <script>
 (function () {
   // ---------- theme persistence ----------
