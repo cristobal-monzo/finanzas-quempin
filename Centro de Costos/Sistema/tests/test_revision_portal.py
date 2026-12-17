@@ -26,11 +26,12 @@ def entorno(tmp_path, monkeypatch):
     intercambio.asegurar_carpeta(raiz)
 
     # Un PDF de 2 páginas para el documento del N° ilegible
-    import fitz
-    with fitz.open() as pdf:
-        for _ in range(2):
-            pdf.new_page(width=300, height=400).insert_text((40, 60), "BOLETA 4711")
-        pdf.save(str(docs / "Obra" / "900-001_Peaje_01-12-2026.pdf"))
+    import pypdfium2 as pdfium
+    pdf = pdfium.PdfDocument.new()
+    for _ in range(2):
+        pdf.new_page(300, 400)
+    pdf.save(str(docs / "Obra" / "900-001_Peaje_01-12-2026.pdf"))
+    pdf.close()
 
     wb = openpyxl.Workbook()
     ws = wb.active

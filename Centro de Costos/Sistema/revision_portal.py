@@ -148,18 +148,18 @@ def renderizar(ruta: Path, carpeta: Path, base: str) -> list[str]:
     nombres = []
     ext = ruta.suffix.lower()
     if ext == ".pdf":
-        import fitz
-        from PIL import Image
-        with fitz.open(ruta) as doc:
-            for i, pagina in enumerate(doc):
-                if i >= MAX_PAGINAS:
-                    break
-                rect = pagina.rect
-                zoom = min(3.0, LADO_MAX / max(rect.width, rect.height, 1))
-                pix = pagina.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+        import pypdfium2 as pdfium      # ya es dependencia del módulo (vista_con_cuadricula)
+        doc = pdfium.PdfDocument(str(ruta))
+        try:
+            for i in range(min(len(doc), MAX_PAGINAS)):
+                pagina = doc[i]
+                ancho, alto = pagina.get_size()
+                escala = min(3.0, LADO_MAX / max(ancho, alto, 1))
                 nombre = f"{base}-{i + 1}.jpg"
-                _guardar_jpg(Image.frombytes("RGB", (pix.width, pix.height), pix.samples), carpeta / nombre)
+                _guardar_jpg(pagina.render(scale=escala).to_pil(), carpeta / nombre)
                 nombres.append(nombre)
+        finally:
+            doc.close()
     else:
         from PIL import Image, ImageOps
         if ext == ".heic":
