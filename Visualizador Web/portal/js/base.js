@@ -721,6 +721,7 @@ function activar(familia) {
   if (familia === 'subir-cc') scAlMostrar();
   if (familia === 'rendiciones') rdAlMostrar();
   if (familia === 'panol') pnAlMostrar();
+  if (familia === 'revision-cc') rvAlMostrar();
   if (familia === 'ejecucion') ejAlMostrar();
   if (familia === 'planilla') pqAlMostrar();
   if (familia === 'observaciones') obsAlMostrar();
@@ -921,7 +922,11 @@ function destinoDeEnlace(href, w, p) {
   if (!/^https?:$/.test(u.protocol)) return null;
   const d = herramientaDeUrl(u);
   if (!d) return null;
-  if (d.portal) return { id: 'inicio' };
+  if (d.portal) {
+    // Un enlace a una vista del Portal («Revisar» del tablero del Centro de Costos → …/portal/#/revision-cc) la abre aquí
+    const v = HERR.get(decodeURIComponent(u.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || ''));
+    return { id: v && v.tipo === 'vista' ? v.id : 'inicio' };
+  }
   if (familiaDe(d.h) === p.familia) return null;
   return { id: d.h.id, url: u.pathname + u.search + u.hash };
 }

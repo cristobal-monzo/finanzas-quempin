@@ -89,12 +89,12 @@ y `tests/test_esquemas.py` exige el mismo resultado en ambos.
 - **Mensajes**: `presupuesto-proyecto`, `venta-proyecto` y `datos-proyecto` → Análisis
   Financiero; `formulacion` → Formulador; `borrador-cotizacion` y `registro-documento` →
   Sistema QUEMPIN; `actualizar-requerimiento`, `nuevo-requerimiento`, `editar-requerimiento` y `eliminar-requerimiento` → Planilla;
-  `documento-cc` y `pago-rendicion` → Centro de Costos; `observacion` → mejora continua (la atiende una persona con
+  `documento-cc`, `pago-rendicion` y `correccion-cc` → Centro de Costos; `observacion` → mejora continua (la atiende una persona con
   `/Observaciones_Portal`, `observaciones.py`); `pedir-vuelta` → procesador; `mover-carpeta` → carpetas
   de los proyectos (`carpetas_oferta.py`); `ajustes-oportunidades` → oportunidades («Qué buscamos» del tablero).
 - **Publicaciones**: `analisis-financiero`, `formulador-proyecto`, `requerimientos`,
   `precios-referencia`, `documentos-comerciales`, `contrapartes`, `folios`, `licitaciones`,
-  `oportunidades`, `oportunidades-ajustes`, `proyectos`, `centro-costos-carpetas`, `rendiciones`, `panol` (espejo del Pañol del taller, `panol.py`), `documentos-proyecto`, `estado`, `planificacion-semana`,
+  `oportunidades`, `oportunidades-ajustes`, `proyectos`, `centro-costos-carpetas`, `cc-revision` (celdas rojas del CC con su imagen, para «Revisar documentos»), `rendiciones`, `panol` (espejo del Pañol del taller, `panol.py`), `documentos-proyecto`, `estado`, `planificacion-semana`,
   `planificacion-lista`, `planificacion-cierres`, `planificacion-meses`, `ejecucion-proyectos`, `calculos-proyecto` (cálculos de la Calculadora por N°, `publicado/calculos/<id>.json`), `accesos` (qué ve y edita cada persona en el
   Portal y el Formulador; lo cambia un administrador), `presencia` (quién tiene abierta qué
   semana o proyecto en el Portal, para trabajar a la vez) y `uso-portal` (qué abre el
@@ -130,7 +130,7 @@ cuyo esquema declara `destino: analisis-financiero`; si no, y cambió CC o el li
 app.integraciones.ecosistema procesar`, con su Python 3.11) → Mercado Público (**cada 3 horas**) → la UF del día
 (`Cotizador_Historico/driver.py uf`, una vez al día) → carpetas de los requerimientos (`carpetas_oferta.py`, cada
 vuelta) → proyectos entregados (`cierre_entregados.py`, cada vuelta) →
-carpetas de facturas → documentos del Portal (`documentos_cc.py`) → correo de las rendiciones (`correo_rendiciones.py`,
+carpetas de facturas → documentos del Portal (`documentos_cc.py`) → «Revisar documentos» (`Centro de Costos/Sistema/revision_portal.py`: aplica los `correccion-cc` y publica `cc-revision`; abre el Excel solo si cambió) → correo de las rendiciones (`correo_rendiciones.py`,
 por Outlook de ese PC) → el Pañol (`panol.py`: lee el Pañol de Cloudflare, publica `panol.json`, baja las fotos nuevas a
 `publicado/panol-fotos/` (40 por vuelta) y le sube los N° adjudicados; sin red no falla) → `gh-pages` (2026-12-09: sube los
 commits de `.worktrees/gh-pages` que quedaron sin subir, p. ej. un push de los tableros que chocó con el resumen del

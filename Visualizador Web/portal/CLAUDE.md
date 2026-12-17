@@ -39,6 +39,7 @@ Partido el 2026-11-18 (fase B de `docs/plans/2026-11-18-mejoras-portal.md`; ante
 | Subir documentos (`subir-cc`) | `#vistaSubir` | `subir.js` | `sc*`, `sc` | Abajo y `Sistema Intercambio/documentos_cc.py` |
 | Rendiciones (`rendiciones`): fotos de boletas → tabla → PDF y Centro de Costos; también desde el celular, por SharePoint | `#vistaRendir` | `rendiciones.js` | `rd*`, `rd` | [docs/rendiciones.md](docs/rendiciones.md) |
 | Pañol (`panol`): espejo de solo lectura del Pañol del taller (herramientas y materiales; vive en Cloudflare) | `#vistaPanol` | `panol.js` | `pn*`, `pn` | [docs/panol.md](docs/panol.md) |
+| Revisar documentos (`revision-cc`, oculto: se abre desde «Revisar» del tablero del Centro de Costos): las celdas rojas con su imagen y zoom; manda `correccion-cc` | `#vistaRevision` | `revision.js` | `rv*`, `rv` | [docs/revision.md](docs/revision.md) |
 | Escáner de la página: recortar y enderezar la foto de un documento («Sacar foto», «Recortar») | `#dlgEscaner` | `escaner.js` | `ez*`, `ez`, `QEscaner` | [docs/rendiciones.md](docs/rendiciones.md) |
 | Requerimientos, antes «Planilla de Ingreso» (`planilla`) | `#vistaPlanilla` | `planilla.js` | `pq*`, `pq` | [docs/planilla.md](docs/planilla.md) |
 | Proyectos en ejecución (`ejecucion`) | `#vistaEjecucion` | `ejecucion.js` | `ej*`, `ej` | [docs/ejecucion.md](docs/ejecucion.md) |

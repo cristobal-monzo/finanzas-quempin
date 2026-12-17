@@ -33,6 +33,11 @@ el mapa de `main()`.
   agrupados de `Detalle` (muestra la foto, pregunta y aplica). `corregir` y `desglosar` no reflejan
   al sitio compartido: **al terminar hay que correr `driver.py reflejar`**.
 
+- **«Revisar documentos» del Portal** (2026-12-17): el botón «Revisar» del KPI «Pendientes de revisión» del tablero abre una
+  vista del Portal con cada celda roja, la imagen del documento con zoom y el valor a mano. Lo arma y lo aplica
+  `Sistema/revision_portal.py` en el paso `revision-cc` del procesador (`correccion-cc` → `corregir_valor_manual`, mismo
+  rastro que `/Revision_de_Errores`; refleja al sitio). Detalle: `Visualizador Web/portal/docs/revision.md` en la raíz de Finanzas.
+
 ## Carpetas
 
 | Ruta | Qué es |

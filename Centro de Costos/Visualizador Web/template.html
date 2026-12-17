@@ -291,6 +291,11 @@
   .viz-kpi .pill.ok { color: var(--status-good); }
   .viz-kpi .pill.warn { color: var(--status-warning); }
   .viz-kpi .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+  .viz-kpi .kpi-revisar { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; min-height: 32px; padding: 0 12px; border-radius: 8px;
+    background: var(--brand-orange); color: #000000; font-size: 13px; font-weight: 700; text-decoration: none; }
+  .viz-kpi .kpi-revisar:hover { filter: brightness(1.06); }
+  .viz-kpi .kpi-revisar:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+  html[data-portal-solo-ver] .viz-kpi .kpi-revisar { display: none; }   /* en el teléfono el Portal solo lee */
 
   /* Enlace que abre el documento en SharePoint (junto a N° Ref. en la tabla) */
   .abrir-archivo-btn {
@@ -1627,7 +1632,9 @@
       { label: 'Gasto total (s/IVA)', value: fmt(totalSinIva), sub: 'Impuestos: ' + fmt(totalConIva - totalSinIva), info: 'gastoSinIva' },
       { label: 'Proyectos', value: fmtNum(proyectos.length), sub: subProy },
       { label: 'Documentos', value: fmtNum(docs.length), sub: resumenTiposDoc(docs) },
-      { label: 'Pendientes de revisión', value: fmtNum(nPend), sub: nPend > 0 ? 'requieren revisión manual' : 'todo validado', pill: nPend > 0 ? 'warn' : 'ok', info: 'pendientes' }
+      { label: 'Pendientes de revisión', value: fmtNum(nPend), sub: nPend > 0 ? 'requieren revisión manual' : 'todo validado', pill: nPend > 0 ? 'warn' : 'ok', info: 'pendientes',
+        // «Revisar» (2026-12-17, pedido del usuario): abre «Revisar documentos» del Portal (imagen con zoom y el valor a mano)
+        accion: nPend > 0 ? revisarHtml(docs.filter(function (d) { return d.pendiente_revision; })) : '' }
     ];
     var row = document.getElementById('kpiRow');
     row.innerHTML = kpis.map(function (k) {
@@ -1635,11 +1642,20 @@
         '<div class="label">' + esc(k.label) + infoBadgeHtml(k.info) + '</div>' +
         '<div class="value">' + k.value + '</div>' +
         (k.pill ? '<div class="pill ' + k.pill + '"><span class="dot"></span>' + esc(k.sub) + '</div>' : '<div class="sub">' + esc(k.sub) + '</div>') +
+        (k.accion || '') +
         '</div>';
     }).join('');
     bindInfoBadges(row);
   }
 
+  // El botón «Revisar» del KPI de pendientes: va a la vista del Portal (dentro del Portal, el Portal la abre en su pestaña)
+  function revisarHtml(pend) {
+    var refs = pend.map(function (d) { return d.ref; }).filter(Boolean);
+    var lista = refs.slice(0, 12).join(', ') + (refs.length > 12 ? '…' : '');
+    return '<a class="kpi-revisar" href="../portal/#/revision-cc" title="Revisar: ' + esc(lista) + '"' +
+      ' aria-label="Revisar ' + refs.length + (refs.length === 1 ? ' documento' : ' documentos') + ': ' + esc(lista) + '">' +
+      'Revisar <span aria-hidden="true">→</span></a>';
+  }
   function truncateLabel(s, n) { s = String(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
   // Transición sutil al redibujar un gráfico (cada cambio de filtro
   // reconstruye el SVG entero) — Web Animations API, no bloquea ni retrasa

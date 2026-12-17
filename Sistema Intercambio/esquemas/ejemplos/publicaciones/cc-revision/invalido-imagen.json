@@ -1,0 +1,10 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "centro-costos",
+  "generado": "2026-12-17T10:00:00-03:00",
+  "datos": {
+    "pendientes": [
+      { "id": "900-001-5", "nRef": "900-001", "campo": "n-documento", "valor": "S/N", "imagenes": ["../../buzon/otro.jpg"] }
+    ]
+  }
+}

@@ -364,6 +364,23 @@
             <div class="pn-cuerpo" id="pnCuerpo"></div>
           </div>
         </section>
+        <!-- Revisar documentos (2026-12-17, js/revision.js): las celdas rojas del Centro de Costos con la imagen de cada
+             documento y el valor para llenar a mano. Se abre desde el botón «Revisar» del KPI «Pendientes de revisión»
+             del tablero. Detalle: docs/revision.md -->
+        <section class="vista-revision" id="vistaRevision" aria-labelledby="tituloRevision" hidden>
+          <div class="revision">
+            <header class="rc-cab">
+              <div>
+                <h1 id="tituloRevision">Revisar documentos</h1>
+                <span class="info" data-etiqueta="Qué es Revisar documentos">Los documentos del Centro de Costos con un dato que no se pudo leer con certeza desde la foto: el N° de documento o un IVA que no es el 19 % del neto. Elige uno, mira la imagen (rueda del mouse o + y − para acercar, arrastrar para mover, doble clic para ajustar) y escribe el valor correcto. Al guardar, el Centro de Costos lo aplica en unos minutos, con respaldo y registro de quién lo corrigió, y el documento sale de la lista.</span>
+              </div>
+              <div class="pn-cab-acc">
+                <span class="pn-al-dia" id="rvAlDia"></span>
+              </div>
+            </header>
+            <div class="rv-cuerpo" id="rvCuerpo"></div>
+          </div>
+        </section>
         <!-- Rendiciones (2026-11-18): la rendición de gastos. Cada boleta o factura se lee en el navegador (rd*), se corrige en
              la tabla, sale un PDF con el resumen y una página por documento, y cada documento viaja a la carpeta de su
              proyecto en el Centro de Costos (documento-cc con «rendicion»). Detalle: docs/rendiciones.md -->
@@ -1108,6 +1125,10 @@
      "breve": "Herramientas: quién las tiene",
      "desc": "Las herramientas y materiales del taller: lo que está fuera y en qué proyecto, lo atrasado, el inventario y los últimos movimientos. Se registra desde el celular en la página del Pañol, con QR y PIN.",
      "claves": "panol pañol herramienta herramientas taller bodega inventario material materiales prestamo prestamos devolucion salida entrada qr taladro esmeril"},
+    {"id": "revision-cc", "nombre": "Revisar documentos", "corto": "Revisar", "grupo": "oculto", "tipo": "vista", "vista": "vistaRevision", "icono": "lupa",
+     "breve": "Pendientes de revisión del Centro de Costos",
+     "desc": "Los documentos del Centro de Costos con el N° ilegible o un IVA que no cuadra: la imagen con zoom y el valor para llenar a mano. Se abre desde el botón «Revisar» del tablero del Centro de Costos.",
+     "claves": "revisar revision pendientes errores celda roja centro costos factura boleta numero documento iva corregir"},
     {"id": "ingresar", "nombre": "Ingresar avance", "grupo": "oculto", "icono": "avance", "tipo": "marco",
      "ruta": "/finanzas-quempin/analisis-financiero/", "familia": "analisis", "alias": true, "proyecto": "af", "pestanaTablero": "tabIngreso",
      "breve": "Avance, fechas y mano de obra",
@@ -1192,7 +1213,7 @@
      "pasos": ["Ábrela en SharePoint y elige «Agregar acceso directo a Mis archivos»: aparece en el Explorador de archivos, dentro de «OneDrive - QUEMPIN SPA».",
                "Si usas Sistema QUEMPIN, agrega «Cotizaciones y OC» de la misma forma: las dos bibliotecas tienen que quedar en la misma carpeta.",
                "En el Formulador: Configuración › «Carpeta compartida (OneDrive)» › Conectar carpeta, y elige esta biblioteca completa, no una carpeta de adentro."],
-     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "observaciones", "cotizacion", "orden-compra"],
+     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "revision-cc", "observaciones", "cotizacion", "orden-compra"],
      "estado": "biblioteca",
      "falta": "El Formulador no comparte los presupuestos con el equipo ni guarda el Excel en la carpeta de cada oferta, y Sistema QUEMPIN no recibe sus borradores."},
     {"id": "intercambio", "tipo": "Carpeta", "nombre": "Carpeta de intercambio", "corto": "Carpeta de intercambio",
@@ -1202,7 +1223,7 @@
      "pasos": ["No se conecta aparte: queda conectada al conectar la biblioteca completa en el Formulador. Requerimientos, «Ingresar avance», el Recorrido de proyectos, la Planificación semanal, «Proyectos en ejecución», «Subir documentos», Rendiciones, el Pañol y las observaciones usan esa misma conexión, porque están en el mismo sitio web.",
                "Sistema QUEMPIN y el procesador la encuentran solos cuando la biblioteca está en OneDrive.",
                "No muevas, renombres ni edites sus archivos a mano."],
-     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "observaciones", "cotizacion", "orden-compra", "procesador"],
+     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "revision-cc", "observaciones", "cotizacion", "orden-compra", "procesador"],
      "estado": "procesador",
      "falta": "Lo que se envía queda esperando. Sin conexión, el Formulador descarga cada envío para dejarlo a mano en «buzon»."},
     {"id": "planilla", "tipo": "Excel", "nombre": "Planilla de Ingreso de Requerimientos", "corto": "Planilla de Ingreso",
@@ -1352,6 +1373,7 @@ if (window.top !== window.self) {
 <script src="js/escaner.js"></script>
 <script src="js/rendiciones.js"></script>
 <script src="js/panol.js"></script>
+<script src="js/revision.js"></script>
 <script src="js/planilla.js"></script>
 <script src="js/ejecucion.js"></script>
 <script src="js/llevar.js"></script>

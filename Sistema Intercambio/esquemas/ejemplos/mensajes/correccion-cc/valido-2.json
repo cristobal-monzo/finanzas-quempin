@@ -1,0 +1,11 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "id": "c2c2c2c2c2c2c2c2c2c2c2c2",
+  "tipo": "correccion-cc",
+  "destino": "centro-costos",
+  "origen": { "herramienta": "portal", "usuario": "NB", "enviado": "2026-12-17T10:05:00-03:00" },
+  "nRef": "GGEN-021",
+  "campo": "n-documento",
+  "sinNumero": true,
+  "nota": "Ticket de estacionamiento sin folio"
+}

@@ -91,7 +91,26 @@ def test_cambio_en_centro_de_costos_solo_republica(entorno):
     entorno["llamadas"].clear()
     (entorno["tmp"] / "cc.xlsx").write_bytes(b"cambio")
     _vuelta(entorno)
-    assert [c[-2:] for c in entorno["llamadas"]] == [["intercambio", "publicar"]]
+    af = [c for c in entorno["llamadas"] if not str(c[-2]).endswith("revision_portal.py")]
+    assert [c[-2:] for c in af] == [["intercambio", "publicar"]]
+
+
+def test_revisar_documentos_corre_si_cambia_el_cc_o_hay_correcciones(entorno):
+    """2026-12-17: el paso revision-cc abre el Excel solo si cambió, si hay correccion-cc o si falta la publicación."""
+    es_rev = lambda c: str(c[-2]).endswith("revision_portal.py")  # noqa: E731
+    (entorno["tmp"] / "cc.xlsx").write_bytes(b"libro")
+    _vuelta(entorno)
+    assert any(es_rev(c) for c in entorno["llamadas"])               # la primera vez publica
+    ic.publicar(entorno["raiz"], "cc-revision", "centro-costos", {"pendientes": []})
+    _vuelta(entorno)
+    entorno["llamadas"].clear()
+    _vuelta(entorno)
+    assert not any(es_rev(c) for c in entorno["llamadas"])          # sin cambios: no corre
+    ic.enviar(entorno["raiz"], {"esquema": ic.ESQUEMA, "id": "corrige01", "tipo": "correccion-cc", "destino": "centro-costos",
+                                "origen": {"herramienta": "portal", "enviado": "2026-12-17T10:00:00-03:00"},
+                                "nRef": "900-001", "campo": "n-documento", "valor": "4711"})
+    _vuelta(entorno)
+    assert any(es_rev(c) for c in entorno["llamadas"])
 
 
 def test_planilla_cambiada_se_republica_y_cierra_sugerencias(entorno):

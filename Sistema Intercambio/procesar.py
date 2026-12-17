@@ -49,6 +49,9 @@ barato, y solo si algo cambió desde la última vez:
 7e. Documentos subidos desde el Portal -> «Facturas y Boletas/<país>/<proyecto>/»
    del Centro de Costos, y la lista de esas carpetas (``documentos_cc.py``,
    2026-10-23).
+7f. Revisar documentos (``Centro de Costos/Sistema/revision_portal.py``,
+   2026-12-17): aplica los ``correccion-cc`` del Portal y publica las celdas
+   rojas con la imagen de cada documento (``cc-revision.json``).
 8. ``proyectos.json``: el cruce de claves, con todo lo anterior.
 9. ``estado.json``: el pulso que muestran las herramientas («al día hace 6
    min»): qué corrió, qué quedó pendiente por destinatario y cuán nueva es
@@ -146,6 +149,7 @@ INTENTO = "intento "         # firma de la UF o el respaldo que falló: «intent
 LATIDO_SEG = 15 * 60
 
 DRIVER_AF = RAIZ_FINANZAS / "Sistema Analisis Financiero" / ".claude" / "skills" / "Registro_Analisis_Financiero" / "driver.py"
+REVISION_CC = RAIZ_FINANZAS / "Centro de Costos" / "Sistema" / "revision_portal.py"
 DRIVER_COTIZADOR = RAIZ_FINANZAS / "Cotizador Historico" / ".claude" / "skills" / "Cotizador_Historico" / "driver.py"
 EXCEL_AF = RAIZ_FINANZAS / "Análisis Financiero" / "Análisis de Proyectos 2026.xlsx"
 EXCEL_CC = RAIZ_FINANZAS / "Centro de Costos" / "Excel" / "Centro de Costos.xlsx"
@@ -505,6 +509,27 @@ def paso_documentos_cc(raiz: Path, previo, forzar):
     return detalle, None
 
 
+def _correcciones_cc_en_buzon(raiz: Path) -> int:
+    mensajes, _ = intercambio.leer_buzon(raiz, destino="centro-costos", tipo="correccion-cc")
+    return len(mensajes)
+
+
+def paso_revision_cc(raiz: Path, previo, forzar):
+    """«Revisar documentos» del Portal (2026-12-17): aplica las correcciones y publica las celdas rojas con su
+    imagen. Abre el Excel solo si cambió, si hay correcciones en el buzón o si falta la publicación."""
+    if not EXCEL_CC.exists():
+        return "el Centro de Costos no está en este equipo", None
+    hay = _correcciones_cc_en_buzon(raiz)
+    publicada = intercambio.leer_publicacion(raiz, "cc-revision") is not None
+    if firma_archivo(EXCEL_CC) == previo and not hay and publicada and not forzar:
+        return "sin cambios", None
+    ok, salida = correr([sys.executable, str(REVISION_CC), str(raiz)], cwd=REVISION_CC.parent)
+    if not ok:
+        raise RuntimeError(f"revisar documentos del Centro de Costos: {salida}")
+    # La firma, después: aplicar una corrección cambia el Excel y no debe volver a disparar el paso.
+    return (salida.splitlines()[-1] if salida else "listo"), firma_archivo(EXCEL_CC)
+
+
 def paso_correo_rendiciones(raiz: Path, previo, forzar):
     """El correo de cada rendición del Portal que llegó al Centro de Costos (correo_rendiciones.py, 2026-11-18)."""
     r = correo_rendiciones.ejecutar(raiz)
@@ -590,6 +615,7 @@ PASOS = (
     ("entregados", paso_entregados),
     ("carpetas-proyecto", paso_carpetas_proyecto),
     ("documentos-cc", paso_documentos_cc),
+    ("revision-cc", paso_revision_cc),
     ("correo-rendiciones", paso_correo_rendiciones),
     ("panol", paso_panol),
     ("gh-pages", paso_gh_pages),

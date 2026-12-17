@@ -1,0 +1,11 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "id": "c1c1c1c1c1c1c1c1c1c1c1c1",
+  "tipo": "correccion-cc",
+  "destino": "centro-costos",
+  "origen": { "herramienta": "portal", "usuario": "NB", "enviado": "2026-12-17T10:00:00-03:00" },
+  "nRef": "280-014",
+  "campo": "n-documento",
+  "valor": "204685",
+  "valorAnterior": "S/N (Turbus aeropuerto 204685)"
+}

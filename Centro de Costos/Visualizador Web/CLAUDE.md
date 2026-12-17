@@ -41,7 +41,8 @@ Decisiones y arreglos en detalle: [`../docs/tablero.md`](../docs/tablero.md). UR
 
 ## Contenido
 
-KPIs: gasto total con y sin IVA, por proyecto y por categoría, N° de documentos y pendientes de revisión. Tabla: una fila por
+KPIs: gasto total con y sin IVA, por proyecto y por categoría, N° de documentos y pendientes de revisión (con el botón
+«Revisar →», que abre «Revisar documentos» del Portal: `../portal/#/revision-cc`, 2026-12-17; solo Chile). Tabla: una fila por
 documento, expandible a sus ítems, 25/50/100 por página, ordenable. Gráficos que **filtran al hacer clic**: barras por proyecto,
 dona por categoría, gasto mensual acumulado (eje continuo, `aggregateMensual`) y top 8 proveedores. Filtros: proyecto, tipo de
 proyecto, categoría, estado, fechas con selector de período y proveedor (desde el gráfico o el detalle).

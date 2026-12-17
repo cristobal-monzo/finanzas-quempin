@@ -92,7 +92,8 @@ def test_los_grupos_por_etapa_del_trabajo():
     assert de("ofertar") == ["oportunidades", "planilla", "formulador", "cotizador", "cotizacion"]
     assert de("ejecutar") == ["ejecucion", "planificacion", "gantt", "orden-compra", "subir-cc", "panol"]
     # «Ingresar avance» vive dentro del Análisis Financiero (pedido del 2026-11-18): sin acceso propio en el Inicio ni en el menú
-    assert sorted(de("oculto")) == ["calculadora", "ingresar"]
+    # «Revisar documentos» (2026-12-17) se abre desde el botón «Revisar» del tablero del Centro de Costos
+    assert sorted(de("oculto")) == ["calculadora", "ingresar", "revision-cc"]
     assert de("controlar") == ["centro-costos", "analisis", "rendiciones", "flujo-caja"]
 
 

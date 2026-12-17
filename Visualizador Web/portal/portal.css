@@ -3796,3 +3796,75 @@ button.pn-fila:focus-visible { outline: 2px solid var(--brand-orange); outline-o
   .dlg .pn-hist li .pn-quien { grid-column: 2; }
   .pn-buscar { font-size: 16px; }
 }
+
+/* ---- Revisar documentos (2026-12-17, js/revision.js): lista | imagen con zoom | valor a mano ---- */
+.vista-revision { position: absolute; inset: 0; overflow: hidden; background: var(--page-plane); }
+.revision { height: 100%; box-sizing: border-box; max-width: 1600px; margin: 0 auto; padding: 16px 24px 20px; display: flex; flex-direction: column; gap: 12px; }
+.rv-cuerpo { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr) 320px; gap: 12px; }
+.rv-cuerpo > .pn-vacio { grid-column: 1 / -1; align-self: start; }
+.rv-vacio { display: flex; align-items: center; gap: 10px; color: var(--estado-ok); font-weight: 700; }
+.rv-lista, .rv-visor, .rv-form { min-height: 0; background: var(--surface-card); border: 1px solid var(--border-hairline); border-radius: 10px; }
+.rv-lista { overflow-y: auto; padding: 6px; }
+.rv-lista ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rv-doc { width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rv-doc:hover { background: var(--surface-1); border-color: var(--gridline); }
+.rv-doc.activo { background: var(--tinte); border-color: var(--tinte-borde); }
+.rv-doc-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rv-doc-cab strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.rv-doc-que { font-size: 12px; font-weight: 700; color: var(--estado-warn); white-space: nowrap; }
+.rv-doc.enviado .rv-doc-que { color: var(--estado-ok); }
+.rv-doc.enviado strong::before { content: "✓ "; color: var(--estado-ok); }
+.rv-doc-prov { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.rv-visor { display: flex; flex-direction: column; overflow: hidden; }
+.rv-marco { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; cursor: grab; touch-action: none;
+  background: var(--surface-1); border-radius: 10px 10px 0 0; }
+.rv-marco.arrastrando { cursor: grabbing; }
+.rv-marco:focus-visible { outline: 2px solid var(--brand-orange); outline-offset: -2px; }
+.rv-img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; user-select: none; -webkit-user-drag: none;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.18); background: #ffffff; }
+.rv-sin-img { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; color: var(--texto-suave); pointer-events: none; }
+.rv-sin-img:empty { display: none; }
+.rv-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--gridline); }
+.rv-btn { min-width: 34px; min-height: 34px; display: inline-grid; place-items: center; padding: 0 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--baseline); background: var(--surface-card); color: var(--text-primary); font: inherit; font-size: 15px; font-weight: 700; }
+.rv-btn:hover { border-color: var(--brand-orange); background: var(--tinte); }
+.rv-btn[aria-pressed="true"] { background: var(--brand-orange); border-color: var(--brand-orange); color: #000000; }
+.rv-pct { min-width: 52px; text-align: center; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.rv-pags { display: inline-flex; gap: 4px; margin-left: auto; }
+.rv-form { overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.rv-form-cab { display: flex; align-items: center; gap: 6px; }
+.rv-form-cab h2 { margin: 0; font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.rv-datos { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 14px; }
+.rv-datos dt { color: var(--text-secondary); }
+.rv-datos dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rv-campo { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 1px solid var(--gridline); }
+.rv-campo label, .rv-nota-lab { font-size: 14px; font-weight: 700; }
+.rv-input, .rv-nota { box-sizing: border-box; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--baseline);
+  background: var(--surface-1); color: var(--text-primary); font: inherit; font-size: 16px; }
+.rv-input { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rv-input:focus, .rv-nota:focus { outline: 2px solid var(--brand-orange); outline-offset: 0; border-color: var(--brand-orange); }
+.rv-input:disabled { opacity: 0.55; }
+.rv-actual { margin: 0; font-size: 13px; color: var(--texto-suave); overflow-wrap: anywhere; }
+.rv-check { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.rv-check input { width: 18px; height: 18px; accent-color: var(--brand-orange); }
+.rv-nota { resize: vertical; min-height: 54px; font-size: 14px; }
+.rv-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.rv-acc .cx-boton, .rv-acc .cx-enlace { min-height: 40px; }
+.rv-acc .cx-boton:disabled, .rv-acc .cx-enlace:disabled { opacity: 0.5; cursor: not-allowed; }
+.rv-enviado { margin: 0; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 8px; font-size: 13px;
+  background: var(--tinte); color: var(--tinte-texto); border: 1px solid var(--tinte-borde); }
+@media (max-width: 1180px) {
+  .rv-cuerpo { grid-template-columns: 220px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .rv-lista { grid-row: 1 / span 2; }
+  .rv-form { overflow: visible; }
+  .vista-revision { overflow-y: auto; }
+  .revision { height: auto; min-height: 100%; }
+  .rv-visor { height: 62vh; }
+}
+@media (max-width: 760px) {
+  .revision { padding: 12px 14px 24px; }
+  .rv-cuerpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .rv-lista { grid-row: auto; max-height: 220px; }
+  .rv-visor { height: 60vh; }
+}

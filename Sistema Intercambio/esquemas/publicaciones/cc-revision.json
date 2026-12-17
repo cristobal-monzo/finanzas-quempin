@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cc-revision.json (las celdas rojas del Centro de Costos, para revisarlas en el Portal)",
+  "description": "Desde el 2026-12-17. Una entrada por celda roja de Master (las mismas que cuenta el KPI «Pendientes de revisión» del tablero), con el documento como imagen en publicado/cc-revision/<archivo> (PDF y HEIC pasados a JPG, hasta 3 páginas). La arma Centro de Costos/Sistema/revision_portal.py en cada vuelta del procesador; las correcciones vuelven como mensajes correccion-cc. 'id' = '<N° Ref>-<columna>'; 'campo' 'n-documento' o 'iva'; 'neto', 'iva', 'total' e 'ivaEsperado' en pesos; 'firmaArchivo' = fecha y tamaño del archivo original (para no volver a convertirlo).",
+  "dueno": "centro-costos",
+  "type": "object",
+  "properties": {
+    "pendientes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "nRef": { "type": "string", "minLength": 1 },
+          "proyecto": { "type": "string" },
+          "campo": { "enum": ["n-documento", "iva"] },
+          "nombreCampo": { "type": "string" },
+          "valor": { "type": "string" },
+          "tipoDocumento": { "type": "string" },
+          "proveedor": { "type": "string" },
+          "fecha": { "type": "string" },
+          "archivo": { "type": "string" },
+          "neto": { "type": "number" },
+          "iva": { "type": "number" },
+          "total": { "type": "number" },
+          "ivaEsperado": { "type": "number" },
+          "imagenes": { "type": "array", "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]+\\.jpg$" } },
+          "firmaArchivo": { "type": "string" }
+        },
+        "required": ["id", "nRef", "campo", "valor", "imagenes"]
+      }
+    }
+  },
+  "required": ["pendientes"]
+}

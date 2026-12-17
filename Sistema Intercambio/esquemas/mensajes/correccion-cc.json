@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "correccion-cc (Portal → Centro de Costos)",
+  "description": "Desde el 2026-12-17 (pedido del usuario): en «Revisar documentos» del Portal (el botón del KPI «Pendientes de revisión» del tablero del Centro de Costos) una persona mira la imagen de un documento con una celda roja y escribe el valor correcto. El procesador lo aplica con Centro de Costos/Sistema/revision_portal.py (corregir_valor_manual: respaldo, azul marino, correcciones_manuales.json y ERRORES.md). 'nRef' y 'campo' dicen qué celda: 'n-documento' (columna N° Documento) o 'iva' (IVA 19 %, entero en pesos). 'sinNumero' true: el documento no tiene folio (peaje, estacionamiento) y se escribe «N/A». 'valorAnterior' es lo que la persona vio; si la celda ya no está en rojo, el mensaje se archiva sin cambios. Si el Excel está abierto, espera en el buzón.",
+  "destino": "centro-costos",
+  "type": "object",
+  "properties": {
+    "nRef": { "type": "string", "pattern": "^[A-Za-zÁÉÍÓÚÑ0-9]+-\\d+$" },
+    "campo": { "enum": ["n-documento", "iva"] },
+    "valor": { "type": "string", "maxLength": 60 },
+    "sinNumero": { "type": "boolean" },
+    "valorAnterior": { "type": "string", "maxLength": 200 },
+    "nota": { "type": "string", "maxLength": 300 }
+  },
+  "required": ["nRef", "campo"]
+}

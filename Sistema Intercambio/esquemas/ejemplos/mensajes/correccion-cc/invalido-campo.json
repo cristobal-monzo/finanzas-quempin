@@ -1,0 +1,10 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "id": "c3c3c3c3c3c3c3c3c3c3c3c3",
+  "tipo": "correccion-cc",
+  "destino": "centro-costos",
+  "origen": { "herramienta": "portal", "usuario": "NB", "enviado": "2026-12-17T10:10:00-03:00" },
+  "nRef": "329-001",
+  "campo": "proveedor",
+  "valor": "Otro"
+}

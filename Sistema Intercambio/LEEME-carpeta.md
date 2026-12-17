@@ -39,6 +39,7 @@ cambio hecho aquí se pierde en la siguiente vuelta.
 | `proyectos.json` | el procesador | el cruce N° de requerimiento ↔ TAG ↔ formulaciones ↔ cotizaciones ↔ carpetas |
 | `documentos-proyecto.json` | el procesador, desde el Centro de Costos | las facturas de cada proyecto, en «Proyectos en ejecución» del Portal |
 | `centro-costos-carpetas.json` | el procesador | las carpetas de proyecto de «Facturas y Boletas», para «Subir documentos» y «Rendiciones» del Portal |
+| `cc-revision.json` | el Centro de Costos (`revision_portal.py`, en cada vuelta del procesador) | los documentos con una celda roja (N° ilegible o IVA que no cuadra), para «Revisar documentos» del Portal; sus imágenes, en `cc-revision/` |
 | `rendiciones.json` | el procesador, al copiar los documentos de una rendición | el registro de rendiciones del Portal, con los datos de cada documento ya revisados (el Centro de Costos los usa al registrar) y cuándo salió su correo automático; su PDF queda en `rendiciones/<N°>.pdf` |
 | `panol.json` | el procesador, desde el Pañol del taller (Cloudflare) | las herramientas y materiales del taller: qué hay, qué está fuera, con quién y en qué proyecto, y los últimos movimientos (área «Pañol» del Portal); sus fotos, en `panol-fotos/` |
 | `estado.json` | el procesador, cuando algo cambia (y al menos cada 15 minutos) | el pulso: si el procesador está corriendo |

@@ -22,7 +22,7 @@ from pathlib import Path
 
 CARPETAS = ("publicado", "buzon", "procesado")
 # Lo que no se respalda: las fotos del Pañol viven en el Pañol (Cloudflare) y el procesador las vuelve a bajar
-EXCLUIR = (("publicado", "panol-fotos"),)
+EXCLUIR = (("publicado", "panol-fotos"), ("publicado", "cc-revision"))   # imágenes que se rehacen desde el original
 DIAS_A_GUARDAR = 30
 PREFIJO = "intercambio-"
 

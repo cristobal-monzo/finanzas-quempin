@@ -1,0 +1,17 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "centro-costos",
+  "generado": "2026-12-17T10:00:00-03:00",
+  "datos": {
+    "pendientes": [
+      { "id": "900-001-5", "nRef": "900-001", "proyecto": "Obra de ejemplo", "campo": "n-documento", "nombreCampo": "N° Documento",
+        "valor": "S/N (peaje 01-12-2026)", "tipoDocumento": "Boleta", "proveedor": "Autopista de ejemplo", "fecha": "01-12-2026",
+        "archivo": "900-001_Peaje_01-12-2026.jpg", "neto": 3000, "iva": 0, "total": 3000,
+        "imagenes": ["900-001-1.jpg"], "firmaArchivo": "1765000000-123456" },
+      { "id": "900-002-12", "nRef": "900-002", "proyecto": "Obra de ejemplo", "campo": "iva", "nombreCampo": "IVA 19% (CLP)",
+        "valor": "10830", "tipoDocumento": "Factura", "proveedor": "Proveedor de ejemplo SpA", "fecha": "02-12-2026",
+        "archivo": "900-002_Prov_02-12-2026.pdf", "neto": 60000, "iva": 10830, "total": 70830, "ivaEsperado": 11400,
+        "imagenes": ["900-002-1.jpg", "900-002-2.jpg"], "firmaArchivo": "" }
+    ]
+  }
+}
