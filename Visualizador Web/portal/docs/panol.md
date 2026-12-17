@@ -31,6 +31,10 @@ sencilla, y verlo en el Portal.
   las medidas de la pestaña Etiquetas del Pañol) + «Imprimir». `pnImprimirQr` arma una etiqueta en `#pnHoja` (QR sin
   margen, código, nombre, marca y modelo), pone `body.pn-imprimiendo` y la hoja A4 vertical (`@page pnVertical`);
   `afterprint` la vacía. El tamaño elegido queda en `LS.pnTamano`.
+- **Nombre, TAG y quién la sacó** (2026-12-09, pedido del usuario): el Pañol solo guarda el N°. `pnProyecto` arma
+  «N° 348 · MCDO · nombre» con lo que el Portal ya leyó: el apodo del AF (`apodoDe`), si no el título de la Planilla o
+  del cruce, y al final `proyectoNombre` del Pañol; el TAG, del cruce o de la ficha del AF con ese N°. Cada fila dice
+  «La sacó <persona> · hace N días».
 - **Últimos movimientos**: los 40 más recientes, plegados.
 - Aviso del buzón del Pañol (`buzonPendientes`) cuando hay casos esperando en el PC.
 
