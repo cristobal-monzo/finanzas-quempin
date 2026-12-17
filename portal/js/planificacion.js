@@ -1379,6 +1379,8 @@ function plAgregarPersona(txt, aviso = avisar, fija = false) {
   return id;
 }
 // Un N° de requerimiento de la Planilla de Ingreso: su nombre, el de su tarjeta del Recorrido o el de la Planilla
+// El N° de la Planilla de una clave de proyecto de la planificación («req:281» → '281'), o null
+const plReqDe = (c) => (texto(c).startsWith('req:') ? c.slice(4) : null);
 function plNombreReq(n) {
   const t = rc.tarjetas.find((x) => x.req === n);
   if (t) return t.titulo;
@@ -1815,8 +1817,8 @@ function plPintarAlarma(s, m) {
     const b = crear('button', 'pl-alarma-p');
     b.type = 'button';
     b.style.setProperty('--pc', m.color(p.clave));
-    b.append(crear('span', 'pl-dot'), crear('span', null, p.titulo));
-    b.title = 'Asignar a alguien en ' + p.titulo;
+    b.append(crear('span', 'pl-dot'), conFicha(p.req, p.titulo));
+    b.title = 'Asignar a alguien en ' + nombreConN(p.req, p.titulo);
     b.addEventListener('click', () => plEnfocar(p.clave, true));
     li.append(b);
     ul.append(li);
@@ -1967,7 +1969,7 @@ function plChip(m, c, veh, d) {
   const v = plVehiculo(veh);
   const s = crear('span', 'pl-chip' + (p.otra ? ' otra' : p.activo === false ? ' inactivo' : ''));
   s.style.setProperty('--pc', m.color(c));
-  s.append(crear('span', 't', m.titulo(c)));
+  s.append(conFicha(plReqDe(c), m.titulo(c), 't'));
   if (v) s.append(plVeh(v.id, null, plChoque(m, d, v.id)));
   s.title = m.titulo(c) + (p.lugar ? ' · ' + p.lugar : '') + (p.otra ? ' (otra actividad)' : p.activo === false ? ' (ya no está en ejecución)' : '')
     + (v ? ', en ' + plLaVeh(v) : '');
@@ -2208,8 +2210,8 @@ function plFilaProyecto(s, m, dias, p, alarma) {
   const dot = crear('span', 'pl-dot');
   dot.style.setProperty('--pc', m.color(p.clave));
   const tx = crear('span', 'pl-proy-txt');
-  tx.append(crear('span', 't', p.titulo));
-  const sub = p.otra ? 'Otra actividad' : [p.req ? 'N° ' + p.req : '', p.tag && p.tag !== p.titulo ? p.tag : '', p.lugar, p.mano ? 'agregado a mano' : '',
+  tx.append(conFicha(p.req, p.titulo, 't'));
+  const sub = p.otra ? 'Otra actividad' : [p.tag && p.tag !== p.titulo ? p.tag : '', p.lugar, p.mano ? 'agregado a mano' : '',
     p.activo === false ? 'ya no está en ejecución' : ''].filter(Boolean).join(' · ');
   if (sub) tx.append(crear('span', 's', sub));
   b.append(dot, tx);
@@ -2294,7 +2296,7 @@ function plDiaGrande(m, d) {
       b.type = 'button';
       b.dataset.ancla = 'j|' + c + '|' + d.iso;
       b.style.setProperty('--pc', m.color(c));
-      b.append(crear('span', 't', m.titulo(c)));
+      b.append(conFicha(plReqDe(c), m.titulo(c), 't'));
       if (p.lugar) b.append(crear('span', 's', p.lugar));
       const van = plOrdenPersonas(m.porProyecto.get(d.iso + '|' + c) || []);
       const w = crear('span', 'pl-pers');
@@ -2461,8 +2463,8 @@ function plPaneles(s, m, dias) {
     const b = crear('button', 'pl-cob-nom');
     b.type = 'button';
     b.style.setProperty('--pc', m.color(p.clave));
-    b.append(crear('span', 'pl-dot'), crear('span', null, p.titulo));
-    b.title = 'Ver ' + p.titulo + ' en «Por proyecto»';
+    b.append(crear('span', 'pl-dot'), conFicha(p.req, p.titulo));
+    b.title = 'Ver ' + nombreConN(p.req, p.titulo) + ' en «Por proyecto»';
     b.addEventListener('click', () => plEnfocar(p.clave));
     th.append(b);
     tr.append(th);
@@ -2575,7 +2577,7 @@ function plPanelVehiculos(m, dias) {
         b.type = 'button';
         b.dataset.ancla = 'v|' + v.id + '|' + x.clave + '|' + d.iso;
         b.style.setProperty('--pc', m.color(x.clave));
-        b.append(crear('span', 'pl-dot'), crear('span', 't', m.titulo(x.clave)), crear('span', 'quien', x.personas.map(plNomCorto).join(' ')));
+        b.append(crear('span', 'pl-dot'), conFicha(plReqDe(x.clave), m.titulo(x.clave), 't'), crear('span', 'quien', x.personas.map(plNomCorto).join(' ')));
         b.title = mayuscula(plLaVeh(v)) + ' ' + plElDia(d) + ': ' + m.titulo(x.clave) + ', con ' + plNoms(x.personas) + '. Toca para cambiarlo';
         b.setAttribute('aria-label', b.title);
         b.addEventListener('click', () => plAbrirProyecto(x.clave, d.iso, b.dataset.ancla));
@@ -2809,7 +2811,7 @@ function plPanelArrastre(s, m, dias, tipo) {
   let grupos;
   if (proy) {
     const sin = new Set(m.sinAsignar.map((p) => p.clave));
-    const item = (p) => ({ x: { tipo, clave: p.clave }, nombre: p.titulo, meta: [p.req ? 'N° ' + p.req : '', p.lugar].filter(Boolean).join(' · '),
+    const item = (p) => ({ x: { tipo, clave: p.clave }, nombre: p.titulo, n: p.req, meta: p.lugar,
       marca: m.dias.has(p.clave) ? pl(m.dias.get(p.clave).length, 'día', 'días') : '' });
     const orden = m.activos.slice().sort(plPorTitulo);
     grupos = [['Sin asignar', s.id === plHoyId() ? 'bad' : 'warn', orden.filter((p) => sin.has(p.clave)).map(item)],
@@ -2828,7 +2830,7 @@ function plPanelArrastre(s, m, dias, tipo) {
     lista.textContent = '';
     const q = norm(planif.arrQ);
     grupos.forEach(([titulo, nivel, items]) => {
-      const vis = items.filter((it) => !q || norm(it.nombre + ' ' + (it.meta || '')).includes(q));
+      const vis = items.filter((it) => !q || norm((it.n || '') + ' ' + it.nombre + ' ' + (it.meta || '')).includes(q));
       if (!vis.length) return;
       if (titulo) {
         const h = crear('h3', 'pl-arr-grupo', titulo + ' · ' + vis.length);
@@ -2846,7 +2848,7 @@ function plPanelArrastre(s, m, dias, tipo) {
           b.append(crear('span', 'pl-avatar' + (PL_PER_MANO.test(it.x.per) ? ' mano' : '') + (it.x.per === estado.usuario ? ' tuya' : ''), plIniciales(it.x.per)));
         }
         const tx = crear('span', 'pl-arr-txt');
-        tx.append(crear('span', 't', it.nombre));
+        tx.append(conFicha(it.n, it.nombre, 't'));
         if (it.meta) tx.append(crear('span', 's', it.meta));
         b.append(tx);
         if (it.marca) b.append(crear('span', 'pl-arr-marca', it.marca));
@@ -3273,7 +3275,7 @@ function plPopProyecto(s, m, ds, x, cuerpo) {
   const vanDe = (d) => m.porProyecto.get(d.iso + '|' + x.clave) || [];
   const cuando = plDiasTexto(s, x.dias);
   if (x.cambiar && !ds.some((d) => vanDe(d).includes(x.cambiar))) x.cambiar = null;
-  $('#plPopTit').textContent = p.titulo;
+  ponerConFicha($('#plPopTit'), p.req || plReqDe(x.clave), p.titulo);
   $('#plPopSub').textContent = uno ? plFechaLarga(uno) + ' · ' + (vanDe(uno).length ? pl(vanDe(uno).length, 'persona', 'personas') : 'nadie asignado') : 'Lo que marques vale ' + cuando;
   /* El que sigue en la lista de la alarma, dando la vuelta: así se recorren todos aunque se deje alguno pendiente.
      Si este ya salió de la lista (se asignó), sigue el que quedó en su lugar (x.idx). */
@@ -3534,8 +3536,8 @@ function plDocumento(s, m, dias, tabla, personas) {
   const proyecto = (p) => {
     const e = crear('div', 'pl-doc-p' + (p.otra ? ' otra' : ''));
     e.style.setProperty('--pc', m.color(p.clave));
-    e.append(crear('b', null, p.titulo));
-    const sub = [p.otra ? 'Otra actividad' : p.req ? 'N° ' + p.req : '', p.lugar].filter(Boolean).join(' · ');
+    e.append(ponerConFicha(crear('b'), p.req, p.titulo));
+    const sub = [p.otra ? 'Otra actividad' : '', p.lugar].filter(Boolean).join(' · ');
     if (sub) e.append(crear('span', null, sub));
     if (p.vehiculo) e.append(crear('span', 'pl-doc-veh', 'Vehículo: ' + p.vehiculo.nombre));
     return e;
@@ -3702,7 +3704,7 @@ function plPintarAgregar(error) {
   $('#plAgregarOk').textContent = proy ? 'Agregar proyecto' : fija ? 'Agregar al personal' : 'Agregar persona';
   const cont = $('#plAgregados');
   cont.textContent = '';
-  const fila = (e) => (proy ? { k: e.clave, nom: e.titulo, sub: [e.clave.startsWith('req:') ? 'N° ' + e.clave.slice(4) : '', e.lugar].filter(Boolean).join(' · ') }
+  const fila = (e) => (proy ? { k: e.clave, nom: e.titulo, n: plReqDe(e.clave), sub: e.lugar || '' }
     : { k: e.id, nom: e.nombre, sub: e.fija && e.activa ? 'Personal definitivo' : '' });
   const lista = proy ? plProyManoActivos(s).sort(plPorTitulo).map(fila) : plManoActivas(s).map((id) => fila(plManoDe(s, id)));
   /* Los de semanas anteriores que no están en esta, lo más reciente primero: vuelven con un toque (alguien de apoyo que
@@ -3721,7 +3723,7 @@ function plPintarAgregar(error) {
     filas.forEach((x) => {
       const li = crear('li');
       const tx = crear('span', 'pl-agr-txt');
-      tx.append(crear('b', null, x.nom));
+      tx.append(ponerConFicha(crear('b'), x.n, x.nom));
       if (x.sub) tx.append(crear('span', null, x.sub));
       const b = crear('button', 'cx-enlace', boton);
       b.type = 'button';
@@ -3945,7 +3947,7 @@ function plPintarProyectos() {
   const fila = (li, titulo, sub, extra, chips, botones) => {
     const f = crear('div', 'pl-proys-fila');
     const tx = crear('div', 'pl-proys-txt');
-    tx.append(crear('b', null, titulo));
+    tx.append(Array.isArray(titulo) ? ponerConFicha(crear('b'), titulo[0], titulo[1]) : crear('b', null, titulo));
     if (sub) tx.append(crear('span', null, sub));
     if (extra) tx.append(crear('span', 'pl-proys-fuentes', extra));
     if (chips.length) {
@@ -3981,7 +3983,7 @@ function plPintarProyectos() {
     });
     cerrarB.disabled = !rcEscribe();
     cerrarB.setAttribute('aria-expanded', abierto ? 'true' : 'false');
-    fila(li, p.titulo, [p.req ? 'N° ' + p.req : '', p.tag && p.tag !== p.titulo ? p.tag : '', p.lugar].filter(Boolean).join(' · '), plFuentes(t), chips,
+    fila(li, [p.req, p.titulo], [p.tag && p.tag !== p.titulo ? p.tag : '', p.lugar].filter(Boolean).join(' · '), plFuentes(t), chips,
       [boton('Ver recorrido', 'ver', 'Sus etapas, sus datos y sus enlaces', () => rcVerDetalle(t.clave)), cerrarB]);
     if (abierto) li.append(plFormCerrar(t));
     ul.append(li);
@@ -3996,7 +3998,7 @@ function plPintarProyectos() {
         plAvisarCierre(p.titulo + ' ya no está en ' + plEsta(s) + '. Lo asignado se sigue viendo.', true);
       });
       b.disabled = !rcEscribe();
-      fila(li, p.titulo, [p.req ? 'N° ' + p.req : '', p.lugar].filter(Boolean).join(' · '), 'Agregado a mano: vale solo para ' + plEsta(s), [], [b]);
+      fila(li, [p.req, p.titulo], p.lugar || '', 'Agregado a mano: vale solo para ' + plEsta(s), [], [b]);
       um.append(li);
     });
   }
@@ -4008,7 +4010,7 @@ function plPintarProyectos() {
       li.dataset.tarjeta = t.clave;
       const b = boton('Reabrir', 'reabrir', 'Sigue en obra: vuelve a ejecución y a la planificación', () => plReabrir(t));
       b.disabled = !rcEscribe();
-      fila(li, t.titulo, [t.req ? 'N° ' + t.req : '', t.tag && t.tag !== t.titulo ? t.tag : ''].filter(Boolean).join(' · '),
+      fila(li, [t.req, t.titulo], t.tag && t.tag !== t.titulo ? t.tag : '',
         'Cerrado' + (e.por ? ' por ' + e.por : '') + ' ' + plCuando(e.t) + (e.nota ? ': «' + e.nota + '»' : ''), [], [b]);
       uc.append(li);
     });

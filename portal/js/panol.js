@@ -157,7 +157,8 @@ function pnListaFuera(cuerpo, lista, soloAtrasadas) {
   const claves = [...grupos.keys()].sort((a, b) => (a === '') - (b === '') || Number(b) - Number(a));
   for (const k of claves) {
     const g = crear('div', 'pn-grupo');
-    const h = crear('h3', '', k ? pnProyectoTexto(grupos.get(k).find((p) => p.proyectoNombre) || grupos.get(k)[0]) : 'Uso en taller');
+    const x = pnProyecto(grupos.get(k).find((p) => p.proyectoNombre) || grupos.get(k)[0]);
+    const h = k ? ponerConFicha(crear('h3'), x.n || k, [x.tag, x.nombre].filter(Boolean).join(' · ')) : crear('h3', '', 'Uso en taller');
     h.append(crear('span', 'pn-cuenta', String(grupos.get(k).length)));
     g.append(h);
     const ul = crear('ul', 'pn-lista');

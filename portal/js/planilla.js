@@ -1018,7 +1018,7 @@ function pqFila(r, hoy) {
     const v = texto(r[c.id]);
     if (c.tarjeta) td.dataset.et = c.tarjeta;
     if (c.id === 'numero') {
-      td.textContent = String(r.numero);
+      td.append(fichaN(r.numero));
     } else if (c.id === 'estado') {
       if (v) { const p = crear('span', 'pq-est', v); p.dataset.estado = v; td.append(p); }
     } else if (c.id === 'titulo') {

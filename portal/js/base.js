@@ -419,10 +419,36 @@ function leerApodos(fichas) {
   });
 }
 const apodoDe = (req, tag) => APODOS.porReq.get(rcNum(req)) || APODOS.porTag.get(texto(tag).toUpperCase()) || '';
-const nombreProyecto = (p) => {
-  const a = apodoDe(p.req, p.tag);
-  return a ? (rcNum(p.req) || texto(p.tag).toUpperCase()) + ' - ' + a : p.codigo + (p.titulo ? ' · ' + p.titulo : '');
-};
+// El nombre de un proyecto del Formulador, sin su N° (va en la ficha): el apodo, o su título
+const nombreProyecto = (p) => apodoDe(p.req, p.tag) || texto(p.titulo) || texto(p.codigo);
+
+/* ---- El N° como ficha (2026-12-09, pedido del usuario, maqueta A de 6) -----------------------------------------------
+   El N° de la Planilla no es parte del nombre: se ve aparte, en una ficha naranja suave antes del nombre («289» +
+   «Piping hidrógeno»). Sin N°, una ficha gris lleva el TAG o el código del Formulador. Donde no se puede dibujar (un
+   title, un aviso), el texto es «289 · Piping hidrógeno» (nombreConN). */
+function fichaN(n, cod) {
+  const s = crear('span', 'n-ficha' + (cod ? ' cod' : ''), String(n));
+  s.title = cod ? String(n) : 'N° ' + n;
+  return s;
+}
+// Saca del comienzo del nombre ese mismo N° («289 Piping», «289 - Piping», «N° 289. Piping» → «Piping»)
+function nombreSinN(nombre, n) {
+  const s = texto(nombre);
+  if (!n) return s;
+  const m = /^\s*(?:n\s*°?\s*)?(\d{1,6})(?:\s*[.\-–_:)·]\s*|\s+)(.+)$/i.exec(s);
+  return m && Number(m[1]) === Number(n) ? texto(m[2]) : s;
+}
+const nombreConN = (n, nombre) => (n ? n + ' · ' : '') + nombreSinN(nombre, n);
+// Ficha + nombre dentro de un elemento (vacía lo que tenía). n: el N° o null; cod: lo de la ficha gris sin N°.
+function ponerConFicha(el, n, nombre, cod) {
+  el.textContent = '';
+  el.classList.add('con-ficha');
+  if (n) el.append(fichaN(n), ' ');
+  else if (cod) el.append(fichaN(cod, true), ' ');
+  el.append(crear('span', 'cf-nom', nombreSinN(nombre, n)));
+  return el;
+}
+const conFicha = (n, nombre, clase, cod) => ponerConFicha(crear('span', clase), n, nombre, cod);
 
 // ---- Usuario (2026-10-16): quién trabaja, con las iniciales del equipo ---------------------------
 const usuarioValido = (v) => { const s = texto(v).toUpperCase(); return USUARIOS.includes(s) ? s : ''; };

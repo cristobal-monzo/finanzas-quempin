@@ -1287,7 +1287,7 @@ function ejMapaEl(tarjetas, modelos, saludes) {
   tip.setAttribute('role', 'status');
   const mostrar = (x, g) => {
     tip.textContent = '';
-    tip.append(crear('b', null, (rcEtiqueta(x.t) ? rcEtiqueta(x.t) + ' · ' : '') + x.t.titulo),
+    tip.append(ponerConFicha(crear('b'), x.t.req, x.t.titulo, rcCod(x.t)),
       document.createTextNode(EJ_SALUD[x.s.nivel].nombre + ': ' + x.s.motivos.join(' · ')),
       crear('br'), document.createTextNode('Avance ' + ejPct(x.p.x) + ' · gastado y comprometido ' + ejPct(x.p.y) + ' del presupuesto'));
     const r = graf.getBoundingClientRect(), c = g.querySelector('.marca').getBoundingClientRect();
@@ -1313,7 +1313,7 @@ function ejMapaEl(tarjetas, modelos, saludes) {
   ubicados.slice().sort((a, b) => orden[a.s.nivel] - orden[b.s.nivel]).forEach((x) => {
     const cx = X(x.p.x), cy = Y(x.p.y);
     const g = sv('g', { class: 'punto' + (rcMia(x.t) ? ' tuya' : ''), tabindex: 0, role: 'button', 'data-clave': x.t.clave, 'data-nivel': x.s.nivel,
-      'aria-label': (rcEtiqueta(x.t) || '') + ' ' + x.t.titulo + ': ' + EJ_SALUD[x.s.nivel].nombre + ', avance ' + ejPct(x.p.x) + ', gastado ' + ejPct(x.p.y) + ' del presupuesto' });
+      'aria-label': nombreConN(x.t.req, x.t.titulo) + ': ' + EJ_SALUD[x.s.nivel].nombre + ', avance ' + ejPct(x.p.x) + ', gastado ' + ejPct(x.p.y) + ' del presupuesto' });
     g.append(sv('circle', { class: 'area', cx, cy, r: 16 }), sv('circle', { class: 'marca', cx, cy, r: 7.5 }));
     const etq = x.t.req ? x.t.req : x.t.tag || '';
     if (etq) {
@@ -1352,9 +1352,10 @@ function ejMapaEl(tarjetas, modelos, saludes) {
     const p = crear('p', 'ej-mapa-nota');
     p.append(document.createTextNode('Fuera del mapa, sin presupuesto o avance: '));
     sin.forEach((x, i) => {
-      const b = crear('button', null, rcEtiqueta(x.t) || x.t.titulo);
+      const b = crear('button', 'ej-mapa-fuera');
+      b.append(x.t.req ? fichaN(x.t.req) : document.createTextNode(x.t.titulo));
       b.type = 'button';
-      b.title = x.t.titulo + ': ' + x.s.motivos.join(' · ');
+      b.title = nombreConN(x.t.req, x.t.titulo) + ': ' + x.s.motivos.join(' · ');
       b.addEventListener('click', () => ejElegir(x.t.clave));
       p.append(b, document.createTextNode(i < sin.length - 1 ? ', ' : '.'));
     });
@@ -1403,8 +1404,7 @@ function ejTarjetaEl(t, m, salud) {
   b.dataset.clave = t.clave;
   b.dataset.salud = salud.nivel;
   const cab = crear('span', 'ej-t-cab');
-  if (rcEtiqueta(t)) cab.append(crear('span', 'ej-n', rcEtiqueta(t)));
-  cab.append(crear('span', 'ej-t-tit', t.titulo));
+  cab.append(ponerConFicha(crear('span', 'ej-t-tit'), t.req, t.titulo, rcCod(t)));
   b.append(cab);
   /* La tarjeta más visual (2026-11-09, vuelta 2 del loop de UX): el avance en un anillo, el presupuesto en una barra con
      la raya del avance (si lo gastado pasa la raya, gasta más de lo que avanza) y abajo lo que falta hacer, con números. */
@@ -1925,8 +1925,7 @@ function ejCabEl(m) {
   const fila = crear('div', 'ej-cab-fila');
   const quien = crear('div', 'ej-cab-quien');
   const h = crear('h2');
-  if (rcEtiqueta(t)) h.append(crear('span', 'ej-n', rcEtiqueta(t)));
-  h.append(crear('span', null, t.titulo));
+  ponerConFicha(h, t.req, t.titulo, rcCod(t));
   // Cambiar el nombre que se ve (2026-11-09, pedido del usuario): solo el apodo del Análisis Financiero
   if (rcEscribe() && t.af && t.tag) {
     const lapiz = crear('button', 'ej-renombrar', '✎');
@@ -2591,7 +2590,7 @@ function ejPrPintar() {
   const c = ejPrCtx();
   if (!c) return;
   const t = c.t;
-  $('#ejPrTit').textContent = 'Presupuesto · ' + (rcEtiqueta(t) ? rcEtiqueta(t) + ' ' : '') + t.titulo;
+  $('#ejPrTit').textContent = 'Presupuesto · ' + nombreConN(t.req, t.titulo);
   const d = $('#dlgEjPres');
   const f = d.querySelector('.dlg');
   const desplazado = f.scrollTop;

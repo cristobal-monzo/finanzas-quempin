@@ -1039,6 +1039,8 @@ function rcPintarTablero(alcance) {
 function rcEtiqueta(t) {
   return t.req ? 'N° ' + t.req : t.tag ? t.tag : t.formulacion ? t.formulacion.codigo : '';
 }
+// Lo que va en la ficha gris de un proyecto sin N° de la Planilla: su TAG o el código del Formulador
+const rcCod = (t) => (t.req ? '' : t.tag || (t.formulacion && t.formulacion.codigo) || '');
 // conEtapa: fuera del tablero (en el Inicio) la tarjeta dice además en qué etapa va.
 function rcTarjetaEl(t, conEtapa) {
   const art = crear('article', 'rc-tarjeta');
@@ -1052,7 +1054,6 @@ function rcTarjetaEl(t, conEtapa) {
   det.type = 'button';
   det.title = 'Ver su recorrido, sus datos y sus enlaces';
   const f1 = crear('span', 'rc-fila1');
-  f1.append(crear('span', 'rc-n', rcEtiqueta(t)));
   if (t.req && t.tag) f1.append(crear('span', 'rc-tag', t.tag));
   const r = crear('span', 'rc-resp' + (t.responsable ? '' : ' nadie'), t.responsable || '—');
   r.title = t.responsable ? (mia ? 'Tuyo' : 'A cargo de ' + t.responsable) + ' (' + t.respDe + ')' : 'Sin responsable';
@@ -1067,7 +1068,7 @@ function rcTarjetaEl(t, conEtapa) {
     et.title = 'Etapa ' + (i + 1) + ' de 6: ' + RC_ETAPAS[i].titulo;
     f1.append(et);
   }
-  det.append(f1, crear('span', 'rc-tit', t.titulo));
+  det.append(f1, ponerConFicha(crear('span', 'rc-tit'), t.req, t.titulo, rcCod(t)));
   if (t.lugar) det.append(crear('span', 'rc-sub', t.lugar));
   if (t.etapa === 'ejecucion' && typeof t.avance === 'number') {
     const av = crear('span', 'rc-avance');
@@ -1139,7 +1140,7 @@ function rcVerDetalle(clave) {
   if (!t) return;
   const cuerpo = $('#dlgRcCuerpo');
   cuerpo.textContent = '';
-  $('#dlgRcTit').textContent = (rcEtiqueta(t) ? rcEtiqueta(t) + ' · ' : '') + t.titulo;
+  ponerConFicha($('#dlgRcTit'), t.req, t.titulo, rcCod(t));
   const sub = [t.responsable ? (rcMia(t) ? 'Tuyo' : 'A cargo de ' + t.responsable) + ' (' + t.respDe + ')' : 'Sin responsable', t.lugar].filter(Boolean).join(' · ');
   cuerpo.append(crear('p', 'rc-det-sub', sub));
   const ol = crear('ol', 'rc-pasos');

@@ -472,7 +472,7 @@ function pmChip(m, c, per, mes) {
   const s = crear('span', 'pl-chip pm-chip' + (p.activo === false ? ' inactivo' : ''));
   s.dataset.clave = c;
   s.style.setProperty('--pc', m.color(c));
-  s.append(crear('span', 't', m.titulo(c)));
+  s.append(conFicha(plReqDe(c), m.titulo(c), 't'));
   const otros = m.van(mes, c).filter((q) => q !== per);
   s.title = m.titulo(c) + (p.lugar ? ' · ' + p.lugar : '') + (p.activo === false ? ' (ya no está en ejecución)' : '') + (otros.length ? ' · con ' + plNoms(otros) : '');
   pmArrastrable(s, { clave: c, titulo: m.titulo(c), desde: { per, mes } });
@@ -577,7 +577,7 @@ function pmPintar(meses) {
       b.dataset.clave = c;
       b.style.setProperty('--pc', m.color(c));
       b.setAttribute('aria-pressed', pmes.foco === c ? 'true' : 'false');
-      b.append(crear('span', 'pl-dot'), crear('span', 't', m.titulo(c)), crear('span', 'n', String(van.length)));
+      b.append(crear('span', 'pl-dot'), conFicha(plReqDe(c), m.titulo(c), 't'), crear('span', 'n', String(van.length)));
       b.title = m.titulo(c) + ' en ' + pmNombre(mes) + ': ' + plNoms(van) + (pmes.foco === c ? '. Tocar otra vez deja de resaltarlo' : '. Tocar lo resalta en todas las filas');
       b.addEventListener('click', () => { pmes.foco = pmes.foco === c ? null : c; plPintar(); });
       w.append(b);
@@ -596,7 +596,7 @@ function pmPintar(meses) {
     f.setAttribute('role', 'status');
     f.style.setProperty('--pc', m.color(pmes.foco));
     const partes = meses.filter((mes) => m.van(mes, pmes.foco).length).map((mes) => pmNombre(mes) + ' (' + plNoms(m.van(mes, pmes.foco)) + ')');
-    f.append(crear('span', 'pl-dot'), crear('b', null, m.titulo(pmes.foco)), crear('span', null, partes.length ? partes.join(' · ') : 'sin nadie en estos meses'));
+    f.append(crear('span', 'pl-dot'), ponerConFicha(crear('b'), plReqDe(pmes.foco), m.titulo(pmes.foco)), crear('span', null, partes.length ? partes.join(' · ') : 'sin nadie en estos meses'));
     const x = crear('button', 'cx-enlace', 'Dejar de resaltar');
     x.type = 'button';
     x.addEventListener('click', () => { pmes.foco = null; plPintar(); });
@@ -618,7 +618,7 @@ function pmPanelSinMes(m) {
     const bar = crear('div', 'pl-arr-colocando');
     bar.setAttribute('role', 'status');
     const p = crear('p');
-    p.append('Toca las casillas donde va ', crear('b', null, m.titulo(pmes.armado)), '. Otra vez en la misma, lo quita.');
+    p.append('Toca las casillas donde va ', ponerConFicha(crear('b'), plReqDe(pmes.armado), m.titulo(pmes.armado)), '. Otra vez en la misma, lo quita.');
     const listo = crear('button', 'cx-boton pl-arr-listo', 'Listo');
     listo.type = 'button';
     listo.addEventListener('click', () => { pmes.armado = null; plPintar(); });
@@ -633,7 +633,7 @@ function pmPanelSinMes(m) {
     b.style.setProperty('--pc', m.color(p.clave));
     const sel = pmes.armado === p.clave;
     b.setAttribute('aria-pressed', sel ? 'true' : 'false');
-    b.append(crear('span', 'pl-dot'), crear('span', 't', p.titulo));
+    b.append(crear('span', 'pl-dot'), conFicha(plReqDe(p.clave), p.titulo, 't'));
     b.title = p.titulo + (p.lugar ? ' · ' + p.lugar : '') + (sel ? '. Tocar otra vez deja de ponerlo' : '. Arrástralo a una casilla, o tócalo y después toca las casillas');
     if (rcEscribe()) {
       pmArrastrable(b, { clave: p.clave, titulo: p.titulo });
