@@ -70,6 +70,46 @@ function mvArbol(archivos) {
   return raiz;
 }
 
+// ---- La nube: el Portal en Cloudflare (migración en paralelo, etapa 2) -----------------------------------------
+/* En la dirección de Cloudflare (Visualizador Web/nube/), el Worker trae este mismo Portal desde GitHub y además
+   entrega lo que el PC sube de la carpeta de Intercambio (Sistema Intercambio/nube.py: lo mismo que el resumen del
+   teléfono, archivo por archivo y sin cifrar, porque Access ya cerró la puerta). Se baja el índice (rutas y huellas)
+   y solo los archivos que cambiaron desde la lectura anterior, en lotes. Con eso se arma la misma carpeta de mentira.
+   En GitHub Pages esto no corre: nbActiva() mira la dirección (o quempin_portal_nube = '1', para las pruebas). */
+const NB_LOTE = 40;
+const nb = { archivos: new Map(), revisado: 0 };      // ruta → { sha, m, d }
+function nbActiva() {
+  if (/\.workers\.dev$/i.test(location.hostname)) return true;
+  try { return localStorage.getItem('quempin_portal_nube') === '1'; } catch (e) { return false; }
+}
+async function nbAbrir() {
+  try {
+    const r = await fetch('/api/datos/indice', { cache: 'no-store', credentials: 'same-origin' });
+    if (!r.ok) return null;
+    const indice = await r.json();
+    const hay = indice && indice.archivos && typeof indice.archivos === 'object' ? indice.archivos : null;
+    if (!hay || !Object.keys(hay).length) return null;
+    const faltan = Object.keys(hay).filter((ruta) => (nb.archivos.get(ruta) || {}).sha !== hay[ruta].sha);
+    for (let i = 0; i < faltan.length; i += NB_LOTE) {
+      const l = await fetch('/api/datos/archivos', {
+        method: 'POST', cache: 'no-store', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rutas: faltan.slice(i, i + NB_LOTE) })
+      });
+      if (!l.ok) return null;
+      for (const [ruta, e] of Object.entries(await l.json())) nb.archivos.set(ruta, e);
+    }
+    for (const ruta of [...nb.archivos.keys()]) if (!hay[ruta]) nb.archivos.delete(ruta);
+    nb.revisado = Date.parse(indice.revisado) || 0;
+    const archivos = {};
+    nb.archivos.forEach((e, ruta) => { archivos[ruta] = { m: e.m, d: e.d }; });
+    return mvCarpeta('Intercambio', mvArbol(archivos));
+  } catch (e) {
+    // Sin red, o la sesión de Access venció (el pedido termina en otra página): se sigue como antes
+    console.warn('Nube:', e);
+    return null;
+  }
+}
+
 // ---- Bajar y abrir el resumen -----------------------------------------------------------------------------------
 function mvClave() {
   let b64 = null;
@@ -117,6 +157,11 @@ async function mvCargar() {
    intenta siempre; en Chrome o Edge sin la carpeta conectada, solo si el navegador ya recuerda la contraseña (si no,
    se ve lo de siempre: «conecta la carpeta»). */
 async function mvAbrir(por) {
+  // En la nube (Cloudflare, detrás de Access): los datos que el PC sube cada 5 minutos, sin la contraseña
+  if (nbActiva()) {
+    const d = await nbAbrir();
+    if (d) { mv.activo = true; mv.fuente = 'nube'; mv.falta = null; mv.revisado = nb.revisado; mvPintar(); return d; }
+  }
   // Primero SharePoint con la cuenta (js/graph.js, 2026-12-01), si está encendido: datos al día, sin la contraseña
   if (gxEncendido()) {
     const d = await gxAbrir();
@@ -181,10 +226,12 @@ function mvPintar() {
   const viejo = mv.activo && min > MV_VIEJO_MIN;
   f.classList.toggle('viejo', viejo);
   $('#mvTexto').textContent = mv.activo
-    ? 'Solo lectura · ' + (mv.fuente === 'sharepoint' ? 'SharePoint, ' : '') + 'datos ' + mvHora() + (viejo ? ' (hace ' + (min < 48 * 60 ? Math.round(min / 60) + ' h' : Math.round(min / 1440) + ' días') + ')' : '')
+    ? 'Solo lectura · ' + (mv.fuente === 'sharepoint' ? 'SharePoint, ' : mv.fuente === 'nube' ? 'nube, ' : '') + 'datos ' + mvHora() + (viejo ? ' (hace ' + (min < 48 * 60 ? Math.round(min / 60) + ' h' : Math.round(min / 1440) + ' días') + ')' : '')
     : 'Escribe la contraseña del equipo para ver los datos';
   $('#mvFranja').title = mv.activo
-    ? 'En este navegador no se abre la carpeta del equipo: se ve un resumen que el computador del procesador sube cada media hora. '
+    ? (mv.fuente === 'nube'
+      ? 'Portal en la nube (prueba): se ven los datos que el computador del procesador sube cada 5 minutos. '
+      : 'En este navegador no se abre la carpeta del equipo: se ve un resumen que el computador del procesador sube cada media hora. ')
       + (viejo ? 'Tiene más de 2 horas: ese computador puede estar apagado o sin conexión.' : 'Aquí no se cambia nada.')
     : 'La misma contraseña de los tableros: se escribe una vez en este navegador.';
   $('#mvEntrar').hidden = !clave;
