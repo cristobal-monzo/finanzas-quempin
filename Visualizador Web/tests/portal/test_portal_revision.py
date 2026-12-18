@@ -147,3 +147,20 @@ def test_el_enlace_del_tablero_abre_la_vista_dentro_del_portal(navegador, sitio)
     assert otro == {"id": "inicio"}
     assert not errores
     pagina.context.close()
+
+
+def test_un_n_mas_largo_que_el_esquema_no_se_envia(navegador, sitio):
+    # 2026-12-18: el esquema correccion-cc admite 60 caracteres en 'valor'. Antes el Portal enviaba uno más largo, lo
+    # marcaba «Enviado» y el procesador lo rechazaba como mensaje inválido sin que nadie se enterara.
+    pagina, errores = _revisar(navegador, sitio)
+    assert pagina.locator("#rvValor").get_attribute("maxlength") == "60"
+    pagina.evaluate("() => { document.querySelector('#rvValor').value = '1'.repeat(80); }")      # pegado sin el límite
+    pagina.locator("#rvGuardar").click()
+    pagina.wait_for_function("() => document.body.innerText.includes('más de 60 caracteres')")
+    assert pagina.evaluate(JS_CORRECCIONES) == []
+    assert pagina.locator(".rv-doc.enviado").count() == 0
+    # El IVA no lleva ese límite en la caja (es un monto)
+    pagina.locator(".rv-doc[data-id='900-002-12']").click()
+    assert pagina.locator("#rvValor").get_attribute("maxlength") is None
+    assert not errores
+    pagina.context.close()
