@@ -47,17 +47,18 @@ def test_se_envia_una_sola_vez_y_queda_en_el_registro(tmp_path):
     raiz = _raiz(tmp_path, [_ren()])
     (tmp_path / "dest.json").write_text(json.dumps({"para": ["a@ejemplo.cl", "no-es-correo", "b@ejemplo.cl"]}), encoding="utf-8")
     enviados = []
-    remitente = lambda para, asunto, cuerpo, adjuntos: enviados.append((para, asunto, adjuntos)) or "enviado"
+    remitente = lambda para, asunto, cuerpo, adjuntos: enviados.append((para, asunto, [(a.name, a.read_bytes()) for a in adjuntos])) or "enviado"
     kw = dict(remitente=remitente, ahora=datetime(2026, 11, 18, 10, 30, tzinfo=CHILE), ruta_registro=tmp_path / "reg.json",
               ruta_destinatarios=tmp_path / "dest.json")
     r = cr.ejecutar(raiz, **kw)
     assert r["enviados"] == ["R-20261118-1000-NB"] and enviados[0][0] == ["a@ejemplo.cl", "b@ejemplo.cl"]
     # Siempre con el PDF de la rendición adjunto (pedido del usuario: para la revisión de quien lo recibe)
-    [adjunto] = enviados[0][2]
-    assert adjunto.name == "R-20261118-1000-NB.pdf" and adjunto.read_bytes().startswith(b"%PDF")
+    # con un nombre que se entiende: Rendición + persona + mes + código corto (pedido del usuario, 2026-12-18)
+    [(nombre, datos)] = enviados[0][2]
+    assert nombre == "Rendición Nicolás Becker Octubre 2026 1118-1000.pdf" and datos.startswith(b"%PDF")
     [ren] = intercambio.leer_publicacion(raiz, "rendiciones")["datos"]["rendiciones"]
     assert ren["correo"]["estado"] == "enviado" and ren["correo"]["para"] == ["a@ejemplo.cl", "b@ejemplo.cl"]
-    assert ren["correo"]["adjunto"] == "R-20261118-1000-NB.pdf"
+    assert ren["correo"]["adjunto"] == "Rendición Nicolás Becker Octubre 2026 1118-1000.pdf"
     assert cr.ejecutar(raiz, **kw)["enviados"] == [] and len(enviados) == 1
 
 
@@ -126,3 +127,11 @@ def test_outlook_no_recibe_un_correo_sin_su_adjunto(tmp_path, monkeypatch):
         assert "no está el adjunto" in str(error)
     else:
         raise AssertionError("debía negarse")
+
+
+def test_el_nombre_del_pdf_se_entiende():
+    """Rendición + persona + mes + código corto; el período del Portal manda y un N° a mano se limpia."""
+    assert cr.nombre_adjunto(_ren(periodo="Noviembre 2026")) == "Rendición Nicolás Becker Noviembre 2026 1118-1000.pdf"
+    assert cr.nombre_adjunto(_ren(documentos=[])) == "Rendición Nicolás Becker Noviembre 2026 1118-1000.pdf"   # mes del envío
+    assert cr.nombre_adjunto(_ren(numero="RG/45: caja", periodo="Diciembre 2026")) == "Rendición Nicolás Becker Diciembre 2026 RG45caja.pdf"
+    assert cr.nombre_adjunto(_ren(deudor="Ana: <Pérez>", periodo="Enero 2027")) == "Rendición Ana Pérez Enero 2027 1118-1000.pdf"

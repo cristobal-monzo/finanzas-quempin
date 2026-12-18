@@ -57,8 +57,9 @@ tableros (`appearance: base-select`).
 
 jsPDF, carta, en mm (`rdGenerarPdf`): cabecera con el logo (`../marca/logo.png`, que `publicar.py` copia) y la línea
 naranja; ficha del deudor; tres cifras (total, documentos, saldo); la tabla; totales; «Distribución por proyecto»;
-firmas «Firma Deudor» y «Firma Director Proyecto»; una página por documento con la foto girada y ajustada. Nombre:
-`<Tipo> <deudor> - <período>.pdf`. Se descarga también en el celular, sin la carpeta del equipo.
+firmas «Firma Deudor» y «Firma Director Proyecto»; una página por documento con la foto girada y ajustada. Nombre (pedido del usuario,
+2026-12-18): `Rendición <persona> <mes> <código>.pdf` (`rdNombrePdf`), p. ej. «Rendición Nicolás Becker Noviembre 2026
+1118-1000.pdf»; el mes es el período (o el mes actual) y el código corto es el N° `R-AAAAMMDD-HHMM-XX` como `MMDD-HHMM`. Se descarga también en el celular, sin la carpeta del equipo.
 
 ## Envío al Centro de Costos
 
@@ -91,7 +92,8 @@ ejecutivo, con el monto total, el período (del documento más antiguo al más r
 - **Siempre con el PDF adjunto** (pedido del usuario, 2026-11-18: «para la revisión de Nicolás y de Gonzalo»):
   «Enviar rendición» arma el PDF (`rdGenerarPdf({ datos: true })`) y lo manda en `rendicion.pdf` del primer mensaje,
   aparte de los documentos (no se copia a la carpeta del proyecto). El procesador lo deja en
-  `publicado/rendiciones/<N°>.pdf` y lo anota en `pdf` del registro; el panel lo abre con «Ver PDF». Si el PDF no se
+  `publicado/rendiciones/<N°>.pdf` y lo anota en `pdf` del registro; el panel lo abre con «Ver PDF». En el
+  correo va con el mismo nombre legible (`nombre_adjunto()` de `correo_rendiciones.py`, gemela de `rdNombrePdf`). Si el PDF no se
   puede armar, el Portal no envía; si no llega, el correo no sale y a las 2 horas el paso falla en `estado.json`. El
   script de Outlook también se niega si un adjunto falta.
 

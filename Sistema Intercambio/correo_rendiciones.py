@@ -33,7 +33,9 @@ from __future__ import annotations
 import html
 import json
 import re
+import shutil
 import sys
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -51,6 +53,8 @@ ESPERA_INCOMPLETA = timedelta(hours=2)
 URL_PORTAL = "https://cristobal-monzo.github.io/finanzas-quempin/portal/#/rendiciones"
 TIPOS = {"vale": "Vale a rendir", "recuperacion": "Recuperación de gastos", "caja": "Caja chica"}
 NARANJO, GRIS = "#ff5100", "#555555"
+MESES = ("Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre",
+         "Noviembre", "Diciembre")
 _CORREO = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
 
@@ -130,6 +134,31 @@ def ruta_pdf(raiz: Path, ren: dict) -> Path | None:
         return None
     ruta = raiz / intercambio.CARPETA_PUBLICADO / rel
     return ruta if ruta.is_file() and ruta.stat().st_size > 0 else None
+
+
+def codigo_corto(numero: str) -> str:
+    """El N° R-AAAAMMDD-HHMM-XX queda en MMDD-HHMM; uno escrito a mano, limpio y corto."""
+    m = re.match(r"^R-\d{4}(\d{4})-(\d{4})", numero or "")
+    if m:
+        return f"{m.group(1)}-{m.group(2)}"
+    return re.sub(r"[^\w\-]+", "", numero or "")[:12]
+
+
+def mes_rendicion(ren: dict) -> str:
+    """El período del Portal («Noviembre 2026»); si no viene, el mes del documento más reciente o del envío."""
+    if str(ren.get("periodo") or "").strip():
+        return " ".join(str(ren["periodo"]).split())
+    p = periodo(ren)
+    f = _fecha(p[1]) if p else _momento(ren.get("enviado"))
+    return f"{MESES[f.month - 1]} {f.year}" if f else ""
+
+
+def nombre_adjunto(ren: dict) -> str:
+    """El nombre del PDF en el correo (pedido del usuario, 2026-12-18): «Rendición <persona> <mes> <código>.pdf»."""
+    partes = ["Rendición", persona(ren) if ren.get("deudor") else "", mes_rendicion(ren),
+              codigo_corto(str(ren.get("numero") or ""))]
+    nombre = re.sub(r'[\\/:*?"<>|]+', "", " ".join(p for p in partes if p))
+    return " ".join(nombre.split())[:120] + ".pdf"
 
 
 def armar(ren: dict) -> tuple[str, str]:
@@ -239,7 +268,11 @@ def ejecutar(raiz: Path, enviar: bool = True, remitente=None, ahora: datetime | 
             salida["errores"].append(f"{ren.get('numero')}: no está su PDF")
             continue
         try:
-            estado = remitente(para, asunto, cuerpo, [pdf])
+            # El archivo guardado sigue como <N°>.pdf; en el correo va con un nombre que se entiende
+            with tempfile.TemporaryDirectory() as tmp:
+                adjunto = Path(tmp) / nombre_adjunto(ren)
+                shutil.copyfile(pdf, adjunto)
+                estado = remitente(para, asunto, cuerpo, [adjunto])
         except Exception as error:  # noqa: BLE001 — un correo que no sale no frena al procesador; se reintenta
             salida["errores"].append(f"{ren.get('numero')}: {error}")
             continue
@@ -247,7 +280,7 @@ def ejecutar(raiz: Path, enviar: bool = True, remitente=None, ahora: datetime | 
         registro.setdefault("enviados", []).append({"id": ren.get("id"), "numero": ren.get("numero"), "fecha": momento,
                                                     "estado": estado})
         intercambio._escribir_json_atomico(ruta_registro, registro)
-        ren["correo"] = {"fecha": momento, "para": para, "estado": estado, "adjunto": pdf.name}
+        ren["correo"] = {"fecha": momento, "para": para, "estado": estado, "adjunto": nombre_adjunto(ren)}
         salida["enviados"].append(ren.get("numero"))
         cambio = True
     if cambio:

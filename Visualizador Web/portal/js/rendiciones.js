@@ -536,6 +536,20 @@ function rdNumeroGenerar() {
   if (c) c.value = rd.cab.numero;
   rdGuardar();
 }
+// El nombre del PDF (pedido del usuario, 2026-12-18): «Rendición <persona> <mes> <código>.pdf». El código corto es el N°
+// R-AAAAMMDD-HHMM-XX como MMDD-HHMM. Mismo resultado que nombre_adjunto() de Sistema Intercambio/correo_rendiciones.py,
+// que lo pone al adjuntarlo en el correo (allá el archivo guardado sigue como <N°>.pdf).
+function rdCodigoCorto(numero) {
+  const m = /^R-\d{4}(\d{4})-(\d{4})/.exec(numero || '');
+  return m ? m[1] + '-' + m[2] : String(numero || '').replace(/[^\p{L}\p{N}_-]+/gu, '').slice(0, 12);
+}
+function rdNombrePdf(cab) {
+  const hoy = new Date();
+  const mes = texto(cab.periodo) || RD_NOMBRE_MES[hoy.getMonth()] + ' ' + hoy.getFullYear();
+  const nombre = ['Rendición', texto(cab.deudor), mes, rdCodigoCorto(texto(cab.numero))].filter(Boolean).join(' ')
+    .replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  return nombre + '.pdf';
+}
 // Antes del PDF y del envío: nunca sale una rendición sin N°
 function rdNumeroAsegurar() {
   if (rd.cab && !texto(rd.cab.numero)) rdNumeroGenerar();
@@ -1353,7 +1367,7 @@ async function rdGenerarPdf(op = {}) {
       pdf.text('QUEMPIN SpA · ' + titulo + (cab.numero ? ' ' + cab.numero : ''), M, H - 9);
       pdf.text('Página ' + i + ' de ' + n, W - M, H - 9, { align: 'right' });
     }
-    const nombre = scLimpio(titulo + ' ' + (cab.deudor || '') + ' - ' + (cab.periodo || emitido), 120) + '.pdf';
+    const nombre = rdNombrePdf(cab);
     if (op.datos) return { nombre, datos: pdf.output('arraybuffer') };
     pdf.save(nombre);
     cab.pdf = true;
