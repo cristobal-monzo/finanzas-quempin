@@ -536,17 +536,23 @@ function rdNumeroGenerar() {
   if (c) c.value = rd.cab.numero;
   rdGuardar();
 }
-// El nombre del PDF (pedido del usuario, 2026-12-18): «Rendición <persona> <mes> <código>.pdf». El código corto es el N°
+// El nombre del PDF (pedido del usuario, 2026-12-18): «Rendición <iniciales> <mes> <código>.pdf». El código corto es el N°
 // R-AAAAMMDD-HHMM-XX como MMDD-HHMM. Mismo resultado que nombre_adjunto() de Sistema Intercambio/correo_rendiciones.py,
 // que lo pone al adjuntarlo en el correo (allá el archivo guardado sigue como <N°>.pdf).
 function rdCodigoCorto(numero) {
   const m = /^R-\d{4}(\d{4})-(\d{4})/.exec(numero || '');
   return m ? m[1] + '-' + m[2] : String(numero || '').replace(/[^\p{L}\p{N}_-]+/gu, '').slice(0, 12);
 }
+const RD_PARTICULAS = ['de', 'del', 'la', 'las', 'los', 'y', 'da', 'van', 'von'];
+function rdIniciales(nombre) {
+  const plano = String(nombre || '').normalize('NFD').replace(/\p{M}/gu, '');
+  return (plano.match(/\p{L}+/gu) || []).filter((w) => !RD_PARTICULAS.includes(w.toLowerCase()))
+    .map((w) => w[0].toUpperCase()).join('').slice(0, 4);
+}
 function rdNombrePdf(cab) {
   const hoy = new Date();
   const mes = texto(cab.periodo) || RD_NOMBRE_MES[hoy.getMonth()] + ' ' + hoy.getFullYear();
-  const nombre = ['Rendición', texto(cab.deudor), mes, rdCodigoCorto(texto(cab.numero))].filter(Boolean).join(' ')
+  const nombre = ['Rendición', rdIniciales(texto(cab.deudor)), mes, rdCodigoCorto(texto(cab.numero))].filter(Boolean).join(' ')
     .replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
   return nombre + '.pdf';
 }
