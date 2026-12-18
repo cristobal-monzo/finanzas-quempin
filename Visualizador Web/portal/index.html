@@ -364,6 +364,23 @@
             <div class="pn-cuerpo" id="pnCuerpo"></div>
           </div>
         </section>
+        <!-- Uso del Portal (2026-12-18, opción B del usuario; solo administradores): los problemas para arreglar, los diálogos
+             que no se terminan y el uso por vista, de publicado/uso-portal-resumen.json. Detalle: docs/uso-portal.md -->
+        <section class="vista-uso" id="vistaUso" aria-labelledby="tituloUso" hidden>
+          <div class="uso">
+            <header class="rc-cab">
+              <div>
+                <h1 id="tituloUso">Uso del Portal</h1>
+                <span class="info" data-etiqueta="De dónde salen estos datos">Cada navegador anota, sin nombre de persona, qué herramientas se abren, dónde se hace clic, los clics repetidos de impaciencia (rabia), los clics que no producen nada, los diálogos que se abren y se terminan, el tiempo activo y lo que tarda cada herramienta en abrir. El procesador lo suma una vez por hora. Los textos se guardan sin dígitos: no salen montos ni N° de proyectos. Un problema aparece desde un mínimo de casos (por ejemplo, un diálogo abierto 5 veces).</span>
+              </div>
+              <div class="pn-cab-acc">
+                <span class="pn-al-dia" id="upAlDia"></span>
+              </div>
+            </header>
+            <div class="up-cuerpo" id="upCuerpo"></div>
+          </div>
+        </section>
+
         <!-- Revisar documentos (2026-12-17, js/revision.js): las celdas rojas del Centro de Costos con la imagen de cada
              documento y el valor para llenar a mano. Se abre desde el botón «Revisar» del KPI «Pendientes de revisión»
              del tablero. Detalle: docs/revision.md -->
@@ -1186,7 +1203,10 @@
      "claves": "configuracion conexiones conectar carpeta carpetas intercambio buzon sincronizar sincronizacion onedrive sharepoint biblioteca permiso contrasena programa exe procesador facturas control de documentos"},
     {"id": "observaciones", "nombre": "Errores y observaciones", "corto": "Observaciones", "grupo": "ayuda", "tipo": "vista", "vista": "vistaObservaciones", "icono": "nota",
      "desc": "Lo que el equipo reporta con clic derecho y qué pasó con cada cosa.",
-     "claves": "observacion observaciones error errores reportar reporte problema falla mejora mejorar idea sugerencia nota clic derecho"}
+     "claves": "observacion observaciones error errores reportar reporte problema falla mejora mejorar idea sugerencia nota clic derecho"},
+    {"id": "uso-portal", "nombre": "Uso del Portal", "corto": "Uso", "grupo": "ayuda", "tipo": "vista", "vista": "vistaUso", "icono": "barras", "soloAdmin": true,
+     "desc": "Qué se usa y dónde se traba el equipo: lo que hay que arreglar, los diálogos que no se terminan y el mapa de clics de cada pantalla. Solo para el administrador del Portal.",
+     "claves": "uso analitica estadisticas clics mapa calor rabia problemas mejorar arreglar embudo dialogos abandono tiempo carga"}
   ]
 }
 </script>
@@ -1368,12 +1388,14 @@ if (window.top !== window.self) {
 <script src="js/recorrido.js"></script>
 <script src="js/inicio.js"></script>
 <script src="js/planificacion.js"></script>
+<script src="js/uso.js"></script>
 <script src="js/meses.js"></script>
 <script src="js/subir.js"></script>
 <script src="js/escaner.js"></script>
 <script src="js/rendiciones.js"></script>
 <script src="js/panol.js"></script>
 <script src="js/revision.js"></script>
+<script src="js/usoportal.js"></script>
 <script src="js/planilla.js"></script>
 <script src="js/ejecucion.js"></script>
 <script src="js/llevar.js"></script>

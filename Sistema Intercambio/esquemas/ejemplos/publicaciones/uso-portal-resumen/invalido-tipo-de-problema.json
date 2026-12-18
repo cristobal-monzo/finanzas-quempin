@@ -1,0 +1,51 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "procesador",
+  "generado": "2026-12-18T10:00:00-03:00",
+  "datos": {
+    "hasta": "2026-12-18",
+    "navegadores": 2,
+    "vistas": [
+      {
+        "herramienta": "planilla",
+        "nombre": "Requerimientos",
+        "aperturas7": 5,
+        "aperturas28": 20,
+        "navegadores28": 2,
+        "segundos7": 600,
+        "segundos28": 2400,
+        "cargaMs": null
+      }
+    ],
+    "sinUso": [
+      "flujo-caja"
+    ],
+    "dialogos": [
+      {
+        "herramienta": "planilla",
+        "dialogo": "dlgPlanilla␟Nuevo requerimiento",
+        "nombre": "Nuevo requerimiento",
+        "abiertos": 10,
+        "terminados": 4
+      }
+    ],
+    "elementos": [
+      {
+        "herramienta": "ejecucion",
+        "elemento": "ejGuardar␟Guardar",
+        "nombre": "Guardar",
+        "clics": 40,
+        "rabia": 4,
+        "muertos": 0
+      }
+    ],
+    "errores": [],
+    "problemas": [
+      {
+        "tipo": "otro",
+        "titulo": "x",
+        "peso": 1
+      }
+    ]
+  }
+}

@@ -45,6 +45,7 @@ Partido el 2026-11-18 (fase B de `docs/plans/2026-11-18-mejoras-portal.md`; ante
 | Proyectos en ejecución (`ejecucion`) | `#vistaEjecucion` | `ejecucion.js` | `ej*`, `ej` | [docs/ejecucion.md](docs/ejecucion.md) |
 | Exportar la cotización a un proyecto (diálogo, no está en el registro) | `#dlgLlevar` | `llevar.js` | `ll*`, `ll` | [docs/llevar-cotizacion.md](docs/llevar-cotizacion.md) |
 | Buscador (Ctrl K) | `#buscar` | `buscador.js` | `resultados` | [docs/interfaz.md](docs/interfaz.md) |
+| Uso del Portal (`uso-portal`, solo administradores): lo que hay que arreglar, diálogos, uso por herramienta y mapa de clics; lo que se anota de uso, anónimo | `#vistaUso`, `#upCapa` | `usoportal.js`, `uso.js` | `up*`, `up`, `uso*` | [docs/uso-portal.md](docs/uso-portal.md) |
 | Clic derecho (menú del portal) y reportar errores y observaciones (`observaciones`); los errores de JavaScript se envían solos | `#menuCtx`, `#dlgObs`, `#vistaObservaciones` | `observaciones.js` | `ctx*`, `obs*`, `obs`, `er*`, `er` | [docs/observaciones.md](docs/observaciones.md) |
 | Tema y lo que el Portal esconde de cada herramienta | `#btnTema` | `tema.js` | `ESTILO_INCRUSTADO` | [docs/interfaz.md](docs/interfaz.md) |
 | Arranque y «Qué buscamos» de Oportunidades | — | `arranque.js` | `opGuardarAjustes` | [docs/interfaz.md](docs/interfaz.md) |

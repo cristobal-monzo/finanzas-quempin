@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "uso-portal-resumen.json (analítica de uso del Portal, sumada)",
+  "description": "Desde el 2026-12-18 (opción B del usuario: contador propio, sin servicios externos). El procesador suma una vez por hora lo que cada navegador dejó en publicado/uso-portal/ y los errores automáticos del buzón. Lo leen la vista «Uso del Portal» (solo administradores) y la revisión semanal del Portal (docs/revision-semanal.md). Anónimo: sin usuario. 'problemas' ya viene ordenado, el más grave primero, con frases listas para mostrar.",
+  "dueno": "procesador",
+  "type": "object",
+  "properties": {
+    "hasta": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "El último día sumado; 7 y 28 días se cuentan hacia atrás desde aquí"
+    },
+    "navegadores": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "vistas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "herramienta": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "aperturas7": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "aperturas28": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "navegadores28": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "segundos7": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "segundos28": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cargaMs": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "herramienta",
+          "aperturas7",
+          "aperturas28"
+        ]
+      }
+    },
+    "sinUso": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Herramientas abiertas en los últimos 90 días y no en los últimos 28"
+    },
+    "dialogos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "herramienta": {
+            "type": "string"
+          },
+          "dialogo": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "abiertos": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "terminados": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "herramienta",
+          "dialogo",
+          "abiertos",
+          "terminados"
+        ]
+      }
+    },
+    "elementos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "herramienta": {
+            "type": "string"
+          },
+          "elemento": {
+            "type": "string"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "clics": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rabia": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "muertos": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "herramienta",
+          "elemento",
+          "clics",
+          "rabia",
+          "muertos"
+        ]
+      }
+    },
+    "errores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "firma": {
+            "type": "string"
+          },
+          "herramienta": {
+            "type": "string"
+          },
+          "mensaje": {
+            "type": "string"
+          },
+          "veces": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "personas": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "firma",
+          "herramienta",
+          "mensaje",
+          "veces"
+        ]
+      }
+    },
+    "problemas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "enum": [
+              "error",
+              "dialogo",
+              "rabia",
+              "muerto",
+              "conexiones",
+              "carga",
+              "sin-uso"
+            ]
+          },
+          "herramienta": {
+            "type": "string"
+          },
+          "elemento": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detalle": {
+            "type": "string"
+          },
+          "peso": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "tipo",
+          "titulo",
+          "peso"
+        ]
+      }
+    }
+  },
+  "required": [
+    "hasta",
+    "vistas",
+    "dialogos",
+    "elementos",
+    "errores",
+    "problemas"
+  ]
+}

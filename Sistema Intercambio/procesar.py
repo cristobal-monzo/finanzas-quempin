@@ -100,6 +100,7 @@ import cierre_entregados  # noqa: E402
 import documentos_cc  # noqa: E402
 import correo_rendiciones  # noqa: E402
 import panol  # noqa: E402
+import uso_portal  # noqa: E402
 import documentos_proyecto  # noqa: E402
 import esquemas  # noqa: E402
 import formulaciones  # noqa: E402
@@ -560,6 +561,17 @@ def paso_panol(raiz: Path, previo, forzar):
     return "; ".join(partes), r["firma"]
 
 
+def paso_uso_portal(raiz: Path, previo, forzar):
+    """La analítica de uso del Portal sumada (uso_portal.py, 2026-12-18): publicado/uso-portal-resumen.json, con los
+    problemas para arreglar que leen la vista «Uso del Portal» y la revisión semanal. Una vez por hora: la firma es
+    la hora (sin turno, para no contar como novedad en el log)."""
+    hora = datetime.now().strftime("%Y-%m-%dT%H")
+    if previo == hora and not forzar:
+        return "sin cambios", None
+    d = uso_portal.publicar(raiz)
+    return f"{len(d['problemas'])} problema(s), {d['navegadores']} navegador(es) en 28 días", hora
+
+
 def paso_gh_pages(raiz: Path, previo, forzar):
     """Lo publicado que quedó sin subir a GitHub Pages (2026-12-09): un push de los tableros que chocó con el resumen
     del teléfono quedaba en gh-pages local sin que nadie lo supiera. Sin nada pendiente no usa la red. Si no se puede
@@ -618,6 +630,7 @@ PASOS = (
     ("revision-cc", paso_revision_cc),
     ("correo-rendiciones", paso_correo_rendiciones),
     ("panol", paso_panol),
+    ("uso-portal", paso_uso_portal),
     ("gh-pages", paso_gh_pages),
     ("proyectos", paso_proyectos),
     ("respaldo", paso_respaldo),
