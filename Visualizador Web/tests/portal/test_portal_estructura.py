@@ -99,9 +99,10 @@ def test_los_grupos_por_etapa_del_trabajo():
 
 def test_la_ayuda_sin_indice_anterior_y_con_configuracion():
     """Pedido del 2026-10-16: fuera el «Índice anterior»; en su lugar, Configuración y conexiones.
-    Pedido del 2026-11-18: fuera «Cómo usar el portal» (lo explica cada ⓘ)."""
+    Pedido del 2026-11-18: fuera «Cómo usar el portal» (lo explica cada ⓘ).
+    2026-12-18: «Uso del Portal», solo para el administrador."""
     ayuda = [h for h in _registro()["herramientas"] if h["grupo"] == "ayuda"]
-    assert [h["nombre"] for h in ayuda] == ["Configuración y conexiones", "Errores y observaciones"]
+    assert [h["nombre"] for h in ayuda] == ["Configuración y conexiones", "Errores y observaciones", "Uso del Portal"]
     assert not any(h.get("ruta") == "/finanzas-quempin/" for h in _registro()["herramientas"])
 
 

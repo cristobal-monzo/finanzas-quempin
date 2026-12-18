@@ -1,0 +1,11 @@
+# Portal QUEMPIN en Cloudflare (migración en paralelo). Ver LEEME.md.
+name = "portal-quempin"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+# TEAM_DOMAIN y POLICY_AUD no van aquí: se cargan con
+#   npx wrangler secret put TEAM_DOMAIN
+#   npx wrangler secret put POLICY_AUD
+# Sin las dos, el Worker responde 403 a todo.

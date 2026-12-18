@@ -80,12 +80,13 @@ const accAdministradores = () => (acc.datos && Array.isArray(acc.datos.administr
   ? acc.datos.administradores : (Array.isArray(REG.administradores) ? REG.administradores : []));
 const accEsAdmin = (ini) => !!ini && accAdministradores().includes(ini);
 // Las herramientas que se pueden configurar, y los niveles de cada una (las que no son vistas: se abren o no)
-const accHerramientas = () => REG.herramientas.filter((h) => !ACC_FUERA.has(h.id) && h.grupo !== 'oculto');
+const accHerramientas = () => REG.herramientas.filter((h) => !ACC_FUERA.has(h.id) && h.grupo !== 'oculto' && !h.soloAdmin);
 const accNivelesDe = (h) => (h.tipo === 'vista' ? ['editar', 'ver', 'oculto'] : ['editar', 'oculto']);
 function accNivel(id, ini) {
   ini = ini === undefined ? estado.usuario : ini;
-  if (ACC_FUERA.has(id) || !ini || accEsAdmin(ini)) return 'editar';      // sin usuario: como antes, todo
   const h = HERR.get(id);
+  if (h && h.soloAdmin) return accEsAdmin(ini) ? 'editar' : 'oculto';      // «Uso del Portal» (2026-12-18): solo el administrador
+  if (ACC_FUERA.has(id) || !ini || accEsAdmin(ini)) return 'editar';      // sin usuario: como antes, todo
   const fam = h && h.familia && h.alias ? h.familia : id;                   // «Ingresar avance» sigue a su tablero
   const p = acc.datos && acc.datos.personas ? acc.datos.personas[ini] : null;
   const n = p ? p[fam] : '';

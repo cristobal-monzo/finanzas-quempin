@@ -1,0 +1,42 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "portal",
+  "generado": "2026-11-09T16:00:00-03:00",
+  "datos": {
+    "dispositivo": "k3x9q2m7ab",
+    "dias": [
+      {
+        "fecha": "2026-11-09",
+        "herramienta": "planilla",
+        "aperturas": 4
+      },
+      {
+        "fecha": "2026-11-09",
+        "herramienta": "formulador",
+        "aperturas": 2
+      }
+    ],
+    "eventos": [
+      {
+        "fecha": "2026-12-18",
+        "herramienta": "ejecucion",
+        "tipo": "rabia",
+        "elemento": "ejGuardar␟Guardar",
+        "n": 3
+      },
+      {
+        "fecha": "2026-12-18",
+        "herramienta": "planilla",
+        "tipo": "abre",
+        "elemento": "dlgPlanilla␟Nuevo requerimiento",
+        "n": 2
+      },
+      {
+        "fecha": "2026-12-18",
+        "herramienta": "planilla",
+        "tipo": "segundos",
+        "n": 420
+      }
+    ]
+  }
+}
