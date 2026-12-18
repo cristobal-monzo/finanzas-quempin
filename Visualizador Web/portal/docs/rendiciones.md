@@ -58,8 +58,8 @@ tableros (`appearance: base-select`).
 jsPDF, carta, en mm (`rdGenerarPdf`): cabecera con el logo (`../marca/logo.png`, que `publicar.py` copia) y la línea
 naranja; ficha del deudor; tres cifras (total, documentos, saldo); la tabla; totales; «Distribución por proyecto»;
 firmas «Firma Deudor» y «Firma Director Proyecto»; una página por documento con la foto girada y ajustada. Nombre (pedido del usuario,
-2026-12-18): `Rendición <persona> <mes> <código>.pdf` (`rdNombrePdf`), p. ej. «Rendición Nicolás Becker Noviembre 2026
-1118-1000.pdf»; el mes es el período (o el mes actual) y el código corto es el N° `R-AAAAMMDD-HHMM-XX` como `MMDD-HHMM`. Se descarga también en el celular, sin la carpeta del equipo.
+2026-12-18): `Rendición <iniciales> <mes> <código>.pdf` (`rdNombrePdf`), p. ej. «Rendición NB Noviembre 2026 1118-1000.pdf»;
+las iniciales salen del nombre del deudor (sin tildes ni «de», «la»...); el mes es el período (o el mes actual) y el código corto es el N° `R-AAAAMMDD-HHMM-XX` como `MMDD-HHMM`. Se descarga también en el celular, sin la carpeta del equipo.
 
 ## Envío al Centro de Costos
 

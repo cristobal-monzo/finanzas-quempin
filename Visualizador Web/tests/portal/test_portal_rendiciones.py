@@ -79,9 +79,9 @@ def test_rendiciones_de_la_foto_al_pdf_y_al_centro_de_costos(navegador, sitio, t
     pagina.wait_for_function("() => window.__pdf && window.__pdf.guardado")
     pdf = pagina.evaluate("window.__pdf")
     assert pdf["paginas"] == 3 and pdf["fotos"] == 2, pdf
-    # Rendición + persona + mes + código corto (MMDD-HHMM del N°; pedido del usuario, 2026-12-18)
+    # Rendición + iniciales + mes + código corto (MMDD-HHMM del N°; pedido del usuario, 2026-12-18)
     import re
-    assert re.fullmatch(r"Rendición Persona de Ejemplo Septiembre - Octubre 2026 \d{4}-\d{4}\.pdf", pdf["guardado"]), pdf["guardado"]
+    assert re.fullmatch(r"Rendición PE Septiembre - Octubre 2026 \d{4}-\d{4}\.pdf", pdf["guardado"]), pdf["guardado"]
     for t in ("Recuperación de Gastos", "Distribución por proyecto", "$ 73.280", "Firma Deudor", "Firma Director Proyecto", "Documento 2 de 2", "Página 3 de 3"):
         assert t in pdf["textos"], t
 

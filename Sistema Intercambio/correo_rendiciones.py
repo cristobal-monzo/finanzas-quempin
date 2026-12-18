@@ -36,6 +36,7 @@ import re
 import shutil
 import sys
 import tempfile
+import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -153,9 +154,19 @@ def mes_rendicion(ren: dict) -> str:
     return f"{MESES[f.month - 1]} {f.year}" if f else ""
 
 
+_PARTICULAS = {"de", "del", "la", "las", "los", "y", "da", "van", "von"}
+
+
+def iniciales(nombre: str) -> str:
+    """«Nicolás Becker» → NB, «María de la Fuente» → MF: la primera letra de cada palabra, sin tilde ni partículas."""
+    plano = "".join(c for c in unicodedata.normalize("NFD", nombre or "") if not unicodedata.combining(c))
+    palabras = [w for w in re.findall(r"[^\W\d_]+", plano) if w.lower() not in _PARTICULAS]
+    return "".join(w[0].upper() for w in palabras)[:4]
+
+
 def nombre_adjunto(ren: dict) -> str:
-    """El nombre del PDF en el correo (pedido del usuario, 2026-12-18): «Rendición <persona> <mes> <código>.pdf»."""
-    partes = ["Rendición", persona(ren) if ren.get("deudor") else "", mes_rendicion(ren),
+    """El nombre del PDF en el correo (pedido del usuario, 2026-12-18): «Rendición <iniciales> <mes> <código>.pdf»."""
+    partes = ["Rendición", iniciales(str(ren.get("deudor") or "")), mes_rendicion(ren),
               codigo_corto(str(ren.get("numero") or ""))]
     nombre = re.sub(r'[\\/:*?"<>|]+', "", " ".join(p for p in partes if p))
     return " ".join(nombre.split())[:120] + ".pdf"
