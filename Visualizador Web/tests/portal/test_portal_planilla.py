@@ -4,6 +4,7 @@
 Partido de tests/test_portal.py el 2026-11-18; lo común está en portal_comun.py."""
 import pytest  # noqa: F401
 
+from playwright.sync_api import expect
 from portal_comun import *  # noqa: F401,F403
 
 
@@ -421,9 +422,14 @@ def test_marcar_cerrado_sin_mover_y_ya_cerrado_solo_mueve(navegador, sitio):
     # Ya «Cerrado» en la Planilla con su carpeta en Gestión: solo el pedido de mover
     pagina, errores2 = _ejecucion_con_datos(navegador, sitio, proyecto="req-908", cambiar=lambda a: _gestion_908(a, "Cerrado"))
     pagina.locator('#ejProyecto .ej-cab button[data-foco="marcar-cerrado"]').click()
-    assert pagina.locator("#ejCerMover").is_checked() and pagina.locator("#ejCerMover").is_disabled()
+    expect(pagina.locator("#ejCerMover")).to_be_checked()
+    expect(pagina.locator("#ejCerMover")).to_be_disabled()
     pagina.locator("#ejCerGuardar").click()
     _esperar_aviso(pagina, "N° 908:")
+    for _ in range(25):  # el aviso puede salir antes de que el pedido quede escrito en el buzón
+        if _mover_pedidos(pagina):
+            break
+        pagina.wait_for_timeout(200)
     assert len(_mover_pedidos(pagina)) == 1 and _pedidos_planilla(pagina, "editar-requerimiento") == []
     assert not errores and not errores2
     pagina.context.close()

@@ -518,7 +518,9 @@ JS_BUZON_VUELTA = """async () => {
     const buzon = await inter.getDirectoryHandle('buzon');
     const salida = [];
     for await (const [n, h] of buzon.entries()) {
-        if (n.includes('_pedir-vuelta_')) salida.push({ nombre: n, mensaje: JSON.parse(await (await h.getFile()).text()) });
+        if (!n.includes('_pedir-vuelta_') || !n.endsWith('.json')) continue;
+        try { salida.push({ nombre: n, mensaje: JSON.parse(await (await h.getFile()).text()) }); }
+        catch (e) { if (e.name !== 'NotFoundError') throw e; }
     }
     return salida;
 }"""
@@ -743,7 +745,13 @@ JS_BUZON = """async () => {
     let d = await raiz.getDirectoryHandle('Formulación de proyectos - Documentos');
     d = await (await (await d.getDirectoryHandle('.HERRAMIENTAS FORMULACIÓN')).getDirectoryHandle('Intercambio')).getDirectoryHandle('buzon');
     const salida = {};
-    for await (const [n, h] of d.entries()) if (h.kind === 'file') salida[n] = JSON.parse(await (await h.getFile()).text());
+    for await (const [n, h] of d.entries()) {
+        // Solo los .json: el Portal escribe con un archivo de paso que puede desaparecer mientras se lee
+        // (NotFoundError en el CI, 2026-12-18); ese archivo se salta y el mensaje se lee entero en la vuelta siguiente.
+        if (h.kind !== 'file' || !n.endsWith('.json')) continue;
+        try { salida[n] = JSON.parse(await (await h.getFile()).text()); }
+        catch (e) { if (e.name !== 'NotFoundError') throw e; }
+    }
     return salida;
 }"""
 
