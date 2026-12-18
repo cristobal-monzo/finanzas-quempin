@@ -64,6 +64,7 @@ async function usoGuardar() {
 }
 // Al dejar la pestaña (otra ventana, cerrar) se guarda lo que esperaba, sin aguardar los 2 minutos.
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') usoVaciar();
   if (document.visibilityState === 'hidden' && uso.reloj) { clearTimeout(uso.reloj); usoGuardar(); }
 });
 
@@ -82,21 +83,33 @@ const USO_INTERACTIVO = 'button, a[href], [role="button"], [role="tab"], [role="
 const USO_SIN_MUERTO = 'input, textarea, select, label, a[href], video, canvas, [contenteditable=""], [contenteditable="true"]';
 const USO_CANCELAR = /^(cancelar|cerrar|volver|no\b|salir|descartar|ahora no|×|✕|x$)/i;
 const USO_SIN_DIALOGO = new Set(['menuCtx', 'dlgInfo']);
-const usoEv = { mov: Date.now(), rafaga: [], abiertos: new Map(), vigilados: new WeakSet() };
+const USO_VACIAR_MS = 1000;
+const usoEv = { mov: Date.now(), rafaga: [], abiertos: new Map(), vigilados: new WeakSet(), cola: [], vaciar: null };
 
 function usoLeerEv() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(LS_USO_EV) || '{}'); } catch (e) { d = null; }
   return d && typeof d === 'object' && !Array.isArray(d) ? d : {};
 }
+// Lo anotado espera en memoria y se escribe un segundo después, fuera del clic: así la analítica no retrasa lo que
+// la página hace al hacer clic o al cerrar un diálogo (en el CI lento, un cierre se notaba).
 function usoSumar(herr, tipo, elemento, n) {
   n = Math.round(n);
   if (!herr || !(n > 0)) return;
+  usoEv.cola.push([String(herr).slice(0, 64), tipo, String(elemento || '').slice(0, 160), n]);
+  if (!usoEv.vaciar) usoEv.vaciar = setTimeout(usoVaciar, USO_VACIAR_MS);
+}
+function usoVaciar() {
+  clearTimeout(usoEv.vaciar);
+  usoEv.vaciar = null;
+  if (!usoEv.cola.length) return;
   const d = usoLeerEv();
   const hoy = usoFecha(new Date());
-  const k = [String(herr).slice(0, 64), tipo, String(elemento || '').slice(0, 160)].join(USO_SEP_CLAVE);
   d[hoy] = d[hoy] || {};
-  d[hoy][k] = (d[hoy][k] | 0) + n;
+  usoEv.cola.splice(0).forEach((c) => {
+    const k = c.slice(0, 3).join(USO_SEP_CLAVE);
+    d[hoy][k] = (d[hoy][k] | 0) + c[3];
+  });
   const limite = usoFecha(new Date(Date.now() - USO_DIAS * 864e5));
   const fechas = Object.keys(d).sort();
   fechas.forEach((f) => { if (f < limite) delete d[f]; });
@@ -107,6 +120,7 @@ function usoSumar(herr, tipo, elemento, n) {
   if (!uso.reloj) uso.reloj = setTimeout(usoGuardar, 120000);
 }
 function usoEventos() {
+  usoVaciar();
   const d = usoLeerEv();
   const lista = [];
   Object.keys(d).sort().forEach((f) => {
@@ -225,7 +239,7 @@ function usoVigilar(doc, herrDe) {
   }, true);
   try {
     new MutationObserver((cambios) => {
-      cambios.forEach((c) => { if (c.target.tagName === 'DIALOG') { try { usoCambioDialogo(c.target, herrDe); } catch (x) { /* nada */ } } });
+      cambios.forEach((c) => { if (c.target.tagName === 'DIALOG') { try { usoCambioDialogo(c.target, herrDe); } catch (x) { /* nada */ } } });   // solo anota: escribe usoVaciar
     }).observe(doc.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
   } catch (x) { /* un documento que ya no está */ }
 }

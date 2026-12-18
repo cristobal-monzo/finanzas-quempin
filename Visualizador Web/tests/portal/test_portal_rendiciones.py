@@ -98,7 +98,9 @@ def test_rendiciones_de_la_foto_al_pdf_y_al_centro_de_costos(navegador, sitio, t
     assert "período del 11-09-2026 al 14-10-2026" in cuerpo and "280. Obra de ejemplo: $ 70.780 (1 doc.)" in cuerpo, cuerpo
     dlg.get_by_role("button", name="Volver").click()
     dlg.wait_for(state="hidden")
-    assert not pagina.locator("#rdEnviar").is_disabled() and pagina.locator("#rdCorreoCuerpo").count() == 0
+    # El marco se quita en el evento «close», que llega un momento después de esconderse el diálogo (CI lento)
+    pagina.locator("#rdCorreoCuerpo").wait_for(state="detached")
+    assert not pagina.locator("#rdEnviar").is_disabled()
     pagina.locator("#rdEnviar").click()
     dlg.wait_for(state="visible")
     dlg.get_by_role("button", name="Enviar", exact=True).click()
