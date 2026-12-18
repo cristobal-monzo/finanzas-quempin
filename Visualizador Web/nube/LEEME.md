@@ -8,8 +8,27 @@ usuario hasta el cambio. Plan completo: `Documentación/Planes y análisis/2026-
 
 | Etapa | Estado |
 |---|---|
-| 0. Worker cerrado con Access, solo el usuario | Hecha en código; falta activar Access (pasos abajo) |
-| 1. Mismo sitio (Portal + proxy a GitHub) | Pendiente |
+| 0. Worker cerrado con Access, solo el usuario | En línea 2026-12-18 (Access: All traffic, regla «Cloudflare account») |
+| 1. Mismo sitio: cada ruta se trae de GitHub Pages tal cual | En línea 2026-12-18; falta la dirección de vuelta en Entra (abajo) |
+| 2. Espejo de datos (paso `nube` del procesador + D1) | Pendiente |
+
+Dirección: <https://portal-quempin.panol-quempin.workers.dev> (`/` lleva a `/finanzas-quempin/portal/`).
+
+## Etapa 1: cómo funciona
+
+`src/worker.js` (`desdeGitHub`) trae `https://cristobal-monzo.github.io<ruta>` con la misma ruta, así el Portal, los
+tableros, el Formulador y la Calculadora quedan en un solo origen y los marcos y el `localStorage` funcionan como en
+GitHub. No se publica nada dos veces: lo que se publica en GitHub aparece aquí al instante. A GitHub solo le llegan
+`Accept`, `Accept-Language`, `If-None-Match`, `If-Modified-Since`, `Range` y `User-Agent` (nunca la cookie ni el JWT de
+Access); vuelve sin `Set-Cookie` y con `Cache-Control: private, no-cache`. Una redirección de GitHub vuelve relativa.
+
+**Microsoft 365**: el Portal pide entrar con la cuenta (`cuenta.js`), que vuelve a
+`<origen>/finanzas-quempin/portal/`. Esa dirección tiene que estar en la app «Portal QUEMPIN» de Entra, plataforma
+**Single-page application** (la misma lista donde están las de github.io), o Microsoft responde «redirect_uri no
+coincide»:
+
+    https://portal-quempin.panol-quempin.workers.dev/finanzas-quempin/portal/
+    https://portal-quempin.panol-quempin.workers.dev/formulacion-proyectos-quempin/
 
 ## Cómo está cerrado
 
