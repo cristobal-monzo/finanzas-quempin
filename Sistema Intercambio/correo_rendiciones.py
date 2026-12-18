@@ -21,6 +21,13 @@ persona, con nombre y apellido.
   nuevo, sin el registro de lo enviado, no reenvía lo antiguo).
 - Sale por Outlook de este equipo (``enviar_correo_outlook.ps1``), a cualquier
   hora: la persona espera su correo al enviar.
+- **Aviso de pago** (pedido del usuario, 2026-12-18): cuando un revisor paga una
+  rendición en «Pagar rendiciones» del Portal con el pantallazo de la
+  transferencia, el pago lleva ``aviso.para`` (quien rindió) y aquí sale un
+  correo «Rendición pagada» a esa persona y a los destinatarios de siempre, con
+  el comprobante adjunto. Una vez por pago (``pagos`` del registro local y
+  ``aviso.fecha`` en rendiciones.json). Las rendiciones antiguas marcadas
+  pagadas sin aviso no generan correo.
 
 Uso:
     py -3.14 correo_rendiciones.py status          # qué se enviaría ahora, sin enviar
@@ -218,6 +225,88 @@ def armar(ren: dict) -> tuple[str, str]:
     return asunto, cuerpo
 
 
+def ruta_comprobante(raiz: Path, ren: dict) -> Path | None:
+    """El pantallazo de la transferencia, si ya está en publicado/rendiciones/<N°>/."""
+    rel = str(((ren.get("pago") or {}).get("comprobante")) or "")
+    if not re.match(r"^rendiciones/[^/\\]+/[^/\\]+$", rel):
+        return None
+    ruta = raiz / intercambio.CARPETA_PUBLICADO / rel
+    return ruta if ruta.is_file() and ruta.stat().st_size > 0 else None
+
+
+def nombre_comprobante(ren: dict, ruta: Path) -> str:
+    """«Comprobante de pago NB 1118-1000.png»: como el PDF, se entiende al verlo en el correo."""
+    partes = ["Comprobante de pago", iniciales(str(ren.get("deudor") or "")), codigo_corto(str(ren.get("numero") or ""))]
+    nombre = re.sub(r'[\\/:*?"<>|]+', "", " ".join(p for p in partes if p))
+    return " ".join(nombre.split())[:120] + ruta.suffix.lower()
+
+
+def armar_pago(ren: dict) -> tuple[str, str]:
+    """El asunto y el cuerpo HTML del correo que avisa el pago de una rendición (va con el comprobante adjunto)."""
+    e = html.escape
+    pago = ren.get("pago") or {}
+    nombre, total = persona(ren), pesos(ren.get("total"))
+    f = _fecha("-".join(reversed(str(pago.get("fecha") or "").split("-"))))
+    fecha = f.strftime("%d-%m-%Y") if f else str(pago.get("fecha") or "")
+    asunto = f"Rendición pagada {ren.get('numero', '')} · {nombre} · {total}"
+    filas = [
+        ("Persona", e(nombre)),
+        ("Monto pagado", f"<b>{e(total)}</b>"),
+        ("Fecha del pago", e(fecha)),
+    ]
+    if pago.get("referencia"):
+        filas.append(("N° de transferencia", e(str(pago["referencia"]))))
+    filas += [
+        ("N° de rendición", e(str(ren.get("numero") or ""))),
+        ("Período", e(texto_periodo(ren)[0].upper() + texto_periodo(ren)[1:])),
+        ("Tipo", e(TIPOS.get(ren.get("tipo"), "Rendición"))),
+    ]
+    tabla = "".join(
+        f'<tr><td style="padding:6px 16px 6px 0;color:{GRIS};vertical-align:top;white-space:nowrap">{k}</td>'
+        f'<td style="padding:6px 0;vertical-align:top">{v}</td></tr>' for k, v in filas)
+    cuerpo = f"""<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;max-width:600px">
+  <div style="border-bottom:3px solid {NARANJO};padding-bottom:8px;margin-bottom:16px">
+    <span style="font-size:18px;font-weight:bold">Rendición pagada</span>
+    <span style="color:{GRIS};font-size:12px;margin-left:8px">Correo automático · QUEMPIN</span>
+  </div>
+  <p style="margin:0 0 12px 0">Correo automático: se pagó la rendición de gastos de <b>{e(nombre)}</b>
+    por un monto de <b>{e(total)}</b> el {e(fecha)}.</p>
+  <table style="border-collapse:collapse;font-size:14px">{tabla}</table>
+  <p style="margin:12px 0 0 0">Se adjunta el comprobante de la transferencia.</p>
+  <p style="margin:16px 0 0 0;font-size:12px;color:{GRIS}">Registro de rendiciones:
+    <a href="{URL_PORTAL}" style="color:{NARANJO}">Portal QUEMPIN</a>.</p>
+</div>"""
+    return asunto, cuerpo
+
+
+def decidir_pagos(lista: list[dict], registro: dict, ahora: datetime) -> list[dict]:
+    """Los pagos que piden aviso y aún no lo tienen: una vez por pago (id + cuándo se registró), de los últimos DIAS_MAX días."""
+    ahora = _con_zona(ahora)
+    ya = {(x.get("id"), x.get("registrado")) for x in registro.get("pagos") or []}
+    salida = []
+    for ren in lista:
+        pago = ren.get("pago") or {}
+        aviso = pago.get("aviso") or {}
+        if not aviso.get("para") or aviso.get("fecha") or (ren.get("id"), pago.get("registrado")) in ya:
+            continue
+        cuando = _momento(pago.get("registrado"))
+        if cuando and ahora - cuando > timedelta(days=DIAS_MAX):
+            continue
+        salida.append(ren)
+    return salida
+
+
+def _unir_correos(*listas) -> list[str]:
+    salida, vistos = [], set()
+    for lista in listas:
+        for c in lista or []:
+            c = str(c).strip()
+            if _CORREO.match(c) and c.lower() not in vistos:
+                vistos.add(c.lower())
+                salida.append(c)
+    return salida
+
+
 def decidir(lista: list[dict], registro: dict, ahora: datetime, con_pdf=lambda ren: True) -> dict:
     """Qué rendiciones llevan correo ahora: completas (o que ya esperaron ESPERA_INCOMPLETA), con su PDF, no enviadas
     antes y de los últimos DIAS_MAX días. Sin PDF esperan; pasado ESPERA_INCOMPLETA van a 'sinPdf'."""
@@ -261,11 +350,13 @@ def ejecutar(raiz: Path, enviar: bool = True, remitente=None, ahora: datetime | 
     lista = list(((pub or {}).get("datos") or {}).get("rendiciones") or [])
     registro = _leer(ruta_registro)
     d = decidir(lista, registro, ahora, con_pdf=lambda ren: ruta_pdf(raiz, ren) is not None)
-    salida = {"enviados": [], "esperan": [r.get("numero") for r in d["esperan"]],
+    pagos = decidir_pagos(lista, registro, ahora)
+    salida = {"enviados": [], "esperan": [r.get("numero") for r in d["esperan"]], "pagos": [],
               "errores": [f"{r.get('numero')}: no llegó su PDF; el correo no sale sin él (reenvíala desde el Portal)"
                           for r in d["sinPdf"]]}
-    if not enviar or not d["enviar"]:
+    if not enviar or not (d["enviar"] or pagos):
         salida["pendientes"] = [r.get("numero") for r in d["enviar"]]
+        salida["pagosPendientes"] = [r.get("numero") for r in pagos]
         return salida
     para = destinatarios(ruta_destinatarios)
     if not para:
@@ -294,17 +385,45 @@ def ejecutar(raiz: Path, enviar: bool = True, remitente=None, ahora: datetime | 
         ren["correo"] = {"fecha": momento, "para": para, "estado": estado, "adjunto": nombre_adjunto(ren)}
         salida["enviados"].append(ren.get("numero"))
         cambio = True
+    for ren in pagos:
+        pago = ren["pago"]
+        comprobante = ruta_comprobante(raiz, ren)
+        if comprobante is None:      # el aviso siempre lleva el comprobante
+            salida["errores"].append(f"{ren.get('numero')}: no está el comprobante del pago; el aviso no sale sin él")
+            continue
+        a_quien = _unir_correos(pago["aviso"]["para"], para)
+        asunto, cuerpo = armar_pago(ren)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                adjunto = Path(tmp) / nombre_comprobante(ren, comprobante)
+                shutil.copyfile(comprobante, adjunto)
+                estado = remitente(a_quien, asunto, cuerpo, [adjunto])
+        except Exception as error:  # noqa: BLE001 — se reintenta en la próxima vuelta
+            salida["errores"].append(f"{ren.get('numero')} (aviso de pago): {error}")
+            continue
+        momento = ahora.isoformat(timespec="seconds")
+        registro.setdefault("pagos", []).append({"id": ren.get("id"), "numero": ren.get("numero"),
+                                                 "registrado": pago.get("registrado"), "fecha": momento, "estado": estado})
+        intercambio._escribir_json_atomico(ruta_registro, registro)
+        pago["aviso"].update({"fecha": momento, "estado": estado, "enviadoA": a_quien})
+        salida["pagos"].append(ren.get("numero"))
+        cambio = True
     if cambio:
-        # Se relee justo antes: documentos_cc pudo agregar documentos; solo se le pone «correo» a lo enviado
+        # Se relee justo antes: documentos_cc pudo agregar documentos o pagos; solo se pone lo enviado
         actual = intercambio.leer_publicacion(raiz, PUBLICACION)
         nueva = list(((actual or {}).get("datos") or {}).get("rendiciones") or [])
         correos = {r["id"]: r["correo"] for r in lista if r.get("correo")}
+        avisos = {(r["id"], r["pago"].get("registrado")): r["pago"]["aviso"] for r in pagos
+                  if (r["pago"].get("aviso") or {}).get("fecha")}
         for r in nueva:
             if r.get("id") in correos and not r.get("correo"):
                 r["correo"] = correos[r["id"]]
+            pago = r.get("pago") or {}
+            aviso = avisos.get((r.get("id"), pago.get("registrado")))
+            if aviso and pago.get("aviso") and not pago["aviso"].get("fecha"):
+                pago["aviso"] = aviso
         intercambio.publicar(raiz, PUBLICACION, "procesador", {"rendiciones": nueva})
     return salida
-
 
 def main(argv: list[str]) -> int:
     orden = argv[0] if argv else "status"

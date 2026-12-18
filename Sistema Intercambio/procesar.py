@@ -536,6 +536,8 @@ def paso_correo_rendiciones(raiz: Path, previo, forzar):
     partes = []
     if r["enviados"]:
         partes.append("correo de " + ", ".join(map(str, r["enviados"])))
+    if r.get("pagos"):
+        partes.append("aviso de pago de " + ", ".join(map(str, r["pagos"])))
     if r["esperan"]:
         partes.append(f"{len(r['esperan'])} esperan sus documentos")
     if r["errores"]:

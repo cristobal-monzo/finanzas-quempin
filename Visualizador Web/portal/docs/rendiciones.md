@@ -102,15 +102,40 @@ ejecutivo, con el monto total, el período (del documento más antiguo al más r
 Pedido del usuario: registrar formalmente el pago de las rendiciones, y poder editar las que aún no se pagan. Decidió que
 **solo los revisores** registran el pago y que editar = **corregir y reenviar como versión nueva** (ver «Editar»).
 
-- **Quién**: `revisoresRendiciones` del registro (hoy `["NB"]`) = `documentos_cc.REVISORES_PAGO`; lo compara
+- **Quién**: `revisoresRendiciones` del registro (hoy `["NB", "CM"]`; CM desde el 2026-12-18) = `documentos_cc.REVISORES_PAGO`; lo compara
   `test_los_revisores_del_portal_son_los_que_el_procesador_acepta`. El Portal solo esconde los botones: quien manda es el
   procesador, que rechaza el pago de otro usuario. Gonzalo Carroza recibe las rendiciones pero aún no tiene usuario en el
   Portal: cuando lo tenga, se agrega a las dos listas.
-- **Cómo**: en «Registro de rendiciones», «Registrar pago» abre `#dlgRdPago` (fecha, por defecto hoy, y N° de transferencia
+- **Cómo** (hasta el 2026-12-18; hoy es «Marcar pagada sin aviso», ver abajo): «Registrar pago» abría `#dlgRdPago` (fecha, por defecto hoy, y N° de transferencia
   opcional) y deja un mensaje `pago-rendicion` en el buzón (`rdEnviarPago`; con carpeta o por SharePoint, como el envío).
   El procesador (`documentos_cc.atender_pagos`) anota `pago {fecha, referencia, usuario, registrado}` en `rendiciones.json`.
   Mientras llega se ve «Pago en camino» (`rd.pagosPend`); después, «Pagada» con su fecha.
 - **Anular**: «Anular pago» (`anula: true`) quita el pago por si el revisor se equivocó. Pagar dos veces deja el primer pago.
+
+### Pagar rendiciones: comprobante y aviso por correo (2026-12-18)
+
+Pedido del usuario: una sección para pagar, solo para NB y CM, donde se arrastra o pega el pantallazo del comprobante de
+transferencia y «Enviar» avisa el pago por correo; las rendiciones antiguas se marcan pagadas sin aviso.
+
+- **Dónde**: tarjeta `#rdPagarC` sobre el registro (`rdPintarPagar`, la llama `rdPintarEnvios`). Se ve solo si
+  `rdEsRevisor()` y hay vía para escribir (`rdModo()`: carpeta o SharePoint, también en el teléfono). Lista las publicadas
+  sin pago, sin pago en camino y no reemplazadas (`rdPorPagar`). El botón «Registrar pago» del registro ya no existe;
+  «Anular pago» sigue ahí.
+- **Comprobante** (`rd.pg`): se arrastra a `#rdPgZona`, se elige o se pega (Ctrl V; `paste` en `document` con la sección
+  a la vista y sin diálogo abierto). PNG, JPG y PDF van tal cual; otra imagen se pasa a PNG (`rdPgComprobante`).
+- **Avisar a** (`#rdPgPara`): se propone el correo de quien rindió: la persona del registro (`nombres`) con el nombre del
+  deudor o, si no es de nadie, quien la envió; su cuenta sale de `acc.datos.cuentas` (los accesos del equipo). Se puede
+  cambiar a mano. «Enviar» exige comprobante, fecha y correo (`rdPgFalta`).
+- **Mensaje**: el mismo `pago-rendicion` (`rdEnviarPago`) con `comprobante {nombre, bytes, sha256}` (el archivo va antes
+  en `buzon/adjuntos/<id>/`) y `aviso {para}`. `documentos_cc.atender_pagos` espera el adjunto como los de
+  documento-cc, lo copia a `publicado/rendiciones/<N°>/comprobante-pago.<ext>` (`guardar_comprobante`) y anota
+  `pago.comprobante` y `pago.aviso`.
+- **Correo**: `correo_rendiciones.ejecutar` envía «Rendición pagada …» (`armar_pago`) a `aviso.para` más los destinatarios
+  de siempre, con el comprobante adjunto («Comprobante de pago <iniciales> <código>.png»). Una vez por pago (`pagos` del
+  registro local) y deja `aviso.fecha/estado/enviadoA` en `rendiciones.json`. Sin el comprobante no sale y el paso queda
+  con error. El registro del Portal muestra «Aviso por enviar a …» / «Aviso enviado a …» y «Ver comprobante».
+- **Sin aviso** (`#rdPgSinAviso` → `#dlgRdPago`, «Marcar pagada»): para las antiguas; el mensaje va sin `comprobante` ni
+  `aviso` y no sale correo.
 
 ### Editar una rendición que aún no se paga
 

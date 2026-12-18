@@ -55,7 +55,19 @@
               "fecha": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "description": "El día en que se pagó (AAAA-MM-DD)" },
               "referencia": { "type": "string", "description": "N° de transferencia o comprobante, si hay" },
               "usuario": { "type": "string", "minLength": 1 },
-              "registrado": { "type": "string", "minLength": 1, "description": "Cuándo lo registró (hora con zona)" }
+              "registrado": { "type": "string", "minLength": 1, "description": "Cuándo lo registró (hora con zona)" },
+              "comprobante": { "type": "string", "pattern": "^rendiciones/[^/]+/[^/]+$", "description": "Desde el 2026-12-18: el pantallazo de la transferencia, relativo a publicado/" },
+              "aviso": {
+                "type": "object",
+                "description": "Desde el 2026-12-18: el correo que avisa el pago a quien rindió. 'para' lo pidió el revisor; 'fecha' y 'estado' los pone correo_rendiciones.py al enviarlo",
+                "properties": {
+                  "para": { "type": "array", "items": { "type": "string", "minLength": 3 }, "minItems": 1 },
+                  "fecha": { "type": "string", "minLength": 1 },
+                  "estado": { "type": "string" },
+                  "enviadoA": { "type": "array", "items": { "type": "string" } }
+                },
+                "required": ["para"]
+              }
             },
             "required": ["fecha", "usuario", "registrado"]
           },

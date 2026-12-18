@@ -457,6 +457,33 @@
                   <button class="cx-enlace rd-boton" id="rdEnviar" type="button" disabled>Enviar rendición</button>
                   <p class="rd-nota" id="rdNotaEnviar"></p>
                 </section>
+                <!-- Pagar rendiciones (2026-12-18, pedido del usuario): solo los revisores (revisoresRendiciones). Se elige una
+                     rendición sin pagar, se arrastra o pega el pantallazo de la transferencia y «Enviar» registra el pago y
+                     avisa por correo a quien rindió; las antiguas se marcan pagadas sin aviso -->
+                <section class="rd-tarjeta rd-pagar-c" id="rdPagarC" aria-labelledby="rdTPagar" hidden>
+                  <h2 id="rdTPagar">Pagar rendiciones <span class="info" data-etiqueta="Cómo se paga una rendición">Elige la rendición que pagaste, arrastra o pega (Ctrl V) el pantallazo del comprobante de transferencia y presiona «Enviar». El pago queda en el registro y sale un correo automático a quien rindió, con copia a los revisores y el comprobante adjunto. Una rendición antigua, ya pagada antes, se marca con «Marcar pagada sin aviso»: no envía correo.</span></h2>
+                  <div class="rd-porpagar" id="rdPorPagar" role="radiogroup" aria-label="Rendiciones sin pagar"></div>
+                  <div class="rd-pg-form" id="rdPgForm" hidden>
+                    <label class="sc-zona rd-zona rd-pg-zona" id="rdPgZona">
+                      <input type="file" id="rdPgArchivo" accept="image/png,image/jpeg,image/*,.pdf,application/pdf">
+                      <span class="sc-zona-tit">Arrastra o pega el comprobante, o <u>elígelo</u></span>
+                      <span class="sc-zona-sub">Pantallazo de la transferencia (Ctrl V)</span>
+                    </label>
+                    <div class="rd-pg-ver" id="rdPgVer" hidden>
+                      <img id="rdPgImg" alt="Comprobante de transferencia">
+                      <span class="rd-pg-nom" id="rdPgNom"></span>
+                      <button class="cx-enlace" id="rdPgQuitar" type="button">Quitar</button>
+                    </div>
+                    <div class="rd-dlg-campos rd-pg-campos">
+                      <label>Fecha del pago<input type="date" id="rdPgFecha"></label>
+                      <label>N° de transferencia (opcional)<input type="text" id="rdPgRef" maxlength="80" autocomplete="off"></label>
+                      <label class="rd-pg-para">Avisar a<input type="email" id="rdPgPara" maxlength="120" autocomplete="off" placeholder="correo de quien rindió"></label>
+                    </div>
+                    <button class="btn-pri rd-boton" id="rdPgEnviar" type="button" disabled>Enviar</button>
+                    <p class="rd-nota" id="rdPgNota"></p>
+                    <button class="cx-enlace rd-pg-sin" id="rdPgSinAviso" type="button">Marcar pagada sin aviso</button>
+                  </div>
+                </section>
                 <section class="rd-tarjeta" aria-labelledby="rdTEnvios">
                   <h2 id="rdTEnvios">Registro de rendiciones <span class="info" data-etiqueta="Qué es el registro de rendiciones">Todas las rendiciones enviadas por el equipo, la más reciente primero. «En camino» espera la vuelta del procesador (cada 5 minutos). Después cada documento queda en la carpeta de su proyecto del Centro de Costos, sale el correo automático y la rendición pasa a «Correo enviado». El Centro de Costos la registra con <strong>/Registro_Centro_de_Costos</strong>, con los datos revisados aquí.</span></h2>
                   <ul class="sc-env-lista" id="rdEnvios"></ul>
@@ -716,17 +743,17 @@
 <!-- Rendiciones (2026-12-09): registrar el pago de una rendición; solo lo ven los revisores (revisoresRendiciones del registro) -->
 <dialog id="dlgRdPago" aria-labelledby="dlgRdPagoTit">
   <form method="dialog" class="dlg">
-    <h2 id="dlgRdPagoTit">Registrar el pago</h2>
+    <h2 id="dlgRdPagoTit">Marcar pagada sin aviso</h2>
     <button class="dlg-x" value="" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <p class="rd-nota" id="rdPagoQue"></p>
     <div class="rd-dlg-campos">
       <label>Fecha del pago<input type="date" id="rdPagoFecha" required></label>
       <label>N° de transferencia o comprobante (opcional)<input type="text" id="rdPagoRef" maxlength="80" autocomplete="off"></label>
     </div>
-    <p class="rd-nota linea-info"><span>Pagada, ya no se edita.</span> <span class="info" data-etiqueta="Qué pasa al registrar el pago">Una vez pagada, la rendición ya no se puede editar. Si te equivocas, el revisor puede anular el pago.</span></p>
+    <p class="rd-nota linea-info"><span>Sin correo. Pagada, ya no se edita.</span> <span class="info" data-etiqueta="Qué pasa al registrar el pago">Para rendiciones antiguas, ya pagadas antes: queda pagada en el registro sin enviar correo ni comprobante. Una vez pagada, la rendición ya no se puede editar. Si te equivocas, el revisor puede anular el pago.</span></p>
     <div class="dlg-acc">
       <button class="cx-enlace" value="">Volver</button>
-      <button class="btn-pri" id="rdPagoGuardar" value="pagar">Registrar pago</button>
+      <button class="btn-pri" id="rdPagoGuardar" value="pagar">Marcar pagada</button>
     </div>
   </form>
 </dialog>
@@ -1063,7 +1090,7 @@
   "administradores": ["CM"],
   "personal": ["NB", "ES", "LC", "CM", "MP", "EV", "RL"],
   "nombres": {"NB": "Nicolás Becker", "ES": "Enzo Saavedra", "CM": "Cristóbal Monzó", "LC": "Lucas Contreras", "MP": "Matías Pérez", "EV": "Eric Vergara", "RL": "René Loyola"},
-  "revisoresRendiciones": ["NB"],
+  "revisoresRendiciones": ["NB", "CM"],
   "vehiculos": [{"id": "quempineta", "nombre": "Quempineta", "articulo": "la"}, {"id": "ram", "nombre": "RAM", "articulo": "la"}],
   "grupos": [
     {"id": "ofertar", "nombre": "Captar y ofertar", "corto": "Ofertar", "icono": "portapapeles"},

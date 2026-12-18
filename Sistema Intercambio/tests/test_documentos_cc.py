@@ -290,6 +290,49 @@ def test_el_correo_y_un_reenvio_conservan_el_pago(entorno):
     assert _ren(entorno["raiz"])["pago"]["fecha"] == "2026-12-09"
 
 
+# ── Pagar con el comprobante y aviso por correo (2026-12-18, «Pagar rendiciones» del Portal) ─────────────────────
+
+def _pago_con_comprobante(raiz, rid, datos=b"\x89PNG pantallazo", escribir=True, usuario="CM"):
+    meta = {"nombre": "comprobante.png", "bytes": len(datos), "sha256": hashlib.sha256(datos).hexdigest()}
+    m = _pago(raiz, rid, usuario=usuario, pago={"fecha": "2026-12-18", "referencia": "778899"}, comprobante=meta,
+              aviso={"para": ["persona@ejemplo.cl"]})
+    if escribir:
+        adj = raiz / "buzon" / "adjuntos" / m["id"]
+        adj.mkdir(parents=True, exist_ok=True)
+        (adj / meta["nombre"]).write_bytes(datos)
+    return m
+
+
+def test_cm_es_revisor_de_pagos():
+    assert "CM" in dc.REVISORES_PAGO and "NB" in dc.REVISORES_PAGO
+
+
+def test_el_pago_con_comprobante_espera_el_archivo_y_lo_guarda_con_el_aviso(entorno):
+    rid = _rendicion_publicada(entorno)
+    m = _pago_con_comprobante(entorno["raiz"], rid, escribir=False)
+    assert dc.atender_pagos(entorno["raiz"]) == {"aplicados": 0, "esperan": 1, "rechazados": 0}   # OneDrive aún no lo baja
+    adj = entorno["raiz"] / "buzon" / "adjuntos" / m["id"]
+    adj.mkdir(parents=True)
+    (adj / "comprobante.png").write_bytes(b"\x89PNG pantallazo")
+    assert dc.atender_pagos(entorno["raiz"]) == {"aplicados": 1, "esperan": 0, "rechazados": 0}
+    pago = _ren(entorno["raiz"])["pago"]
+    assert pago["usuario"] == "CM" and pago["aviso"] == {"para": ["persona@ejemplo.cl"]}
+    assert pago["comprobante"] == "rendiciones/R-20261118-1000-NB/comprobante-pago.png"
+    assert (entorno["raiz"] / "publicado" / pago["comprobante"]).read_bytes() == b"\x89PNG pantallazo"
+    assert not adj.exists()                     # el adjunto se borra al atenderlo
+
+
+def test_sin_comprobante_a_los_7_dias_se_rechaza_y_quien_no_es_revisor_no_deja_adjuntos(entorno):
+    rid = _rendicion_publicada(entorno)
+    _pago_con_comprobante(entorno["raiz"], rid, escribir=False)
+    viejo = datetime.now(timezone.utc) + timedelta(days=8)
+    assert dc.atender_pagos(entorno["raiz"], ahora=viejo)["rechazados"] == 1
+    m = _pago_con_comprobante(entorno["raiz"], rid, usuario="LC")
+    assert dc.atender_pagos(entorno["raiz"])["rechazados"] == 1
+    assert not (entorno["raiz"] / "buzon" / "adjuntos" / m["id"]).exists()
+    assert "pago" not in _ren(entorno["raiz"])
+
+
 # ── Editar una rendición que aún no se paga (2026-12-09): versión nueva que reemplaza a la anterior ─────────────────
 
 def _version_nueva(entorno, rid="ren0000000000002", reemplaza_id="ren0000000000001", valor_extra=0):
