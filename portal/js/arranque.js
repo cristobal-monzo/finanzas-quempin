@@ -150,6 +150,24 @@ $('#rdPdf').addEventListener('click', rdGenerarPdf);
 $('#rdEnviar').addEventListener('click', rdEnviar);
 $('#dlgRdCorreo').addEventListener('close', rdCerrarCorreo);
 $('#dlgRdPago').addEventListener('close', rdCerrarPago);
+// Pagar rendiciones (2026-12-18): el comprobante se arrastra, se elige o se pega (Ctrl V) con la sección a la vista
+const rdPgZona = $('#rdPgZona');
+['dragenter', 'dragover'].forEach((t) => rdPgZona.addEventListener(t, (e) => { e.preventDefault(); rdPgZona.classList.add('encima'); }));
+['dragleave', 'dragend'].forEach((t) => rdPgZona.addEventListener(t, () => rdPgZona.classList.remove('encima')));
+rdPgZona.addEventListener('drop', (e) => { e.preventDefault(); rdPgZona.classList.remove('encima'); rdPgComprobante(e.dataTransfer && e.dataTransfer.files); });
+$('#rdPgArchivo').addEventListener('change', (e) => { rdPgComprobante(e.target.files); e.target.value = ''; });
+document.addEventListener('paste', (e) => {
+  if ($('#vistaRendir').hidden || $('#rdPagarC').hidden || document.querySelector('dialog[open]')) return;
+  const imagenes = Array.from((e.clipboardData && e.clipboardData.files) || []).filter((f) => /^image\//.test(f.type) || f.type === 'application/pdf');
+  if (!imagenes.length) return;
+  e.preventDefault();
+  rdPgComprobante(imagenes);
+});
+$('#rdPgQuitar').addEventListener('click', rdPgQuitar);
+$('#rdPgEnviar').addEventListener('click', rdPgEnviar);
+$('#rdPgSinAviso').addEventListener('click', rdPgSinAviso);
+$('#rdPgPara').addEventListener('input', (e) => { rd.pg.para = e.target.value; rdPgPintarForm(); });
+$('#rdPgFecha').addEventListener('input', rdPgPintarForm);
 $('#rdEditandoCancelar').addEventListener('click', rdCancelarCorreccion);
 $('#rdCorreoPdf').addEventListener('click', rdVerPdfCorreo);
 $('#rdNueva').addEventListener('click', rdNueva);

@@ -674,6 +674,7 @@ function crearMarco(p) {
   const c = crear('div', 'cargando', 'Abriendo ' + (h ? h.nombre : 'la herramienta') + '…');
   c.setAttribute('role', 'status');
   p.marco = f; p.cargador = c; p.cargando = true;
+  p.usoT0 = performance.now();      // cuánto tarda en abrir (js/uso.js)
   $('#escenario').append(f, c);
 }
 // Con más de MAX_MARCOS cargados se descarga la que lleva más tiempo sin usarse (su pestaña queda).
@@ -722,6 +723,7 @@ function activar(familia) {
   if (familia === 'rendiciones') rdAlMostrar();
   if (familia === 'panol') pnAlMostrar();
   if (familia === 'revision-cc') rvAlMostrar();
+  upAlActivar(familia);
   if (familia === 'ejecucion') ejAlMostrar();
   if (familia === 'planilla') pqAlMostrar();
   if (familia === 'observaciones') obsAlMostrar();
@@ -897,6 +899,8 @@ function alCargar(p, f) {
     p.herr = d.h.id;
   }
   estilarMarco(p);
+  usoCarga(p);
+  usoVigilarMarco(p);
   const hp = HERR.get(p.herr);
   if (d && d.h && d.h.peru && hp && hp.peru && d.pais !== estado.pais) {
     // Se cambió de país desde el selector del propio tablero: el portal lo recuerda para los próximos.
@@ -1136,7 +1140,7 @@ function pintarUsuario() {
   const b = $('#btnUsuario');
   $('#usuarioActual').textContent = u || '¿Quién eres?';
   b.classList.toggle('sin', !u);
-  b.setAttribute('aria-label', u ? 'Usuario: ' + u + '. Cambiar' : 'Elegir tu usuario');
+  b.setAttribute('aria-label', u ? 'Usuario ' + u + '. Cambiar' : 'Usuario ¿Quién eres? Elegir tus iniciales');  // contiene el texto visible (axe, WCAG 2.5.3)
   b.title = u ? 'Trabajas como ' + u + ': lo que formules o registres queda a tu nombre' : 'Elige tus iniciales: lo que formules o registres queda a tu nombre';
   accPintarUsuario();          // la cuenta Microsoft (js/accesos.js)
 }
