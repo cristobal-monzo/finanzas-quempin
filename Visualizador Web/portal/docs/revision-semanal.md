@@ -26,11 +26,11 @@ Cada semana se revisa **a fondo un solo área**. Elige el área por puntos, en e
 5. **Semanas desde la última revisión a fondo** de esa área (ver [revision-semanal-historial.md](revision-semanal-historial.md)).
    Ningún área pasa más de 8 semanas sin revisión a fondo.
 
-Cuando exista la **analítica ampliada** (sesión «Analítica de uso del portal», opción B del usuario:
-contador propio, sin Clarity), su resumen semanal suma estas señales: errores JS, tiempos de carga,
-clics de rabia y clics muertos, diálogos abiertos y no guardados, vistas sin uso. Si el archivo del
-resumen existe, léelo primero; si no, usa las señales 1 a 5. Ruta prevista:
-`publicado/uso-portal-resumen.json` en el Intercambio (por definir con esa sesión).
+**Analítica de uso** (desde el 2026-12-18; opción B del usuario, contador propio; [uso-portal.md](uso-portal.md)):
+`publicado/uso-portal-resumen.json` en el Intercambio, sumado una vez por hora por el procesador. **Léelo primero**:
+su lista `problemas` ya viene ordenada (errores JS, diálogos que no se terminan, clics de rabia, clics sin respuesta,
+Conexiones abierta muchas veces, herramientas lentas, sin uso), y trae `vistas` (7 y 28 días, minutos activos, carga),
+`dialogos`, `elementos` y `errores`. Si no existe, usa las señales 1 a 5.
 
 Las señales vienen de la carpeta del Intercambio en SharePoint (sitio Licitaciones-Enproceso,
 `.HERRAMIENTAS FORMULACIÓN/Intercambio/`). Desde la nube se leen **solo para leer** con el conector
