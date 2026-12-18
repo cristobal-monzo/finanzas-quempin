@@ -135,3 +135,8 @@ tmp/
 # Resumen cifrado del Portal en el teléfono (resumen_movil.py): se arma y se sube a gh-pages, no se versiona
 **/resumen_movil/
 **/resumen_movil_estado*.json
+
+# Worker de la nube (Visualizador Web/nube): dependencias y estado local de wrangler.
+**/node_modules/
+**/.wrangler/
+**/.dev.vars

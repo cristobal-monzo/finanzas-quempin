@@ -1,0 +1,14 @@
+{
+  "name": "portal-quempin-nube",
+  "private": true,
+  "description": "Portal QUEMPIN en Cloudflare (migración en paralelo)",
+  "type": "module",
+  "scripts": {
+    "pruebas": "node --test \"pruebas/*.test.mjs\"",
+    "dev": "wrangler dev --local",
+    "publicar": "node --test \"pruebas/*.test.mjs\" && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.164.0"
+  }
+}
