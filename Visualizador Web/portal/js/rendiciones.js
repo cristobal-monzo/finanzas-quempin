@@ -2023,8 +2023,9 @@ function rdComboAbrir(e, fuente, todo) {
   const actual = norm(e.value).trim();
   rdCbx.activo = todo ? rdCbx.ops.findIndex((o) => norm(o.valor) === actual) : (texto(e.value) && rdCbx.ops.length ? 0 : -1);
   if (!rdCbx.ops.length && !texto(e.value)) { rdComboCerrar(); return; }
-  // Dentro de un diálogo, la lista va en el diálogo: un diálogo modal deja inerte todo lo de afuera, también un popover
-  const casa = e.closest('dialog') || document.body;
+  // Dentro de un diálogo, la lista va en el diálogo: un diálogo modal deja inerte todo lo de afuera, también un popover.
+  // Si no, en <main>: suelta en <body> queda fuera de toda región para un lector de pantalla (axe «region», 2026-12-17)
+  const casa = e.closest('dialog') || e.closest('main') || document.body;
   if (ul.parentElement !== casa) casa.append(ul);
   e.setAttribute('aria-controls', ul.id);
   e.setAttribute('aria-expanded', 'true');

@@ -78,9 +78,9 @@ function pnPintar() {
     kpi('inventario', (d.items || []).filter((i) => !i.baja).length, 'En el inventario'));
   cuerpo.append(kpis);
   if (r.buzon) {
-    const b = crear('p', 'pn-buzon');
-    b.textContent = `${r.buzon} caso${r.buzon === 1 ? '' : 's'} del buzón del Pañol esperan registro en el PC («procesa el buzón del pañol» en Claude Code).`;
-    cuerpo.append(b);
+    // Lo que pasa, en una línea; cómo se resuelve, en su ⓘ (regla del usuario: sin párrafos que expliquen en pantalla)
+    cuerpo.append(lineaInfo('pn-buzon', `${r.buzon} caso${r.buzon === 1 ? '' : 's'} del buzón del Pañol ${r.buzon === 1 ? 'espera' : 'esperan'} registro en el PC.`,
+      'Se registran en el PC, con «procesa el buzón del pañol» en Claude Code.', 'Cómo se registra el buzón del Pañol'));
   }
   if (pn.filtro === 'inventario') pnInventario(cuerpo, d, r);
   else pnListaFuera(cuerpo, pn.filtro === 'atrasadas' ? r.fuera.filter((p) => p.atrasado) : r.fuera, pn.filtro === 'atrasadas');

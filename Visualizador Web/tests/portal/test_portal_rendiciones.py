@@ -280,6 +280,8 @@ def test_rendiciones_menus_con_lista_propia_y_n_automatico(navegador, sitio):
     deudor.press_sequentially("luc")
     lista = pagina.locator("#rdComboLista")
     lista.wait_for()
+    # Dentro de <main>, no suelta en <body>: así queda en una región para el lector de pantalla (axe «region», 2026-12-17)
+    assert pagina.evaluate("() => !!document.getElementById('rdComboLista').closest('main')")
     assert lista.locator('[role="option"]').all_inner_texts() == ["Lucas Contreras"]
     deudor.press("Enter")
     assert deudor.input_value() == "Lucas Contreras" and not lista.is_visible()
@@ -380,8 +382,16 @@ def test_rendiciones_un_revisor_registra_el_pago_y_otro_usuario_no_ve_el_boton(n
     boton = pagina.locator("#rdEnvios .rd-pagar")
     boton.wait_for()
     assert boton.inner_text() == "Registrar pago"
-    boton.click()
+    # Con el teclado (revisión 2026-12-17): Enter abre, Esc cierra sin registrar y el foco vuelve al botón
+    boton.focus()
+    pagina.keyboard.press("Enter")
     dlg = pagina.locator("#dlgRdPago")
+    dlg.wait_for(state="visible")
+    assert pagina.locator("#dlgRdPago .info-i").count() == 1         # lo que pasa al pagar, en su ⓘ
+    pagina.keyboard.press("Escape")
+    dlg.wait_for(state="hidden")
+    assert pagina.evaluate("() => document.activeElement.classList.contains('rd-pagar')")
+    boton.click()
     dlg.wait_for(state="visible")
     assert "R-20261118-1000-NB" in pagina.locator("#rdPagoQue").inner_text()
     pagina.locator("#rdPagoFecha").fill("2026-12-09")
