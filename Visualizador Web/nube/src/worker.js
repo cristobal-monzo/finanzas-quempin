@@ -1,4 +1,4 @@
-// Portal QUEMPIN en Cloudflare (migración en paralelo, etapa 0).
+// Portal QUEMPIN en Cloudflare (migración en paralelo, etapa 1).
 // Plan: Documentación/Planes y análisis/2026-12-18-migracion-cloudflare-en-paralelo.md
 //
 // Cerrado por defecto: cada pedido debe traer el JWT de Cloudflare Access
@@ -6,11 +6,22 @@
 // audiencia POLICY_AUD. Sin esas variables, o con un JWT que no valida, responde 403
 // y no muestra nada. Así el Worker no queda abierto aunque Access se apague.
 //
-// Rutas (etapa 0):
-//   GET /        página de prueba con el correo que entró
-//   GET /salud   {"etapa": 0, "correo": ...}
+// Rutas (etapa 1):
+//   GET /        → 302 al Portal (/finanzas-quempin/portal/)
+//   GET /salud   {"etapa": 1, "correo": ...}
+//   GET /<ruta>  la misma ruta de GitHub Pages (ORIGEN), tal cual: el Portal, los
+//                tableros, el Formulador y la Calculadora quedan en un solo origen,
+//                como hoy en cristobal-monzo.github.io. A GitHub no le llegan las
+//                cookies ni el JWT de Access; las redirecciones de GitHub vuelven aquí.
 
-const ETAPA = 0;
+const ETAPA = 1;
+const ORIGEN = 'https://cristobal-monzo.github.io';
+const PORTAL = '/finanzas-quempin/portal/';
+// Lo único que se reenvía a GitHub del pedido del navegador.
+const CABECERAS_IDA = ['accept', 'accept-language', 'if-none-match', 'if-modified-since', 'range', 'user-agent'];
+// Lo que no vuelve de GitHub al navegador.
+const CABECERAS_FUERA = ['set-cookie', 'strict-transport-security', 'access-control-allow-origin', 'x-github-request-id',
+  'x-fastly-request-id', 'x-served-by', 'x-cache', 'x-cache-hits', 'x-timer', 'via', 'x-proxy-cache', 'age'];
 const CERTS_TTL_MS = 10 * 60 * 1000;
 let certsCache = null; // { equipo, hasta, llaves: Map<kid, CryptoKey> }
 
@@ -87,27 +98,43 @@ const CABECERAS = {
   'Referrer-Policy': 'same-origin',
 };
 
-function escapar(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
 function cerrado() {
   return new Response('Acceso cerrado.', {
     status: 403, headers: { ...CABECERAS, 'Content-Type': 'text/plain; charset=utf-8' },
   });
 }
 
-function paginaEtapa0(correo) {
-  return `<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Portal QUEMPIN · nube</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1rem;color:#222}
-code{background:#f2f2f2;padding:.1em .3em;border-radius:3px}</style></head>
-<body><h1>Portal QUEMPIN · nube</h1>
-<p>Etapa ${ETAPA}: el acceso está cerrado y funciona.</p>
-<p>Entraste como <code>${escapar(correo || '(sin correo)')}</code>.</p>
-</body></html>`;
+// Una redirección de GitHub (p. ej. /portal → /portal/) apunta a github.io: se vuelve
+// relativa para que el navegador siga en este sitio. Lo de otro sitio queda igual.
+export function ubicacionLocal(location) {
+  if (!location) return location;
+  try {
+    const u = new URL(location, ORIGEN);
+    if (u.origin === ORIGEN) return u.pathname + u.search + u.hash;
+  } catch {
+    /* se deja tal cual */
+  }
+  return location;
+}
+
+async function desdeGitHub(request, url) {
+  const ida = new Headers();
+  for (const nombre of CABECERAS_IDA) {
+    const v = request.headers.get(nombre);
+    if (v) ida.set(nombre, v);
+  }
+  const r = await fetch(ORIGEN + url.pathname + url.search, {
+    method: request.method, headers: ida, redirect: 'manual',
+  });
+  const vuelta = new Headers(r.headers);
+  for (const nombre of CABECERAS_FUERA) vuelta.delete(nombre);
+  for (const [k, v] of Object.entries(CABECERAS)) if (k !== 'Cache-Control') vuelta.set(k, v);
+  // Detrás de Access: que ningún caché compartido lo guarde.
+  vuelta.set('Cache-Control', 'private, no-cache');
+  if (vuelta.has('location')) vuelta.set('location', ubicacionLocal(vuelta.get('location')));
+  return new Response(request.method === 'HEAD' ? null : r.body, {
+    status: r.status, statusText: r.statusText, headers: vuelta,
+  });
 }
 
 export default {
@@ -127,11 +154,9 @@ export default {
       return Response.json({ etapa: ETAPA, correo: carga.email || null }, { headers: CABECERAS });
     }
     if (url.pathname === '/') {
-      return new Response(paginaEtapa0(carga.email), {
-        headers: { ...CABECERAS, 'Content-Type': 'text/html; charset=utf-8' },
-      });
+      return new Response(null, { status: 302, headers: { ...CABECERAS, Location: PORTAL } });
     }
-    return new Response('No existe.', { status: 404, headers: CABECERAS });
+    return desdeGitHub(request, url);
   },
 };
 
