@@ -367,25 +367,91 @@ def test_los_revisores_del_portal_son_los_que_el_procesador_acepta():
     assert tuple(registro["revisoresRendiciones"]) == documentos_cc.REVISORES_PAGO
 
 
-def test_rendiciones_un_revisor_registra_el_pago_y_otro_usuario_no_ve_el_boton(navegador, sitio, tmp_path):
+def test_rendiciones_un_revisor_paga_con_el_comprobante_y_otro_usuario_no_ve_la_seccion(navegador, sitio, tmp_path):
+    """Pagar rendiciones (2026-12-18, pedido del usuario): NB y CM eligen una rendición sin pagar, pegan o arrastran el
+    pantallazo de la transferencia y «Enviar» deja el pago-rendicion con el comprobante y el aviso por correo."""
+    import base64
+    import hashlib
     import subprocess
     import sys
 
-    # Quien no es revisor ve el registro, pero sin botón para pagar
+    accesos = _sobre("portal", {"administradores": ["CM"], "cuentas": {"nicolas@ejemplo.cl": "NB"}, "personas": {}, "por": "CM",
+                                "t": "2026-12-18T10:00:00-03:00"})
+    # Quien no es revisor ve el registro, pero no la sección para pagar
     pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
     pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": _rd_publicada()})
     _menu(pagina, "Rendiciones")
     pagina.locator("#rdEnvios li .sc-pill", has_text="Correo pendiente").wait_for()
-    assert pagina.locator("#rdEnvios .rd-pagar").count() == 0
+    assert pagina.locator("#rdPagarC").is_hidden() and pagina.locator("#rdEnvios .rd-pagar").count() == 0
     assert not errores
     pagina.context.close()
 
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="CM")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": _rd_publicada(), "publicado/accesos.json": accesos})
+    pagina.reload()          # los accesos (las cuentas de cada persona) se leen al abrir
+    pagina.wait_for_function("() => acc.leido && !!rc.dir")
+    _menu(pagina, "Rendiciones")
+    fila = pagina.locator("#rdPorPagar .rd-pp")
+    fila.wait_for()
+    assert "R-20261118-1000-NB" in fila.inner_text() and pagina.locator("#rdPgForm").is_hidden()
+    assert pagina.locator("#rdEnvios .rd-pagar").count() == 0          # pagar ya no está en el registro
+    fila.click()
+    pagina.locator("#rdPgForm").wait_for()
+    assert pagina.locator("#rdPgEnviar").is_disabled()               # falta el comprobante
+    assert "comprobante" in pagina.locator("#rdPgNota").inner_text()
+    pagina.wait_for_function("() => document.querySelector('#rdPgPara').value === 'nicolas@ejemplo.cl'")   # de los accesos
+    # Pegar el pantallazo (Ctrl V) con la sección a la vista
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+    pagina.evaluate("""b => {
+        const dt = new DataTransfer();
+        dt.items.add(new File([new Uint8Array(b)], 'image.png', { type: 'image/png' }));
+        document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }));
+    }""", list(png))
+    pagina.locator("#rdPgVer").wait_for()
+    pagina.locator("#rdPgFecha").fill("2026-12-18")
+    pagina.locator("#rdPgRef").fill("778899")
+    assert pagina.locator("#rdPgEnviar").is_enabled()
+    pagina.locator("#rdPgEnviar").click()
+    pagina.locator("#rdEnvios .sc-pill", has_text="Pago en camino").wait_for()
+    assert "Aviso por enviar a nicolas@ejemplo.cl" in pagina.locator("#rdEnvios li").first.inner_text()
+    assert pagina.locator("#rdPorPagar .rd-pp").count() == 0 and pagina.locator("#rdPgForm").is_hidden()
+    leido = pagina.evaluate(JS_LEER_BUZON)
+    [(nombre, texto_msg)] = list(leido["mensajes"].items())
+    msg = json.loads(texto_msg)
+    assert msg["tipo"] == "pago-rendicion" and msg["origen"]["usuario"] == "CM"
+    assert msg["pago"] == {"fecha": "2026-12-18", "referencia": "778899"} and msg["aviso"] == {"para": ["nicolas@ejemplo.cl"]}
+    assert msg["comprobante"] == {"nombre": "comprobante.png", "bytes": len(png), "sha256": hashlib.sha256(png).hexdigest()}
+    assert bytes(leido["adjuntos"][msg["id"] + "/comprobante.png"]) == png
+
+    # Lo atiende el procesador real: guarda el comprobante y el Portal lo ve «Pagada» con «Ver comprobante»
+    raiz = tmp_path / "Intercambio"
+    (raiz / "buzon" / "adjuntos" / msg["id"]).mkdir(parents=True)
+    (raiz / "publicado").mkdir()
+    (raiz / "buzon" / "adjuntos" / msg["id"] / "comprobante.png").write_bytes(png)
+    (raiz / "buzon" / nombre).write_text(texto_msg, encoding="utf-8")
+    (raiz / "publicado" / "rendiciones.json").write_text(json.dumps(_rd_publicada()), encoding="utf-8")
+    salida = subprocess.run([sys.executable, "-c", "import json, sys, documentos_cc, intercambio; from pathlib import Path; "
+                             "intercambio.asegurar_carpeta(Path(sys.argv[1])); print(json.dumps(documentos_cc.atender_pagos(Path(sys.argv[1]))))", str(raiz)],
+                            cwd=RAIZ / "Sistema Intercambio", capture_output=True, text=True, check=True).stdout
+    assert json.loads(salida) == {"aplicados": 1, "esperan": 0, "rechazados": 0}
+    publicado = json.loads((raiz / "publicado" / "rendiciones.json").read_text(encoding="utf-8"))
+    pago = publicado["datos"]["rendiciones"][0]["pago"]
+    assert pago["comprobante"] == "rendiciones/R-20261118-1000-NB/comprobante-pago.png" and pago["aviso"]["para"] == ["nicolas@ejemplo.cl"]
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": publicado})
+    _menu(pagina, "Rendiciones")
+    pagina.locator("#rdEnvios li .sc-pill", has_text="Pagada").wait_for()
+    assert pagina.locator("#rdEnvios .rd-ver-comp").count() == 1
+    assert pagina.locator("#rdEnvios .rd-pagar").inner_text() == "Anular pago"
+    assert not errores
+    pagina.context.close()
+
+
+def test_rendiciones_una_antigua_se_marca_pagada_sin_aviso(navegador, sitio):
     pagina, errores = _portal_con_datos(navegador, sitio, usuario="NB")
     pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": _rd_publicada()})
     _menu(pagina, "Rendiciones")
-    boton = pagina.locator("#rdEnvios .rd-pagar")
-    boton.wait_for()
-    assert boton.inner_text() == "Registrar pago"
+    pagina.locator("#rdPorPagar .rd-pp").click()
+    boton = pagina.locator("#rdPgSinAviso")
     # Con el teclado (revisión 2026-12-17): Enter abre, Esc cierra sin registrar y el foco vuelve al botón
     boton.focus()
     pagina.keyboard.press("Enter")
@@ -394,40 +460,20 @@ def test_rendiciones_un_revisor_registra_el_pago_y_otro_usuario_no_ve_el_boton(n
     assert pagina.locator("#dlgRdPago .info-i").count() == 1         # lo que pasa al pagar, en su ⓘ
     pagina.keyboard.press("Escape")
     dlg.wait_for(state="hidden")
-    assert pagina.evaluate("() => document.activeElement.classList.contains('rd-pagar')")
+    assert pagina.evaluate("() => document.activeElement.id === 'rdPgSinAviso'")
     boton.click()
     dlg.wait_for(state="visible")
     assert "R-20261118-1000-NB" in pagina.locator("#rdPagoQue").inner_text()
     pagina.locator("#rdPagoFecha").fill("2026-12-09")
     pagina.locator("#rdPagoRef").fill("Transferencia 555")
-    dlg.get_by_role("button", name="Registrar pago").click()
+    dlg.get_by_role("button", name="Marcar pagada").click()
     pagina.locator("#rdEnvios .sc-pill", has_text="Pago en camino").wait_for()
     assert "Pagada el 09-12-2026" in pagina.locator("#rdEnvios li").first.inner_text()
-    assert pagina.locator("#rdEnvios .rd-pagar").count() == 0          # mientras llega, no se puede apretar otra vez
-    leido = pagina.evaluate(JS_LEER_BUZON)
-    [(nombre, texto_msg)] = list(leido["mensajes"].items())
-    assert "_portal_pago-rendicion_" in nombre
+    assert "Aviso" not in pagina.locator("#rdEnvios li").first.inner_text()
+    [texto_msg] = pagina.evaluate(JS_LEER_BUZON)["mensajes"].values()
     msg = json.loads(texto_msg)
-    assert msg["tipo"] == "pago-rendicion" and msg["destino"] == "centro-costos" and msg["origen"]["usuario"] == "NB"
-    assert msg["rendicion"]["id"] == "a1b2c3d4e5f6a7b8" and msg["pago"] == {"fecha": "2026-12-09", "referencia": "Transferencia 555"}
-
-    # Lo atiende el procesador real y el Portal lo ve «Pagada»
-    raiz = tmp_path / "Intercambio"
-    (raiz / "buzon").mkdir(parents=True)
-    (raiz / "publicado").mkdir()
-    (raiz / "buzon" / nombre).write_text(texto_msg, encoding="utf-8")
-    (raiz / "publicado" / "rendiciones.json").write_text(json.dumps(_rd_publicada()), encoding="utf-8")
-    salida = subprocess.run([sys.executable, "-c", "import json, sys, documentos_cc, intercambio; from pathlib import Path; "
-                             "intercambio.asegurar_carpeta(Path(sys.argv[1])); print(json.dumps(documentos_cc.atender_pagos(Path(sys.argv[1]))))", str(raiz)],
-                            cwd=RAIZ / "Sistema Intercambio", capture_output=True, text=True, check=True).stdout
-    assert json.loads(salida) == {"aplicados": 1, "esperan": 0, "rechazados": 0}
-    publicado = json.loads((raiz / "publicado" / "rendiciones.json").read_text(encoding="utf-8"))
-    assert publicado["datos"]["rendiciones"][0]["pago"]["referencia"] == "Transferencia 555"
-    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/rendiciones.json": publicado})
-    _menu(pagina, "Rendiciones")
-    pagina.locator("#rdEnvios li .sc-pill", has_text="Pagada").wait_for()
-    assert pagina.locator("#rdEnvios .sc-pill", has_text="Pago en camino").count() == 0
-    assert pagina.locator("#rdEnvios .rd-pagar").inner_text() == "Anular pago"
+    assert msg["pago"] == {"fecha": "2026-12-09", "referencia": "Transferencia 555"}
+    assert "aviso" not in msg and "comprobante" not in msg
     assert not errores
     pagina.context.close()
 

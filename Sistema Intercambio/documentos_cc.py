@@ -353,22 +353,27 @@ def publicar_rendicion(raiz: Path, mensaje: dict, carpeta: str, guardados: list[
 TIPO_PAGO = "pago-rendicion"
 # Quién puede registrar (o anular) un pago: los usuarios del Portal que revisan las rendiciones. La misma lista está en
 # «revisoresRendiciones» del registro del Portal (la compara tests/portal/test_portal_rendiciones.py). Gonzalo Carroza
-# recibe las rendiciones pero aún no tiene usuario en el Portal.
-REVISORES_PAGO = ("NB",)
+# recibe las rendiciones pero aún no tiene usuario en el Portal. CM desde el 2026-12-18 (pedido del usuario).
+REVISORES_PAGO = ("NB", "CM")
 
 
 def atender_pagos(raiz: Path, ahora: datetime | None = None) -> dict:
     """Atiende los pago-rendicion del buzón: anota 'pago' en esa rendición de rendiciones.json (o lo quita con 'anula').
     Solo vale de un revisor (REVISORES_PAGO). Si la rendición aún no está publicada, el mensaje espera hasta DIAS_ESPERA
-    días (el documento-cc puede ir atrasado). Pagar dos veces la misma rendición no cambia nada. Devuelve
-    {'aplicados', 'esperan', 'rechazados'}."""
+    días (el documento-cc puede ir atrasado). Pagar dos veces la misma rendición no cambia nada.
+    Desde el 2026-12-18 («Pagar rendiciones» del Portal): con 'comprobante', el mensaje espera hasta que el pantallazo
+    llegue completo a buzon/adjuntos/<id>/ y queda copiado en publicado/rendiciones/<N°>/; con 'aviso', el pago lleva
+    'aviso.para' y correo_rendiciones.py envía el correo. Devuelve {'aplicados', 'esperan', 'rechazados'}."""
     ahora = ahora or datetime.now(timezone.utc)
     raiz = Path(raiz)
     mensajes, _ = intercambio.leer_buzon(raiz, destino=DESTINO, tipo=TIPO_PAGO)
     r = {"aplicados": 0, "esperan": 0, "rechazados": 0}
     for m in mensajes:
+        adjuntos = raiz / intercambio.CARPETA_BUZON / CARPETA_ADJUNTOS / str(m.get("id") or "_")
+
         def cerrar(estado: str, motivo: str):
             intercambio.archivar(raiz, m, estado, [motivo])
+            shutil.rmtree(adjuntos, ignore_errors=True)
             r["rechazados" if estado == "rechazado" else "aplicados"] += 1
 
         errores = esquemas.validar_mensaje(m)
@@ -385,13 +390,23 @@ def atender_pagos(raiz: Path, ahora: datetime | None = None) -> dict:
         previo = intercambio.leer_publicacion(raiz, PUBLICACION_RENDICIONES)
         lista = list(((previo or {}).get("datos") or {}).get("rendiciones") or [])
         entrada = next((x for x in lista if x.get("id") == m["rendicion"]["id"]), None)
+        enviado = _enviado(m)
+        vencido = enviado is not None and ahora - enviado > timedelta(days=DIAS_ESPERA)
         if entrada is None:
-            enviado = _enviado(m)
-            if enviado is not None and ahora - enviado > timedelta(days=DIAS_ESPERA):
+            if vencido:
                 cerrar("rechazado", f"después de {DIAS_ESPERA} días la rendición no está en el registro")
             else:
                 r["esperan"] += 1
             continue
+        comprobante = None if m.get("anula") else m.get("comprobante")
+        if comprobante:
+            faltan = _faltantes(adjuntos, [comprobante])
+            if faltan:
+                if vencido:
+                    cerrar("rechazado", f"después de {DIAS_ESPERA} días no llegó el comprobante: " + ", ".join(faltan))
+                else:
+                    r["esperan"] += 1
+                continue
         if m.get("anula"):
             if "pago" not in entrada:
                 cerrar("sin-cambios", "la rendición no tenía pago registrado")
@@ -405,6 +420,14 @@ def atender_pagos(raiz: Path, ahora: datetime | None = None) -> dict:
             pago = {"fecha": m["pago"]["fecha"], "usuario": origen["usuario"], "registrado": origen.get("enviado") or intercambio.ahora_iso()}
             if m["pago"].get("referencia", "").strip():
                 pago["referencia"] = m["pago"]["referencia"].strip()
+            try:
+                if comprobante:
+                    pago["comprobante"] = guardar_comprobante(raiz, entrada, adjuntos, comprobante)
+            except OSError:
+                r["esperan"] += 1       # no se pudo copiar: se vuelve a intentar en la próxima vuelta
+                continue
+            if (m.get("aviso") or {}).get("para"):
+                pago["aviso"] = {"para": [str(x).strip() for x in m["aviso"]["para"] if str(x).strip()]}
             entrada["pago"] = pago
             detalle = f"pagada el {pago['fecha']}"
         try:
@@ -414,6 +437,17 @@ def atender_pagos(raiz: Path, ahora: datetime | None = None) -> dict:
             continue
         cerrar("aplicado", detalle)
     return r
+
+
+def guardar_comprobante(raiz: Path, entrada: dict, adjuntos: Path, comprobante: dict) -> str:
+    """Deja el pantallazo de la transferencia en publicado/rendiciones/<N°>/comprobante-pago<ext> (2026-12-18): va
+    adjunto en el correo que avisa el pago y el Portal lo abre desde el registro. Devuelve la ruta relativa a publicado/."""
+    carpeta = raiz / intercambio.CARPETA_PUBLICADO / CARPETA_PDF_RENDICIONES / _nombre_rendicion(entrada)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ext = Path(comprobante["nombre"]).suffix.lower().replace(".jpeg", ".jpg")
+    destino = _libre(carpeta, f"comprobante-pago{ext}")
+    _copiar(adjuntos / comprobante["nombre"], destino, comprobante["sha256"])
+    return f"{CARPETA_PDF_RENDICIONES}/{carpeta.name}/{destino.name}"
 
 
 def _limpiar_huerfanos(raiz: Path, ahora: datetime) -> None:

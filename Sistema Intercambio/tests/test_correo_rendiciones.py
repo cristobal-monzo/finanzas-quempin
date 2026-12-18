@@ -136,3 +136,48 @@ def test_el_nombre_del_pdf_se_entiende():
     assert cr.nombre_adjunto(_ren(numero="RG/45: caja", periodo="Diciembre 2026")) == "Rendición NB Diciembre 2026 RG45caja.pdf"
     assert cr.nombre_adjunto(_ren(deudor="Ana: <Pérez>", periodo="Enero 2027")) == "Rendición AP Enero 2027 1118-1000.pdf"
     assert cr.iniciales("Álvaro María de la Fuente") == "AMF" and cr.iniciales("") == ""
+
+
+# ── El aviso de pago (2026-12-18): a quien rindió y a los destinatarios, con el comprobante adjunto ─────────────────
+
+def _pagada(**aviso):
+    pago = {"fecha": "2026-12-18", "referencia": "778899", "usuario": "CM", "registrado": "2026-12-18T15:00:00-03:00",
+            "comprobante": "rendiciones/R-20261118-1000-NB/comprobante-pago.png"}
+    if aviso is not None:
+        pago["aviso"] = aviso or {"para": ["nicolas@ejemplo.cl"]}
+    return _ren(correo={"fecha": "2026-11-18T10:30:00-03:00", "para": ["a@ejemplo.cl"], "estado": "enviado"}, pago=pago)
+
+
+def test_el_aviso_de_pago_sale_una_vez_con_el_comprobante(tmp_path):
+    raiz = _raiz(tmp_path, [_pagada()])
+    (raiz / "publicado" / "rendiciones" / "R-20261118-1000-NB").mkdir()
+    (raiz / "publicado" / "rendiciones" / "R-20261118-1000-NB" / "comprobante-pago.png").write_bytes(b"\x89PNG")
+    (tmp_path / "dest.json").write_text(json.dumps({"para": ["a@ejemplo.cl", "Nicolas@ejemplo.cl"]}), encoding="utf-8")
+    enviados = []
+    remitente = lambda para, asunto, cuerpo, adjuntos: enviados.append((para, asunto, cuerpo, [a.name for a in adjuntos])) or "enviado"
+    kw = dict(remitente=remitente, ahora=datetime(2026, 12, 18, 15, 5, tzinfo=CHILE), ruta_registro=tmp_path / "reg.json",
+              ruta_destinatarios=tmp_path / "dest.json")
+    r = cr.ejecutar(raiz, **kw)
+    assert r["pagos"] == ["R-20261118-1000-NB"] and r["enviados"] == [] and not r["errores"]
+    [(para, asunto, cuerpo, adjuntos)] = enviados
+    assert para == ["nicolas@ejemplo.cl", "a@ejemplo.cl"]              # quien rindió primero, sin repetir
+    assert asunto == "Rendición pagada R-20261118-1000-NB · Nicolás Becker · $ 73.280"
+    assert "18-12-2026" in cuerpo and "778899" in cuerpo and "comprobante" in cuerpo
+    assert adjuntos == ["Comprobante de pago NB 1118-1000.png"]
+    [ren] = intercambio.leer_publicacion(raiz, "rendiciones")["datos"]["rendiciones"]
+    assert ren["pago"]["aviso"]["estado"] == "enviado" and ren["pago"]["aviso"]["enviadoA"] == para
+    assert cr.ejecutar(raiz, **kw)["pagos"] == [] and len(enviados) == 1
+
+
+def test_sin_aviso_o_sin_comprobante_no_sale_el_correo_de_pago(tmp_path):
+    ren = _pagada()
+    del ren["pago"]["aviso"]                    # una rendición antigua marcada pagada: sin correo
+    raiz = _raiz(tmp_path, [ren])
+    (tmp_path / "dest.json").write_text(json.dumps({"para": ["a@ejemplo.cl"]}), encoding="utf-8")
+    enviados = []
+    kw = dict(remitente=lambda *a: enviados.append(a) or "enviado", ahora=datetime(2026, 12, 18, 15, 5, tzinfo=CHILE),
+              ruta_registro=tmp_path / "reg.json", ruta_destinatarios=tmp_path / "dest.json")
+    assert cr.ejecutar(raiz, **kw)["pagos"] == [] and not enviados
+    raiz2 = _raiz(tmp_path / "b", [_pagada()])      # pide aviso pero el comprobante no está
+    r = cr.ejecutar(raiz2, **kw)
+    assert r["pagos"] == [] and "comprobante" in r["errores"][0] and not enviados

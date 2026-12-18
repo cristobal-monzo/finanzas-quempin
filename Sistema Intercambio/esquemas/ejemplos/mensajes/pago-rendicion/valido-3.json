@@ -1,0 +1,27 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "id": "p3p3p3p3p3p3p3p3p3p3p3p3",
+  "tipo": "pago-rendicion",
+  "destino": "centro-costos",
+  "origen": {
+    "herramienta": "portal",
+    "usuario": "CM",
+    "enviado": "2026-12-18T15:00:00-03:00"
+  },
+  "rendicion": {
+    "id": "a1b2c3d4e5f6a7b8",
+    "numero": "R-20261118-1000-NB"
+  },
+  "pago": {
+    "fecha": "2026-12-18",
+    "referencia": "Transferencia 778899"
+  },
+  "comprobante": {
+    "nombre": "comprobante.png",
+    "bytes": 2048,
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "aviso": {
+    "para": ["persona@ejemplo.cl"]
+  }
+}

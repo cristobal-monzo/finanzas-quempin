@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "pago-rendicion (Portal → procesador)",
-  "description": "Desde el 2026-12-09 (pedido del usuario): un revisor (hoy NB) registró en el Portal («Registro de rendiciones» → «Registrar pago») que una rendición ya se pagó, o anuló ese registro. El procesador (documentos_cc.atender_pagos) lo anota en 'pago' de esa rendición en rendiciones.json; desde entonces la rendición no se puede editar. 'rendicion.id' es el de la publicación rendiciones; si aún no está publicada, el mensaje espera hasta 7 días. Solo vale si origen.usuario es un revisor (documentos_cc.REVISORES_PAGO, igual que 'revisoresRendiciones' del registro del Portal). Con 'anula' true se quita el pago (para corregir un error de registro) y 'pago' no viene.",
+  "description": "Desde el 2026-12-09 (pedido del usuario): un revisor (hoy NB) registró en el Portal («Registro de rendiciones» → «Registrar pago») que una rendición ya se pagó, o anuló ese registro. El procesador (documentos_cc.atender_pagos) lo anota en 'pago' de esa rendición en rendiciones.json; desde entonces la rendición no se puede editar. 'rendicion.id' es el de la publicación rendiciones; si aún no está publicada, el mensaje espera hasta 7 días. Solo vale si origen.usuario es un revisor (documentos_cc.REVISORES_PAGO, igual que 'revisoresRendiciones' del registro del Portal). Con 'anula' true se quita el pago (para corregir un error de registro) y 'pago' no viene. Desde el 2026-12-18 (pedido del usuario, «Pagar rendiciones» del Portal): 'comprobante' es el pantallazo de la transferencia, que viaja en buzon/adjuntos/<id>/ como los documentos de documento-cc (el mensaje espera hasta que llegue igual, con su tamaño y sha256); 'aviso' pide el correo automático que avisa el pago a quien rindió, con el comprobante adjunto (correo_rendiciones.py). Una rendición antigua se marca pagada sin 'aviso' ni 'comprobante'.",
   "destino": "centro-costos",
   "type": "object",
   "properties": {
@@ -23,7 +23,27 @@
       "required": ["fecha"],
       "additionalProperties": false
     },
-    "anula": { "type": "boolean", "description": "true: quitar el pago ya registrado" }
+    "anula": { "type": "boolean", "description": "true: quitar el pago ya registrado" },
+    "comprobante": {
+      "type": "object",
+      "description": "El pantallazo del comprobante de transferencia, en buzon/adjuntos/<id>/<nombre>",
+      "properties": {
+        "nombre": { "type": "string", "pattern": "^[^/\\\\]+\\.(png|jpg|jpeg|pdf)$" },
+        "bytes": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "required": ["nombre", "bytes", "sha256"],
+      "additionalProperties": false
+    },
+    "aviso": {
+      "type": "object",
+      "description": "Avisar el pago por correo: a quién (quien rindió). Los destinatarios de las rendiciones van siempre además",
+      "properties": {
+        "para": { "type": "array", "items": { "type": "string", "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$" }, "minItems": 1 }
+      },
+      "required": ["para"],
+      "additionalProperties": false
+    }
   },
   "required": ["rendicion"]
 }

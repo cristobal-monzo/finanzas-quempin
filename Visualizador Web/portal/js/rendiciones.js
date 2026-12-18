@@ -42,7 +42,9 @@ const RD_NOMBRE_MES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'J
 const rd = {
   cab: null, docs: [], recuperado: null, carpetas: null, envios: [], leyendoCarpeta: null, leidoCarpeta: 0,
   cola: Promise.resolve(), ocr: null, progreso: null, enviando: false, haciendoPdf: false, confirmarEnvio: false,
-  confirmarNueva: 0, abierto: null, avisoIA: false, db: null, logo: undefined, permiso: '', pagosPend: {}, pagando: null
+  confirmarNueva: 0, abierto: null, avisoIA: false, db: null, logo: undefined, permiso: '', pagosPend: {}, pagando: null,
+  // Pagar rendiciones (2026-12-18): la elegida, el comprobante (File), el correo de aviso y si se está enviando
+  pg: { sel: '', archivo: null, url: '', para: '', paraDe: '', enviando: false }
 };
 // Punto de miles fijo, como numeros.js: no depende del idioma del navegador.
 const rdMiles = (n) => String(Math.round(Math.abs(+n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -826,7 +828,9 @@ function rdRegistro(publicadas, mensajes) {
       reemplaza: r.reemplaza && texto(r.reemplaza.id) ? { id: texto(r.reemplaza.id), numero: texto(r.reemplaza.numero) } : null,
       reemplazada: r.reemplazada && texto(r.reemplazada.id) ? { id: texto(r.reemplazada.id), numero: texto(r.reemplazada.numero) } : null,
       pagoPublicado: !!(r.pago && texto(r.pago.fecha)),
-      pago: r.pago && texto(r.pago.fecha) ? { fecha: texto(r.pago.fecha), referencia: texto(r.pago.referencia), usuario: texto(r.pago.usuario) } : null,
+      pago: r.pago && texto(r.pago.fecha) ? { fecha: texto(r.pago.fecha), referencia: texto(r.pago.referencia), usuario: texto(r.pago.usuario),
+        comprobante: /^rendiciones\/[^/]+\/[^/]+$/.test(texto(r.pago.comprobante)) ? texto(r.pago.comprobante) : '',
+        aviso: r.pago.aviso && Array.isArray(r.pago.aviso.para) ? { para: r.pago.aviso.para.map(texto), fecha: texto(r.pago.aviso.fecha) } : null } : null,
       estado: r.correo && texto(r.correo.fecha) ? 'correo' : g && g.estado === 'camino' ? 'camino' : 'aplicado'
     };
   });
@@ -842,7 +846,7 @@ function rdAplicarPagosPendientes(lista) {
     const e = lista.find((x) => x.id === id);
     if (!e || (p.anula ? !e.pagoPublicado : e.pagoPublicado)) { delete rd.pagosPend[id]; return; }
     e.pagoEnCamino = true;
-    if (!p.anula) e.pago = { fecha: p.fecha, referencia: p.referencia, usuario: p.usuario };
+    if (!p.anula) e.pago = { fecha: p.fecha, referencia: p.referencia, usuario: p.usuario, comprobante: '', aviso: p.aviso || null };
     else e.pagoAnulaEnCamino = true;
   });
 }
@@ -1626,6 +1630,7 @@ function rdPintarResumen() {
 function rdPintarEnvios() {
   const ul = $('#rdEnvios');
   ul.textContent = '';
+  if (!rd.envios.length) rdPintarPagar();
   if (!rc.dir) { ul.append(crear('li', 'sc-env-det', 'Se ven con la carpeta del equipo conectada.')); return; }
   if (!rd.envios.length) { ul.append(crear('li', 'sc-env-det', rd.leyendoCarpeta ? 'Leyendo…' : 'Todavía no hay rendiciones en el registro.')); return; }
   const NIVEL = { camino: ['warn', 'En camino'], aplicado: ['warn', 'Correo pendiente'], correo: ['ok', 'Correo enviado'], rechazado: ['bad', 'No se pudo'] };
@@ -1658,6 +1663,7 @@ function rdPintarEnvios() {
     if (e.pago) {
       const fp = rdFechaCL(e.pago.fecha.slice(0, 10)) || e.pago.fecha;
       li.append(crear('span', 'sc-env-det', ['Pagada el ' + fp, e.pago.referencia, e.pago.usuario && 'registrada por ' + e.pago.usuario].filter(Boolean).join(' · ')));
+      if (e.pago.aviso) li.append(crear('span', 'sc-env-det', (e.pago.aviso.fecha ? 'Aviso enviado a ' : 'Aviso por enviar a ') + e.pago.aviso.para.join(', ')));
     }
     if (e.reemplazada) li.append(crear('span', 'sc-env-det', 'Reemplazada por ' + (e.reemplazada.numero || 'una versión corregida')));
     if (e.reemplaza) li.append(crear('span', 'sc-env-det', 'Corrige a ' + (e.reemplaza.numero || 'una rendición anterior')));
@@ -1668,6 +1674,12 @@ function rdPintarEnvios() {
       b.addEventListener('click', () => rdAbrirPdfRegistro(e.pdf, b));
       acc.append(b);
     }
+    if (e.pago && e.pago.comprobante) {
+      const b = crear('button', 'cx-enlace rd-ver-comp', 'Ver comprobante');
+      b.type = 'button';
+      b.addEventListener('click', () => rdAbrirPdfRegistro(e.pago.comprobante, b));
+      acc.append(b);
+    }
     // Editar: mientras no esté pagada ni reemplazada, y con las copias de sus documentos (las anteriores a las copias las
     // completa el procesador)
     if (rdPuedeEditar(e)) {
@@ -1676,17 +1688,19 @@ function rdPintarEnvios() {
       b.addEventListener('click', () => rdEditar(e, b));
       acc.append(b);
     }
-    // Pagar y anular el pago: solo un revisor y solo con una vía para escribir (carpeta o SharePoint)
-    if (rdEsRevisor() && e.publicada && rdModo() && !e.pagoEnCamino && !e.reemplazada) {
-      const b = crear('button', 'cx-enlace rd-pagar', e.pago ? 'Anular pago' : 'Registrar pago');
+    // Anular el pago: solo un revisor y solo con una vía para escribir (carpeta o SharePoint). Pagar se hace en «Pagar
+    // rendiciones» (2026-12-18)
+    if (rdEsRevisor() && e.publicada && rdModo() && e.pago && !e.pagoEnCamino && !e.reemplazada) {
+      const b = crear('button', 'cx-enlace rd-pagar', 'Anular pago');
       b.type = 'button';
-      b.addEventListener('click', () => (e.pago ? rdAnularPago(e) : rdAbrirPago(e)));
+      b.addEventListener('click', () => rdAnularPago(e));
       acc.append(b);
     }
     if (acc.childElementCount) li.append(acc);
     if (e.estado === 'rechazado' && e.detalle.length) li.append(crear('span', 'sc-env-det mal', e.detalle[0]));
     ul.append(li);
   });
+  rdPintarPagar();
 }
 
 // ---- Editar una rendición que aún no se paga (2026-12-09, pedido del usuario): se abre con sus documentos y datos, se corrige
@@ -1797,25 +1811,179 @@ async function rdEnviarPago(e, cuerpo) {
       msg.pago = { fecha: cuerpo.pago.fecha };
       if (cuerpo.pago.referencia) msg.pago.referencia = cuerpo.pago.referencia;
     }
+    if (cuerpo.comprobante) {      // primero el adjunto, al final el mensaje (el procesador espera lo que OneDrive aún no baja)
+      const datos = cuerpo.comprobante.datos;
+      await esc.adjunto(id, cuerpo.comprobante.nombre, datos);
+      msg.comprobante = { nombre: cuerpo.comprobante.nombre, bytes: datos.byteLength, sha256: await scSha(datos) };
+    }
+    if (cuerpo.aviso) msg.aviso = { para: cuerpo.aviso.slice() };
     await esc.mensaje(enviado.slice(0, 19).replace(/[-:]/g, '').replace('T', '-') + '_portal_pago-rendicion_' + id + '.json', JSON.stringify(msg, null, 1));
-    rd.pagosPend[e.id] = cuerpo.anula ? { anula: true } : { fecha: cuerpo.pago.fecha, referencia: cuerpo.pago.referencia || '', usuario: estado.usuario };
+    rd.pagosPend[e.id] = cuerpo.anula ? { anula: true } : { fecha: cuerpo.pago.fecha, referencia: cuerpo.pago.referencia || '', usuario: estado.usuario,
+      aviso: cuerpo.aviso ? { para: cuerpo.aviso.slice(), fecha: '' } : null };
     rdAplicarPagosPendientes(rd.envios);
-    avisar(cuerpo.anula ? 'Anulación enviada: el registro la aplica en unos minutos.' : 'Pago registrado: el registro lo aplica en unos minutos.');
+    if (!cuerpo.anula && rd.pg.sel === e.id) rdPgLimpiar();
+    avisar(cuerpo.anula ? 'Anulación enviada: el registro la aplica en unos minutos.'
+      : cuerpo.aviso ? 'Pago enviado: queda en el registro y el correo a ' + cuerpo.aviso.join(', ') + ' sale en unos minutos.'
+        : 'Pago registrado sin aviso: el registro lo aplica en unos minutos.');
+    return true;
   } catch (err) {
     console.error(err);
     avisar('No se pudo ' + (cuerpo.anula ? 'anular' : 'registrar') + ' el pago: ' +
       (modo === 'sharepoint' ? 'revisa la conexión y el permiso de Microsoft.' : 'revisa que OneDrive esté funcionando y la carpeta del equipo conectada.'));
+    return false;
   } finally {
     rdPintarEnvios();
   }
 }
 
-// El PDF de una rendición del registro (publicado/rendiciones/<N°>.pdf), el mismo que fue adjunto en el correo
+// ---- Pagar rendiciones (2026-12-18, pedido del usuario): solo los revisores. Se elige una rendición sin pagar, se
+//      arrastra o pega el pantallazo de la transferencia y «Enviar» manda el pago-rendicion con el comprobante y el aviso;
+//      el procesador lo anota y correo_rendiciones.py avisa a quien rindió. Las antiguas: «Marcar pagada sin aviso».
+const RD_CORREO = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+function rdPorPagar() {
+  return rd.envios.filter((e) => e.publicada && !e.pago && !e.pagoEnCamino && !e.reemplazada);
+}
+// El correo de quien rindió: la persona del registro con ese nombre (si el nombre no es de nadie del registro, quien la
+// envió desde el Portal) y su cuenta en los accesos del equipo. Vacío si no se sabe: se escribe a mano.
+function rdCorreoDe(e) {
+  const cuentas = acc.datos && acc.datos.cuentas ? acc.datos.cuentas : {};
+  const nom = norm(e.deudor).replace(/\s+/g, ' ').trim();
+  let ini = Object.keys(RD_NOMBRES).find((i) => norm(RD_NOMBRES[i]).replace(/\s+/g, ' ').trim() === nom);
+  if (!ini) ini = e.usuario;
+  if (!ini) return '';
+  return Object.keys(cuentas).find((c) => cuentas[c] === ini) || '';
+}
+function rdHoyISO() {
+  const hoy = new Date();
+  return hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+}
+function rdPgLimpiar() {
+  if (rd.pg.url) URL.revokeObjectURL(rd.pg.url);
+  rd.pg = { sel: '', archivo: null, url: '', para: '', paraDe: '', enviando: false };
+  $('#rdPgRef').value = '';
+}
+function rdPintarPagar() {
+  const caja = $('#rdPagarC');
+  const ver = rdEsRevisor() && !!rdModo();
+  caja.hidden = !ver;
+  if (!ver) return;
+  const lista = rdPorPagar();
+  if (rd.pg.sel && !lista.some((e) => e.id === rd.pg.sel)) rdPgLimpiar();
+  const cont = $('#rdPorPagar');
+  cont.textContent = '';
+  if (!lista.length) cont.append(crear('p', 'rd-nota', rd.leyendoCarpeta ? 'Leyendo…' : 'No hay rendiciones por pagar.'));
+  lista.forEach((e) => {
+    const l = crear('label', 'rd-pp');
+    const r = crear('input');
+    r.type = 'radio';
+    r.name = 'rdPorPagar';
+    r.value = e.id;
+    r.checked = rd.pg.sel === e.id;
+    r.addEventListener('change', () => rdPgElegir(e));
+    const f = e.enviado ? new Date(e.enviado) : null;
+    l.append(r, crear('span', 'rd-pp-nom', e.deudor || 'Sin nombre'), crear('span', 'rd-pp-monto', rdPesos(e.total)),
+      crear('span', 'rd-pp-det', [e.numero, f && !isNaN(f) ? 'enviada el ' + f.toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' }) : ''].filter(Boolean).join(' · ')));
+    cont.append(l);
+  });
+  $('#rdPgForm').hidden = !rd.pg.sel;
+  if (rd.pg.sel) rdPgPintarForm();
+}
+function rdPgElegir(e) {
+  if (rd.pg.sel !== e.id) {
+    rd.pg.sel = e.id;
+    const correo = rdCorreoDe(e);
+    // El correo propuesto cambia con la rendición, salvo que se haya escrito otro a mano
+    if (!rd.pg.para || rd.pg.para === rd.pg.paraDe) rd.pg.para = correo;
+    rd.pg.paraDe = correo;
+    $('#rdPgPara').value = rd.pg.para;
+    if (!$('#rdPgFecha').value) $('#rdPgFecha').value = rdHoyISO();
+  }
+  $('#rdPgForm').hidden = false;
+  rdPgPintarForm();
+}
+function rdPgFalta() {
+  const f = [];
+  if (!rd.pg.archivo) f.push('el comprobante');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test($('#rdPgFecha').value)) f.push('la fecha');
+  if (!RD_CORREO.test(rd.pg.para.trim())) f.push('el correo de quien rindió');
+  return f;
+}
+function rdPgPintarForm() {
+  const tiene = !!rd.pg.archivo;
+  $('#rdPgZona').hidden = tiene;
+  $('#rdPgVer').hidden = !tiene;
+  if (tiene) {
+    const img = $('#rdPgImg');
+    img.hidden = !/^image\//.test(rd.pg.archivo.type);
+    if (!img.hidden && img.src !== rd.pg.url) img.src = rd.pg.url;
+    $('#rdPgNom').textContent = rd.pg.archivo.name + ' · ' + Math.max(1, Math.round(rd.pg.archivo.size / 1024)) + ' KB';
+  }
+  const falta = rdPgFalta();
+  const b = $('#rdPgEnviar');
+  b.disabled = !!falta.length || rd.pg.enviando;
+  b.classList.toggle('ocupado', rd.pg.enviando);
+  b.textContent = rd.pg.enviando ? 'Enviando…' : 'Enviar';
+  const e = rd.envios.find((x) => x.id === rd.pg.sel);
+  $('#rdPgNota').textContent = falta.length ? 'Falta ' + falta.join(', ').replace(/, ([^,]*)$/, ' y $1') + '.'
+    : 'Se registra el pago de ' + (e ? rdPesos(e.total) : 'la rendición') + ' y sale un correo a ' + rd.pg.para.trim() + ' con el comprobante.';
+}
+// El comprobante: PNG, JPG o PDF tal cual; otra imagen (WebP, GIF…) se pasa a PNG
+async function rdPgComprobante(lista) {
+  const f = Array.from(lista || []).find((x) => /^image\//.test(x.type) || /\.pdf$/i.test(x.name) || x.type === 'application/pdf');
+  if (!f) { if (lista && lista.length) avisar('El comprobante debe ser una imagen (pantallazo) o un PDF.'); return; }
+  if (!rd.pg.sel) { avisar('Elige primero la rendición que pagaste.'); return; }
+  let archivo = f;
+  const esPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+  if (!esPdf && !/^image\/(png|jpeg)$/.test(f.type)) {
+    try {
+      const bmp = await createImageBitmap(f);
+      const c = document.createElement('canvas');
+      c.width = bmp.width;
+      c.height = bmp.height;
+      c.getContext('2d').drawImage(bmp, 0, 0);
+      archivo = new File([await new Promise((ok) => c.toBlob(ok, 'image/png'))], 'comprobante.png', { type: 'image/png' });
+    } catch (err) { avisar('No se pudo leer esa imagen. Prueba con un pantallazo PNG o JPG.'); return; }
+  }
+  if (rd.pg.url) URL.revokeObjectURL(rd.pg.url);
+  rd.pg.archivo = archivo;
+  rd.pg.url = URL.createObjectURL(archivo);
+  rdPgPintarForm();
+}
+function rdPgQuitar() {
+  if (rd.pg.url) URL.revokeObjectURL(rd.pg.url);
+  rd.pg.archivo = null;
+  rd.pg.url = '';
+  rdPgPintarForm();
+  $('#rdPgArchivo').focus();
+}
+async function rdPgEnviar() {
+  if (rdNoSe() || !rdEsRevisor() || rd.pg.enviando) return;
+  const e = rd.envios.find((x) => x.id === rd.pg.sel);
+  if (!e || rdPgFalta().length) { rdPgPintarForm(); return; }
+  const a = rd.pg.archivo;
+  const ext = a.type === 'application/pdf' || /\.pdf$/i.test(a.name) ? '.pdf' : a.type === 'image/jpeg' ? '.jpg' : '.png';
+  rd.pg.enviando = true;
+  rdPgPintarForm();
+  try {
+    await rdEnviarPago(e, { pago: { fecha: $('#rdPgFecha').value, referencia: $('#rdPgRef').value.trim() },
+      comprobante: { nombre: 'comprobante' + ext, datos: await a.arrayBuffer() }, aviso: [rd.pg.para.trim()] });
+  } finally {
+    rd.pg.enviando = false;
+    rdPintarPagar();
+  }
+}
+function rdPgSinAviso() {
+  const e = rd.envios.find((x) => x.id === rd.pg.sel);
+  if (e) rdAbrirPago(e);
+}
+
+// El PDF de una rendición del registro (publicado/rendiciones/<N°>.pdf), el mismo que fue adjunto en el correo; también
+// el comprobante de su pago (publicado/rendiciones/<N°>/comprobante-pago.png)
 async function rdAbrirPdfRegistro(ruta, boton) {
   const ventana = window.open('', '_blank');
   try {
     if (mv.activo && rdModo() === 'sharepoint') {      // en el celular el resumen no lleva los PDF
-      const url = URL.createObjectURL(new Blob([await gxBajarRuta('publicado/' + ruta)], { type: 'application/pdf' }));
+      const url = URL.createObjectURL(new Blob([await gxBajarRuta('publicado/' + ruta)], { type: /\.png$/i.test(ruta) ? 'image/png' : /\.jpe?g$/i.test(ruta) ? 'image/jpeg' : 'application/pdf' }));
       if (ventana) ventana.location.href = url; else window.open(url, '_blank');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       return;
