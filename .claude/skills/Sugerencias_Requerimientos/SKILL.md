@@ -24,6 +24,18 @@ openpyxl borra sus matrices dinámicas y sus imágenes en celdas (medido el
 sugerencia a mano y el procesador del intercambio la cierra sola cuando la
 planilla ya la muestra.
 
+## Reglas del usuario (2026-12-18)
+
+- **Valor adjudicado = valor ofertado.** Si hay valor adjudicado (sugerido o
+  ya en la planilla), el ofertado que se pide es ese mismo; una sugerencia de
+  valor adjudicado pide también el ofertado.
+- **«Ofertado» sobre un proyecto Adjudicado no se pide.** Si la planilla ya
+  dice «Adjudicado» (o «Cerrado»), el estado queda así y no aparece como
+  pendiente. Por cada N° manda la sugerencia más nueva de cada columna.
+
+Están en `objetivo_sugerencia` (`Sistema Intercambio/requerimientos.py`) y en
+`aplicarReglas` (`js/pendientes.js` del Formulador), con pruebas en los dos.
+
 ## Comandos
 
 ```

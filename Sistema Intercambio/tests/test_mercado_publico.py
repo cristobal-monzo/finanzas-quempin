@@ -340,7 +340,7 @@ def test_la_sugerencia_la_entiende_la_planilla(carpeta, tmp_path):
     mp.revisar(raiz, _cliente(_api_tipica()), ruta_estado=tmp_path / "e.json", hoy=HOY)
     (d,) = rq.revisar_sugerencias(raiz, [_req(280)], archivar=False)
     assert d["accion"] == "pendiente" and any("Adjudicado" in linea for linea in d["detalle"])
-    (d,) = rq.revisar_sugerencias(raiz, [_req(280, estado="Adjudicado", valorAdjudicado=1190000)])
+    (d,) = rq.revisar_sugerencias(raiz, [_req(280, estado="Adjudicado", valorOfertado=1190000, valorAdjudicado=1190000)])
     assert d["accion"] == "aplicado"                                          # pasada a mano: se cierra sola
 
 

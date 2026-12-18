@@ -136,12 +136,12 @@ def _sugerencia(numero=280, cambios=None, reemplaza=None, id_="sug00001"):
 def test_sugerencia_pendiente_dice_que_escribir():
     d = rq.decidir_sugerencia(_sugerencia(), {"numero": 280, "estado": "Ofertado", "valorAdjudicado": None})
     assert d["accion"] == "pendiente"
-    assert d["falta"] == {"estado": "Adjudicado", "valorAdjudicado": 3000000}
+    assert d["falta"] == {"estado": "Adjudicado", "valorOfertado": 3000000, "valorAdjudicado": 3000000}
     assert any("Valor adjudicado" in x and "$3.000.000" in x for x in d["detalle"])
 
 
 def test_sugerencia_ya_en_la_planilla_queda_aplicada():
-    d = rq.decidir_sugerencia(_sugerencia(), {"numero": 280, "estado": "adjudicado ", "valorAdjudicado": 3000000.0})
+    d = rq.decidir_sugerencia(_sugerencia(), {"numero": 280, "estado": "adjudicado ", "valorOfertado": 3000000, "valorAdjudicado": 3000000.0})
     assert d["accion"] == "aplicado"
 
 
@@ -163,7 +163,7 @@ def test_revisar_archiva_solo_aplicadas_y_rechazadas(tmp_path):
     malo = _sugerencia(id_="rechazada1")
     malo["cambios"] = {"estado": "Ganado"}
     (raiz / "buzon" / "x_rechazada1.json").write_text(json.dumps(malo), encoding="utf-8")
-    reqs = [{"numero": 280, "estado": "Adjudicado", "valorAdjudicado": 3000000},
+    reqs = [{"numero": 280, "estado": "Adjudicado", "valorOfertado": 3000000, "valorAdjudicado": 3000000},
             {"numero": 281, "estado": "Ofertado", "valorAdjudicado": None}]
     decisiones = {d["mensaje"]["id"]: d["accion"] for d in rq.revisar_sugerencias(raiz, reqs)}
     assert decisiones == {"aplicada1": "aplicado", "pendiente1": "pendiente", "rechazada1": "rechazado"}
@@ -297,3 +297,42 @@ def test_una_sugerencia_de_adjudicado_ya_superada_cuenta_como_aplicada():
     assert rq.decidir_sugerencia(m, {"numero": 1, "estado": "Cerrado"})["accion"] == "aplicado"
     assert rq.decidir_sugerencia(m, {"numero": 1, "estado": "Ofertado"})["accion"] == "pendiente"
 
+
+
+# ── reglas del usuario (2026-12-18) ──────────────────────────────────────────
+
+def test_ofertado_sugerido_sobre_un_adjudicado_no_queda_pendiente():
+    """«Si me pides pasar a Ofertado, pero el proyecto está como Adjudicado», queda Adjudicado."""
+    m = _sugerencia(cambios={"estado": "Ofertado"}, reemplaza={"estado": "Evaluación"})
+    for estado in ("Adjudicado", "Cerrado"):
+        assert rq.decidir_sugerencia(m, {"numero": 280, "estado": estado})["accion"] == "aplicado"
+    assert rq.decidir_sugerencia(m, {"numero": 280, "estado": "Evaluación"})["accion"] == "pendiente"
+
+
+def test_el_valor_ofertado_es_el_adjudicado():
+    """«Siempre que un valor sea adjudicado, el valor ofertado será el mismo»."""
+    m = _sugerencia(cambios={"estado": "Ofertado", "valorOfertado": 7304637}, reemplaza={"estado": "Evaluación"})
+    d = rq.decidir_sugerencia(m, {"numero": 280, "estado": "Adjudicado", "valorAdjudicado": 7185637})
+    assert d["accion"] == "pendiente" and d["falta"] == {"valorOfertado": 7185637}
+    d = rq.decidir_sugerencia(m, {"numero": 280, "estado": "Adjudicado", "valorOfertado": 7185637, "valorAdjudicado": 7185637})
+    assert d["accion"] == "aplicado"
+
+
+def test_una_sugerencia_de_adjudicado_pide_tambien_el_ofertado():
+    m = _sugerencia(cambios={"valorAdjudicado": 4067045})
+    d = rq.decidir_sugerencia(m, {"numero": 280, "estado": "Adjudicado", "valorOfertado": 4000000})
+    assert d["falta"] == {"valorOfertado": 4067045, "valorAdjudicado": 4067045}
+
+
+def test_el_adjudicado_de_otra_sugerencia_mas_nueva_manda(tmp_path):
+    raiz = ic.asegurar_carpeta(tmp_path / "Intercambio")
+    oferta = _sugerencia(cambios={"estado": "Ofertado", "valorOfertado": 2201500}, id_="oferta001")
+    adj = _sugerencia(cambios={"estado": "Adjudicado", "valorAdjudicado": 2100000}, id_="adjudi001")
+    adj["origen"]["enviado"] = "2026-10-02T10:00:00-03:00"
+    for m in (oferta, adj):
+        ic.enviar(raiz, m)
+    d = {x["mensaje"]["id"]: x for x in rq.revisar_sugerencias(raiz, [{"numero": 280, "estado": "Evaluación"}])}
+    assert d["oferta001"]["falta"] == {"estado": "Adjudicado", "valorOfertado": 2100000}
+    assert d["adjudi001"]["falta"] == {"estado": "Adjudicado", "valorOfertado": 2100000, "valorAdjudicado": 2100000}
+    listo = [{"numero": 280, "estado": "Adjudicado", "valorOfertado": 2100000, "valorAdjudicado": 2100000}]
+    assert {x["accion"] for x in rq.revisar_sugerencias(raiz, listo)} == {"aplicado"}

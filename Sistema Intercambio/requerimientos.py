@@ -411,26 +411,59 @@ def _igual(a, b) -> bool:
     return a is None and b is None
 
 
-def decidir_sugerencia(mensaje: dict, requerimiento: dict | None) -> dict:
+def objetivo_sugerencia(cambios: dict, requerimiento: dict, ultimos: dict | None = None) -> dict:
+    """Lo que la planilla debe mostrar por una sugerencia, con las reglas del
+    usuario (2026-12-18):
+
+    - «siempre que un valor sea adjudicado, el valor ofertado será el mismo»:
+      si hay valor adjudicado (sugerido o ya en la planilla), el ofertado que
+      se pide es ese; y una sugerencia de valor adjudicado pide también el
+      ofertado igual.
+    - «si me pides pasar a Ofertado, pero el proyecto está como Adjudicado»,
+      el estado queda Adjudicado: no se pide nada y no queda como pendiente
+      (lo mismo si está «Cerrado», que es un adjudicado ya entregado).
+
+    'ultimos' = {columna: valor} de la sugerencia más nueva para ese N° (la
+    misma regla de «Pasar a la Planilla» del Formulador): un «Ofertado»
+    viejo no compite con un «Adjudicado» posterior."""
+    ultimos = ultimos or {}
+    objetivo = {c: ultimos.get(c, v) for c, v in cambios.items()}
+    adjudicado = ultimos.get("valorAdjudicado", cambios.get("valorAdjudicado"))
+    if adjudicado is None:
+        adjudicado = requerimiento.get("valorAdjudicado")
+    if adjudicado is not None and ("valorOfertado" in objetivo or "valorAdjudicado" in objetivo):
+        objetivo["valorOfertado"] = adjudicado
+    estado_actual = requerimiento.get("estado")
+    if objetivo.get("estado") == "Ofertado" and estado_actual in ESTADOS_GANADOS:
+        del objetivo["estado"]
+    # «Adjudicado» ya quedó atrás: el proyecto se entregó y está «Cerrado»
+    if objetivo.get("estado") == "Adjudicado" and estado_actual in ESTADOS_GANADOS:
+        del objetivo["estado"]
+    return objetivo
+
+
+def decidir_sugerencia(mensaje: dict, requerimiento: dict | None, ultimos: dict | None = None) -> dict:
     """{'accion': 'aplicado'|'pendiente'|'conflicto'|'rechazado', 'detalle': [...], 'falta': {...}}.
     'aplicado' = la planilla ya muestra lo sugerido (se archiva).
     'pendiente' = falta pasarlo a mano. 'conflicto' = la planilla cambió
-    después de que quien sugirió la miró (reemplaza no calza)."""
+    después de que quien sugirió la miró (reemplaza no calza).
+    Lo que se pide sale de objetivo_sugerencia (reglas del 2026-12-18)."""
     errores = esquemas.validar_mensaje(mensaje)
     if errores:
         return {"accion": "rechazado", "detalle": errores, "falta": {}}
     numero = mensaje["requerimiento"]["numero"]
     if requerimiento is None:
-        return {"accion": "pendiente", "falta": dict(mensaje["cambios"]),
+        return {"accion": "pendiente", "falta": objetivo_sugerencia(mensaje["cambios"], {}, ultimos),
                 "detalle": [f"El requerimiento N° {numero} no está en la planilla (¿N° mal escrito?)."]}
     reemplaza = mensaje.get("reemplaza") or {}
     falta, conflictos = {}, []
-    for clave, nuevo in mensaje["cambios"].items():
+    objetivo = objetivo_sugerencia(mensaje["cambios"], requerimiento, ultimos)
+    for clave in ("estado", "valorOfertado", "valorAdjudicado"):
+        if clave not in objetivo:
+            continue
+        nuevo = objetivo[clave]
         actual = requerimiento.get(CAMPOS_SUGERIBLES[clave])
         if _igual(actual, nuevo):
-            continue
-        # «Adjudicado» ya quedó atrás: el proyecto se entregó y está «Cerrado»
-        if clave == "estado" and nuevo == "Adjudicado" and actual in ESTADOS_GANADOS:
             continue
         falta[clave] = nuevo
         if clave in reemplaza and not _igual(actual, reemplaza[clave]):
@@ -473,6 +506,17 @@ def reemplazadas(mensajes: list[dict]) -> dict[str, str]:
     return salida
 
 
+def ultimos_por_numero(mensajes: list[dict]) -> dict:
+    """{N°: {columna: valor de la sugerencia más nueva que la pide}}."""
+    salida: dict = {}
+    for m in sorted(mensajes, key=lambda m: ((m.get("origen") or {}).get("enviado") or "", m.get("id") or "")):
+        cambios = m.get("cambios")
+        if isinstance(cambios, dict) and not esquemas.validar_mensaje(m):   # una inválida no cuenta
+            n = (m.get("requerimiento") or {}).get("numero")
+            salida.setdefault(n, {}).update({c: v for c, v in cambios.items() if c in CAMPOS_SUGERIBLES})
+    return salida
+
+
 def revisar_sugerencias(raiz_intercambio: Path, requerimientos: list[dict], archivar: bool = True) -> list[dict]:
     """Decide cada sugerencia del buzón contra la planilla actual. Con
     'archivar', mueve a procesado/ las que ya están aplicadas ('aplicado')
@@ -480,6 +524,7 @@ def revisar_sugerencias(raiz_intercambio: Path, requerimientos: list[dict], arch
     mensajes, invalidos = intercambio.leer_buzon(raiz_intercambio, destino=DESTINO, tipo=TIPO_SUGERENCIA)
     indice = por_numero(requerimientos)
     nuevas = reemplazadas(mensajes)
+    ultimos = ultimos_por_numero(mensajes)
     salida = []
     for m in mensajes:
         if m["id"] in nuevas:
@@ -490,7 +535,8 @@ def revisar_sugerencias(raiz_intercambio: Path, requerimientos: list[dict], arch
                 intercambio.archivar(raiz_intercambio, m, "reemplazado", decision["detalle"], extra={"requerimiento": n})
             salida.append(decision)
             continue
-        decision = decidir_sugerencia(m, indice.get((m.get("requerimiento") or {}).get("numero")))
+        n = (m.get("requerimiento") or {}).get("numero")
+        decision = decidir_sugerencia(m, indice.get(n), ultimos.get(n))
         decision["mensaje"] = m
         if archivar and decision["accion"] in ("aplicado", "rechazado"):
             intercambio.archivar(raiz_intercambio, m, decision["accion"], decision["detalle"],
