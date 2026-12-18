@@ -626,16 +626,19 @@ function pmPanelSinMes(m) {
     sec.append(bar);
   }
   const lista = crear('div', 'pm-sinmes-lista');
+  // Sin poder escribir (el teléfono, solo lectura) es solo su nombre: un botón que no hace nada no aparece (regla del usuario)
+  const puede = rcEscribe();
   m.sinMes.forEach((p) => {
-    const b = crear('button', 'pm-res-p pm-sm');
-    b.type = 'button';
+    const b = crear(puede ? 'button' : 'span', 'pm-res-p pm-sm');
     b.dataset.clave = p.clave;
     b.style.setProperty('--pc', m.color(p.clave));
-    const sel = pmes.armado === p.clave;
-    b.setAttribute('aria-pressed', sel ? 'true' : 'false');
     b.append(crear('span', 'pl-dot'), conFicha(plReqDe(p.clave), p.titulo, 't'));
-    b.title = p.titulo + (p.lugar ? ' · ' + p.lugar : '') + (sel ? '. Tocar otra vez deja de ponerlo' : '. Arrástralo a una casilla, o tócalo y después toca las casillas');
-    if (rcEscribe()) {
+    b.title = p.titulo + (p.lugar ? ' · ' + p.lugar : '');
+    if (puede) {
+      const sel = pmes.armado === p.clave;
+      b.type = 'button';
+      b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+      b.title += sel ? '. Tocar otra vez deja de ponerlo' : '. Arrástralo a una casilla, o tócalo y después toca las casillas';
       pmArrastrable(b, { clave: p.clave, titulo: p.titulo });
       b.addEventListener('click', () => { pmes.armado = sel ? null : p.clave; plPintar(); });
     }

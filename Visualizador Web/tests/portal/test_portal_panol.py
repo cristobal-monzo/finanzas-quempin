@@ -71,6 +71,7 @@ def test_el_panol_muestra_lo_que_esta_fuera_por_proyecto_y_lo_atrasado(navegador
     atrasada = pagina.locator(".pn-atrasada").inner_text()
     assert "Analizador de gases" in atrasada and "La sacó Juan Maestro" in atrasada and "Atrasada" in atrasada
     assert "2 casos del buzón" in pagina.locator(".pn-buzon").inner_text()
+    assert pagina.locator(".pn-buzon .info-i").count() == 1        # cómo se registra, en su ⓘ (sin párrafos que expliquen)
     assert pagina.locator("#pnAbrir").get_attribute("href") == "https://panol-quempin.panol-quempin.workers.dev/"
     # «Atrasadas» filtra
     pagina.locator(".pn-kpi[data-filtro='atrasadas']").click()
@@ -167,6 +168,12 @@ def test_cada_item_muestra_su_foto_y_abre_su_desglose(navegador, sitio):
     # La segunda foto
     pagina.locator("#dlgPanol .pn-tira").nth(1).click()
     pagina.wait_for_function("() => document.querySelectorAll('#dlgPanol .pn-tira')[1].getAttribute('aria-pressed') === 'true' && /2 de 2/.test(document.querySelector('#dlgPanol .pn-grande img').alt)")
+    pagina.keyboard.press("Escape")
+    dlg.wait_for(state="hidden")
+    # Con el teclado (revisión 2026-12-17): Esc cierra y el foco vuelve a la fila que lo abrió; Enter lo abre de nuevo
+    assert pagina.evaluate("() => document.activeElement.dataset.codigo") == "H-0001"
+    pagina.keyboard.press("Enter")
+    dlg.wait_for(state="visible")
     pagina.keyboard.press("Escape")
     dlg.wait_for(state="hidden")
     # Sin foto y con historial: el taladro, desde la lista de lo que está fuera

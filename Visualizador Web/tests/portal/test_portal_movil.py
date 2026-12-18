@@ -36,6 +36,14 @@ def sitio_movil(tmp_path_factory):
     (inter / "publicado" / "centro-costos-carpetas.json").write_text(json.dumps(_sobre("procesador", {"paises": {
         "CL": [{"nombre": "280. Obra de ejemplo", "req": "280", "documentos": 12}, {"nombre": "Gastos Generales", "req": None, "documentos": 3}],
         "PE": []}})), encoding="utf-8")
+    # El Pañol (va en la parte «base» del resumen): se mira en el teléfono (revisión 2026-12-17)
+    (inter / "publicado" / "panol.json").write_text(json.dumps(_sobre("procesador", {
+        "url": "https://panol.ejemplo/", "plazoDias": 7, "buzonPendientes": 1,
+        "items": [{"codigo": "H-0001", "tipo": "herramienta", "nombre": "Taladro de prueba", "marca": "", "modelo": "", "serie": "",
+                   "caracteristicas": "", "unidad": "Un.", "stock": 1, "baja": False}],
+        "fuera": [{"codigo": "H-0001", "nombre": "Taladro de prueba", "persona": "Juan Maestro", "proyecto": "908", "proyectoNombre": "En obra",
+                   "salida": "2026-01-01T10:00:00.000Z", "vence": "2026-01-08T10:00:00.000Z"}],
+        "movimientos": []})), encoding="utf-8")
     resumen_movil.armar(inter, raiz / "finanzas-quempin" / "portal" / "datos", contrasena=CONTRASENA)
     servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Silencioso, directory=str(raiz)))
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
@@ -207,6 +215,36 @@ def test_en_el_telefono_no_hay_ni_una_opcion_de_cambiar(navegador, sitio_movil):
     assert dlg.locator("#pqTitulo").input_value() == "En obra" and dlg.locator("#pqTitulo").is_disabled()
     assert dlg.locator("#pqGuardar").is_hidden() and dlg.locator("#pqX").is_visible()
     assert errores == []
+
+
+def test_en_el_telefono_meses_y_panol_solo_se_miran(navegador, sitio_movil):
+    """Revisión 2026-12-17 (vuelta 6): las vistas nuevas tampoco muestran en el teléfono lo que no funciona. En «Meses», los
+    proyectos «Sin mes» son solo su nombre (no un botón que no hace nada) y las casillas no se tocan; en el Pañol se mira la
+    lista y la ficha de cada cosa, que no tiene nada que cambie datos."""
+    pagina, errores = _telefono(navegador, sitio_movil)
+    _con_datos(pagina)
+    _menu(pagina, "Planificación semanal")
+    pagina.locator("#plResumen .rc-kpi").first.wait_for()
+    pagina.locator('#plVistas .pl-vista[data-vista="meses"]').click()
+    pagina.locator("#plMeses .pm-sinmes .pm-sm").first.wait_for()
+    assert pagina.locator("#plMeses .pm-sinmes button:not(.info-i)").count() == 0
+    assert pagina.locator("#plMeses .pm-sinmes .pm-sm[draggable=true]").count() == 0
+    assert pagina.evaluate("() => [...document.querySelectorAll('#plMeses .pl-celda')].every((e) => getComputedStyle(e).pointerEvents === 'none')")
+    assert pagina.locator("#plAgregar").is_hidden()
+    _menu(pagina, "Pañol")
+    pagina.locator("#pnCuerpo .pn-abre").first.wait_for()
+    visibles = """(sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => e.className || e.id)"""
+    assert pagina.evaluate(visibles, "#vistaPanol :is(input:not([type=search]), textarea, select, form)") == []
+    # El buzón del Pañol: una línea, y cómo se registra en su ⓘ (sin párrafos que expliquen)
+    assert pagina.locator(".pn-buzon .info-i").count() == 1
+    pagina.locator("#pnCuerpo .pn-abre").first.click()
+    dlg = pagina.locator("#dlgPanol")
+    dlg.wait_for(state="visible")
+    assert pagina.evaluate(visibles, "#dlgPanol :is(input, textarea)") == []
+    pagina.keyboard.press("Escape")
+    dlg.wait_for(state="hidden")
+    assert errores == []
+    pagina.context.close()
 
 
 def test_en_el_computador_con_la_carpeta_no_se_usa_el_resumen(navegador, sitio_movil):
