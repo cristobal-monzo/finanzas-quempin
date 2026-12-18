@@ -1,0 +1,15 @@
+# La puerta del PC del Portal en la nube (etapa 2). Ver LEEME.md.
+# Publicar: npx wrangler deploy --config wrangler.sync.toml
+name = "portal-quempin-sync"
+main = "src/sync.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "portal"
+database_id = "28ca763a-93cf-469f-80d2-1a7bfcd98a1b"
+
+# CLAVE_SYNC no va aquí: npx wrangler secret put CLAVE_SYNC --config wrangler.sync.toml
+# (la escribe sola «py -3.14 "Sistema Intercambio/nube.py" configurar»).

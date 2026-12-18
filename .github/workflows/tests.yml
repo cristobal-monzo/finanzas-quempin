@@ -48,6 +48,10 @@ jobs:
         with:
           python-version: "3.14"
 
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
       - name: Instalar dependencias (versiones fijas)
         run: pip install -r requirements.lock
 
