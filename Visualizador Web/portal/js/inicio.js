@@ -127,7 +127,6 @@ function iniPintarSemana() {
     b.title = plFechaLarga(d) + (d.hoy ? ' (hoy)' : '') + ': '
       + (van ? pl(van, 'persona', 'personas') + ' en ' + pl(orden.length, 'proyecto', 'proyectos') + ' ('
         + orden.map((c) => m.titulo(c) + ', ' + cuantos(c)).join('; ') + ')' : 'nadie asignado') + '. Verlo en la Planificación';
-    b.setAttribute('aria-label', b.title);
     b.addEventListener('click', () => iniAbrirDia(d.i));
     const li = crear('li');
     li.append(b);

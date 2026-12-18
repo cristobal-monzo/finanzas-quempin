@@ -121,7 +121,7 @@ def test_la_planilla_muestra_las_columnas_que_se_usan_del_mas_nuevo_al_mas_antig
     assert _pestanas(pagina) == ["Inicio", "Requerimientos"]
     assert pagina.locator("iframe").count() == 0
     assert pagina.locator("#pqCabeza th").all_inner_texts() == [
-        "N°", "Estado", "Canal", "Capt.", "Eval.", "Título", "Cliente", "Ubicación", "ID o referencia", "Apertura", "Cierre", ""]
+        "N°", "Estado", "Canal", "Capt.", "Eval.", "Título", "Cliente", "Ubicación", "ID o referencia", "Apertura", "Cierre", "Opciones"]  # «Opciones» solo para el lector (.sr)
     assert pagina.locator("#pqCabeza th.c-acc").get_attribute("aria-label") == "Opciones"
     assert _ns(pagina) == list(range(913, 899, -1))
     fila = pagina.locator('#pqFilas tr[data-n="900"]')

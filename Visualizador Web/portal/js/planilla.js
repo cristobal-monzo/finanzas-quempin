@@ -990,6 +990,7 @@ function pqPintarTabla() {
     const th = crear('th', 'c-acc');
     th.scope = 'col';
     th.setAttribute('aria-label', 'Opciones');
+    th.append(crear('span', 'sr', 'Opciones'));  // una cabecera no queda vacía (axe empty-table-header)
     cab.append(th);
   }
   const todas = pqFilas().length;

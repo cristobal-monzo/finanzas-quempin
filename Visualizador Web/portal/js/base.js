@@ -1140,7 +1140,7 @@ function pintarUsuario() {
   const b = $('#btnUsuario');
   $('#usuarioActual').textContent = u || '¿Quién eres?';
   b.classList.toggle('sin', !u);
-  b.setAttribute('aria-label', u ? 'Usuario: ' + u + '. Cambiar' : 'Elegir tu usuario');
+  b.setAttribute('aria-label', u ? 'Usuario ' + u + '. Cambiar' : 'Usuario ¿Quién eres? Elegir tus iniciales');  // contiene el texto visible (axe, WCAG 2.5.3)
   b.title = u ? 'Trabajas como ' + u + ': lo que formules o registres queda a tu nombre' : 'Elige tus iniciales: lo que formules o registres queda a tu nombre';
   accPintarUsuario();          // la cuenta Microsoft (js/accesos.js)
 }
