@@ -53,6 +53,10 @@ Cómo funciona la interfaz (menú, pestañas, registro, enlaces, usuario):
 [docs/interfaz.md](docs/interfaz.md). Lee solo el documento de lo que vayas a
 tocar. Una vista nueva lleva su documento ahí, no un bloque en este archivo.
 
+Revisión semanal de mejora continua (tarea en la nube del lunes + `/Revision_Semana` en el PC):
+[docs/revision-semanal.md](docs/revision-semanal.md). Una regla nueva del usuario para el Portal
+se agrega en su sección 3.
+
 ## Reglas que no se pueden romper
 
 - **Mismo sitio** (`cristobal-monzo.github.io`): el portal abre dentro al
