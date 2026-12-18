@@ -10,6 +10,8 @@ AXE = (Path(__file__).resolve().parent / "vendor" / "axe.min.js").read_text(enco
 
 # Las vistas propias del Portal que se abren desde el menú (tipo «vista» en el registro, sin las ocultas).
 VISTAS = [h["nombre"] for h in _registro()["herramientas"] if h.get("tipo") == "vista" and h.get("grupo") != "oculto"]
+# Las vistas solo para el administrador («Uso del Portal», 2026-12-18) se revisan con su usuario: sin él no aparecen
+SOLO_ADMIN = {h["nombre"] for h in _registro()["herramientas"] if h.get("soloAdmin")}
 
 JS_AXE = """async () => {
     const r = await axe.run({ exclude: [['iframe']] }, {
@@ -37,7 +39,7 @@ def _informe(problemas):
 @pytest.mark.parametrize("tema", ["light", "dark"])
 @pytest.mark.parametrize("vista", ["Inicio"] + VISTAS)
 def test_axe_sin_problemas(navegador, sitio, vista, tema):
-    pagina, errores = _portal_con_datos(navegador, sitio)
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario=_registro()["administradores"][0] if vista in SOLO_ADMIN else None)
     if vista != "Inicio":
         _menu(pagina, vista)
         pagina.wait_for_timeout(600)  # la vista termina de dibujar sus datos
