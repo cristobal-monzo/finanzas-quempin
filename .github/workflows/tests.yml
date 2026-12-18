@@ -60,4 +60,14 @@ jobs:
 
       - name: Portal (punta a punta, hasta 2 reintentos por prueba)
         if: matrix.parte == 'portal'
+        env:
+          PORTAL_REINTENTOS: reintentos-portal.txt
         run: python -m pytest -q -rR "Visualizador Web/tests/portal" --reruns 2 --reruns-delay 2
+
+      - name: Guardar el error de cada reintento del Portal
+        if: always() && matrix.parte == 'portal' && hashFiles('reintentos-portal.txt') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: reintentos-portal-${{ github.run_id }}
+          path: reintentos-portal.txt
+          retention-days: 30
