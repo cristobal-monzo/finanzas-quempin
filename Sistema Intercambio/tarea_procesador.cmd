@@ -19,4 +19,9 @@ rem publica en GitHub: va aparte y su falla no cambia el codigo de salida del pr
 rem Anota cada subida y cada falla en logs\resumen_movil_AAAA-MM.log.
 set "GIT_TERMINAL_PROMPT=0"
 "%PYTHON%" resumen_movil.py publicar > nul 2>&1
+
+rem El Portal en la nube (nube.py, 2026-12-18, migracion en paralelo, etapa 2): sube a Cloudflare D1 lo que cambio
+rem de lo mismo que lleva el resumen. Sin cambios solo pide el indice; su falla tampoco cambia el codigo de salida.
+rem Anota cada subida y cada falla en logs\nube_AAAA-MM.log.
+"%PYTHON%" nube.py subir > nul 2>&1
 exit /b %CODIGO%

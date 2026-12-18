@@ -9,8 +9,9 @@ usuario hasta el cambio. Plan completo: `Documentación/Planes y análisis/2026-
 | Etapa | Estado |
 |---|---|
 | 0. Worker cerrado con Access, solo el usuario | En línea 2026-12-18 (Access: All traffic, regla «Cloudflare account») |
-| 1. Mismo sitio: cada ruta se trae de GitHub Pages tal cual | En línea 2026-12-18; falta la dirección de vuelta en Entra (abajo) |
-| 2. Espejo de datos (paso `nube` del procesador + D1) | Pendiente |
+| 1. Mismo sitio: cada ruta se trae de GitHub Pages tal cual | En línea 2026-12-18 (direcciones de vuelta en Entra agregadas) |
+| 2. Espejo de datos: el PC sube a D1, el Portal lee de ahí (solo lectura) | En línea 2026-12-18 |
+| 3. Escritura (vuelta nube → carpeta) | Pendiente |
 
 Dirección: <https://portal-quempin.panol-quempin.workers.dev> (`/` lleva a `/finanzas-quempin/portal/`).
 
@@ -21,6 +22,28 @@ tableros, el Formulador y la Calculadora quedan en un solo origen y los marcos y
 GitHub. No se publica nada dos veces: lo que se publica en GitHub aparece aquí al instante. A GitHub solo le llegan
 `Accept`, `Accept-Language`, `If-None-Match`, `If-Modified-Since`, `Range` y `User-Agent` (nunca la cookie ni el JWT de
 Access); vuelve sin `Set-Cookie` y con `Cache-Control: private, no-cache`. Una redirección de GitHub vuelve relativa.
+
+## Etapa 2: los datos
+
+```
+PC (tarea del procesador, cada 5 min)                 Cloudflare
+Sistema Intercambio/nube.py subir  ──x-clave-sync──▶  portal-quempin-sync (src/sync.js, sin Access)
+                                                           │  D1 «portal»: archivos(ruta, sha, m, d), meta(revisado)
+Portal en el navegador  ◀──/api/datos/* (Access)────  portal-quempin (src/worker.js, api())
+```
+
+- `nube.py` lleva **lo mismo que el resumen del teléfono** (usa `resumen_movil.PARTES` y `armar_parte`), archivo por
+  archivo y sin cifrar. Solo sube lo que cambió (huella del texto) y borra lo que ya no está; deja la hora de revisión
+  como máximo cada 15 min si nada cambió. La primera subida (154 archivos, 2,3 MB) tardó 35 s; después, un pedido.
+  Log: `logs/nube_AAAA-MM.log`. Sin clave o sin red no falla la tarea del procesador.
+- La CLAVE_SYNC vive solo en `%LOCALAPPDATA%\QUEMPIN\nube-portal.json`. `py -3.14 "Sistema Intercambio/nube.py"
+  configurar` la crea (si falta) y la carga en el Worker sin imprimirla.
+- El Portal (`portal/js/resumen.js`, `nbAbrir`) en una dirección `*.workers.dev` baja el índice y solo los archivos que
+  cambiaron (lotes de 40), y arma la misma carpeta de mentira del teléfono: franja «Solo lectura · nube, datos de las
+  HH:MM». No pide la contraseña de los tableros para los datos (los tableros dentro sí, todavía).
+- El Worker no interpreta el JSON de los archivos (el plan gratis da 10 ms de CPU por pedido): lo pega tal cual.
+- Base: `npx wrangler d1 execute portal --remote --file=schema.sql`. Publicar la puerta:
+  `npx wrangler deploy --config wrangler.sync.toml`.
 
 **Microsoft 365**: el Portal pide entrar con la cuenta (`cuenta.js`), que vuelve a
 `<origen>/finanzas-quempin/portal/`. Esa dirección tiene que estar en la app «Portal QUEMPIN» de Entra, plataforma

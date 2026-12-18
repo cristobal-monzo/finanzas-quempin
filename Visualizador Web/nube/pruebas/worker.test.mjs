@@ -64,7 +64,7 @@ test('JWT válido: / lleva al Portal y salud dice la etapa y el correo', async (
   assert.equal(r.status, 302);
   assert.equal(r.headers.get('Location'), '/finanzas-quempin/portal/');
   const s = await worker.fetch(pedido(jwt, '/salud'), ENV);
-  assert.deepEqual(await s.json(), { etapa: 1, correo: 'usuario@ejemplo.cl' });
+  assert.deepEqual(await s.json(), { etapa: 2, correo: 'usuario@ejemplo.cl' });
   assert.equal(s.headers.get('Cache-Control'), 'no-store');
   assert.equal(aGitHub.length, 0);
 });

@@ -1,4 +1,4 @@
-// Portal QUEMPIN en Cloudflare (migración en paralelo, etapa 1).
+// Portal QUEMPIN en Cloudflare (migración en paralelo, etapa 2).
 // Plan: Documentación/Planes y análisis/2026-12-18-migracion-cloudflare-en-paralelo.md
 //
 // Cerrado por defecto: cada pedido debe traer el JWT de Cloudflare Access
@@ -8,13 +8,14 @@
 //
 // Rutas (etapa 1):
 //   GET /        → 302 al Portal (/finanzas-quempin/portal/)
-//   GET /salud   {"etapa": 1, "correo": ...}
+//   GET /salud   {"etapa": 2, "correo": ...}
+//   /api/datos/* los datos de la carpeta de Intercambio desde D1 (etapa 2, ver api())
 //   GET /<ruta>  la misma ruta de GitHub Pages (ORIGEN), tal cual: el Portal, los
 //                tableros, el Formulador y la Calculadora quedan en un solo origen,
 //                como hoy en cristobal-monzo.github.io. A GitHub no le llegan las
 //                cookies ni el JWT de Access; las redirecciones de GitHub vuelven aquí.
 
-const ETAPA = 1;
+const ETAPA = 2;
 const ORIGEN = 'https://cristobal-monzo.github.io';
 const PORTAL = '/finanzas-quempin/portal/';
 // Lo único que se reenvía a GitHub del pedido del navegador.
@@ -137,6 +138,46 @@ async function desdeGitHub(request, url) {
   });
 }
 
+// ---- Etapa 2: los datos de la carpeta de Intercambio, desde D1 (los sube el PC por portal-quempin-sync) ----
+// GET  /api/datos/indice    {"revisado": "...", "archivos": {ruta: {"sha", "m"}}}: el Portal ve qué cambió
+// POST /api/datos/archivos  {"rutas": [...]} (hasta MAX_LOTE) → {ruta: {"sha", "m", "d"}}
+// El JSON de cada archivo ya viene como texto desde D1 y se pega tal cual en la respuesta: el Worker no lo
+// interpreta (el plan gratis da 10 ms de CPU por pedido y hay archivos de 650 KB).
+const MAX_LOTE = 40;
+
+const jsonApi = (texto, status = 200) => new Response(texto, {
+  status, headers: { ...CABECERAS, 'Content-Type': 'application/json; charset=utf-8' },
+});
+
+async function api(request, url, env) {
+  if (!env.DB) return jsonApi('{"error":"sin base de datos"}', 503);
+  if (url.pathname === '/api/datos/indice' && request.method === 'GET') {
+    const { results } = await env.DB.prepare('SELECT ruta, sha, m FROM archivos').all();
+    const meta = await env.DB.prepare("SELECT valor FROM meta WHERE clave = 'revisado'").first();
+    const archivos = {};
+    for (const r of results) archivos[r.ruta] = { sha: r.sha, m: r.m };
+    return jsonApi(JSON.stringify({ revisado: meta ? meta.valor : null, archivos }));
+  }
+  if (url.pathname === '/api/datos/archivos' && request.method === 'POST') {
+    let rutas;
+    try {
+      rutas = (await request.json()).rutas;
+    } catch {
+      rutas = null;
+    }
+    if (!Array.isArray(rutas) || rutas.length > MAX_LOTE || !rutas.every((r) => typeof r === 'string' && r.length <= 260)) {
+      return jsonApi('{"error":"pedido inválido"}', 400);
+    }
+    if (!rutas.length) return jsonApi('{}');
+    const marcas = rutas.map((_, i) => '?' + (i + 1)).join(',');
+    const { results } = await env.DB.prepare(`SELECT ruta, sha, m, d FROM archivos WHERE ruta IN (${marcas})`)
+      .bind(...rutas).all();
+    const partes = results.map((r) => `${JSON.stringify(r.ruta)}:{"sha":${JSON.stringify(r.sha)},"m":${Number(r.m) || 0},"d":${r.d}}`);
+    return jsonApi('{' + partes.join(',') + '}');
+  }
+  return jsonApi('{"error":"no existe"}', 404);
+}
+
 export default {
   async fetch(request, env) {
     let carga = null;
@@ -147,6 +188,7 @@ export default {
     }
     if (!carga) return cerrado();
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) return api(request, url, env);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Método no permitido.', { status: 405, headers: CABECERAS });
     }

@@ -9,3 +9,9 @@ preview_urls = false
 #   npx wrangler secret put TEAM_DOMAIN
 #   npx wrangler secret put POLICY_AUD
 # Sin las dos, el Worker responde 403 a todo.
+
+# Etapa 2: el espejo de la carpeta de Intercambio (lo llena portal-quempin-sync).
+[[d1_databases]]
+binding = "DB"
+database_name = "portal"
+database_id = "28ca763a-93cf-469f-80d2-1a7bfcd98a1b"
