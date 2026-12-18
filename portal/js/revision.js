@@ -8,6 +8,7 @@
 // docs/revision.md.
 const RV_ENVIADOS = 'quempin_portal_revision_enviados';
 const RV_ZOOM_MIN = 0.1, RV_ZOOM_MAX = 8;
+const RV_LARGO_N = 60;      // el N° de documento cabe en 60 caracteres (esquema correccion-cc: un valor más largo se rechaza)
 const rv = { lista: null, generado: '', leyendo: null, sel: '', pagina: 0, imagenes: new Map(),
   vista: { zoom: 1, x: 0, y: 0, giro: 0, ajustado: true }, arrastre: null };
 
@@ -244,6 +245,7 @@ function rvFormulario(p, enviado) {
   inp.id = 'rvValor';
   inp.autocomplete = 'off';
   if (p.campo === 'iva') { inp.inputMode = 'numeric'; inp.dataset.num = 'entero'; inp.value = Number.isFinite(p.iva) ? String(Math.round(p.iva)) : ''; }
+  else inp.maxLength = RV_LARGO_N;
   const actual = crear('p', 'rv-actual');
   actual.append('Registrado: ', crear('span', '', p.campo === 'iva' ? rvPesos(Number(p.valor)) : p.valor || '—'));
   campo.append(lab, inp, actual);
@@ -298,6 +300,7 @@ async function rvEnviar(valor, sinNumero) {
       valor = n;
     } else if (!valor) { avisar('Escribe el N° del documento o marca «No tiene N°».'); $('#rvValor').focus(); return; }
     else if (/^s\/n/i.test(valor)) { avisar('Ese N° sigue siendo «S/N»: escribe el número o marca «No tiene N°».'); return; }
+    else if (valor.length > RV_LARGO_N) { avisar('El N° del documento tiene más de ' + RV_LARGO_N + ' caracteres: escribe solo el número.'); $('#rvValor').focus(); return; }
   }
   const enviado = scAhora();
   const id = scId();
