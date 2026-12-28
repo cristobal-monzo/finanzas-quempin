@@ -36,8 +36,9 @@ DIALOGO_MIN_ABIERTOS = 5        # un diálogo abierto menos veces no se juzga
 DIALOGO_MAX_TERMINADOS = 0.6    # terminado en el 60 % de las veces o menos: problema
 RABIA_MIN = 3
 MUERTOS_MIN = 5
-CONEXIONES_MIN = 10             # aperturas de Conexiones en 28 días...
-CONEXIONES_PARTE = 0.03         # ... y al menos el 3 % de todas: la carpeta se desconecta
+# Conexiones abierta en muchos días distintos (por navegador): la carpeta se desconecta. Se cuentan días y no
+# aperturas (2026-12-28): un día de instalación o de pruebas (25-11: 37, 04-12: 38) disparaba solo el aviso.
+CONEXIONES_DIAS_MIN = 8
 CARGA_LENTA_MS = 5000
 CARGA_MIN_MEDIDAS = 3
 MAX_PROBLEMAS = 12
@@ -80,15 +81,19 @@ def resumen(navegadores: list[dict], desde: date) -> dict:
 
 # ---- Analítica de uso (2026-12-18) ------------------------------------------------------------------------------
 
-def nombres_del_registro(ruta: Path = PORTAL) -> dict:
-    """{id: nombre} de las herramientas del registro del Portal, para escribir frases que se entiendan. Sin el
-    archivo (otro equipo, una prueba), las frases usan el id."""
+def herramientas_del_registro(ruta: Path = PORTAL) -> dict:
+    """{id: entrada} de las herramientas del registro del Portal. Sin el archivo (otro equipo, una prueba): {}."""
     try:
         html = Path(ruta).read_text(encoding="utf-8")
         m = re.search(r'<script type="application/json" id="portal-registro">(.*?)</script>', html, re.S)
-        return {h["id"]: h.get("nombre") or h["id"] for h in json.loads(m.group(1))["herramientas"]}
+        return {h["id"]: h for h in json.loads(m.group(1))["herramientas"]}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
+
+
+def nombres_del_registro(ruta: Path = PORTAL) -> dict:
+    """{id: nombre}, para escribir frases que se entiendan. Sin el archivo, las frases usan el id."""
+    return {i: h.get("nombre") or i for i, h in herramientas_del_registro(ruta).items()}
 
 
 def etiqueta(elemento: str) -> str:
@@ -128,14 +133,16 @@ def _pct(a: int, b: int) -> int:
 
 
 def resumen_semanal(navegadores: list[dict], hoy: date, errores: list[dict] | None = None,
-                    nombres: dict | None = None) -> dict:
+                    nombres: dict | None = None, registro: dict | None = None) -> dict:
     """Los datos de publicado/uso-portal-resumen.json: uso por vista (7 y 28 días), diálogos, elementos, errores y
-    los problemas para arreglar, el más grave primero."""
+    los problemas para arreglar, el más grave primero. 'registro' ({id: entrada}) deja en «sin uso» solo lo que hoy
+    es una herramienta con acceso propio (sin ids viejos ni alias como «Ingresar avance»)."""
     nombres = {"portal": "El Portal en general", **(nombres or {})}
     nombre = lambda h: nombres.get(h, h)                                     # noqa: E731
     d7, d28, d90 = (hoy - timedelta(days=n - 1) for n in (7, 28, 90))
     ap7, ap28, ap90, seg7, seg28, carga, carga_ms = (Counter() for _ in range(7))
     navs28: dict[str, set] = defaultdict(set)
+    dias_cx: set = set()                                                     # (navegador, día) con Conexiones
     dialogos = defaultdict(lambda: [0, 0])
     elementos = defaultdict(lambda: [0, 0, 0])
     activos = 0
@@ -153,6 +160,8 @@ def resumen_semanal(navegadores: list[dict], hoy: date, errores: list[dict] | No
                 ap28[h] += n
                 navs28[h].add(i)
                 visto = True
+                if h == "conexiones":
+                    dias_cx.add((i, f))
             if f >= d7:
                 ap7[h] += n
         for e in nav.get("eventos") or []:
@@ -182,7 +191,8 @@ def resumen_semanal(navegadores: list[dict], hoy: date, errores: list[dict] | No
         ms = round(carga_ms[h] / carga[h]) if carga[h] else None
         vistas.append({"herramienta": h, "nombre": nombre(h), "aperturas7": ap7[h], "aperturas28": ap28[h],
                        "navegadores28": len(navs28[h]), "segundos7": seg7[h], "segundos28": seg28[h], "cargaMs": ms})
-    sin_uso = sorted(h for h in ap90 if not ap28[h] and h != "inicio")
+    vigente = (lambda h: h in registro and not registro[h].get("alias")) if registro else (lambda h: True)  # noqa: E731
+    sin_uso = sorted(h for h in ap90 if not ap28[h] and h != "inicio" and vigente(h))
     lista_dialogos = [{"herramienta": h, "dialogo": el, "nombre": etiqueta(el), "abiertos": a, "terminados": min(t, a)}
                       for (h, el), (a, t) in dialogos.items() if a]
     lista_dialogos.sort(key=lambda d: (-(d["abiertos"] - d["terminados"]), d["dialogo"]))
@@ -219,14 +229,13 @@ def resumen_semanal(navegadores: list[dict], hoy: date, errores: list[dict] | No
                               "titulo": f"{x['muertos']} clics sin respuesta en «{x['nombre']}»",
                               "detalle": f"En {nombre(x['herramienta'])}. Parece que se puede hacer clic y no pasa nada.",
                               "peso": 2 * x["muertos"]})
-    total28 = sum(ap28.values())
-    cx = ap28["conexiones"]
-    if cx >= CONEXIONES_MIN and cx >= CONEXIONES_PARTE * total28:
+    cx, dias = ap28["conexiones"], len(dias_cx)
+    if dias >= CONEXIONES_DIAS_MIN:
         problemas.append({"tipo": "conexiones", "herramienta": "conexiones", "elemento": "",
-                          "titulo": f"Conexiones se abrió {cx} veces en 28 días",
-                          "detalle": f"En {len(navs28['conexiones'])} navegadores. Puede ser que la carpeta del equipo "
-                                     "se desconecte seguido.",
-                          "peso": cx})
+                          "titulo": f"Conexiones se abrió en {dias} días distintos",
+                          "detalle": f"{cx} veces en 28 días, en {len(navs28['conexiones'])} navegadores. Puede ser que "
+                                     "la carpeta del equipo se desconecte seguido.",
+                          "peso": 3 * dias})
     for v in vistas:
         if v["cargaMs"] is not None and v["cargaMs"] >= CARGA_LENTA_MS and carga[v["herramienta"]] >= CARGA_MIN_MEDIDAS:
             problemas.append({"tipo": "carga", "herramienta": v["herramienta"], "elemento": "",
@@ -247,7 +256,9 @@ def resumen_semanal(navegadores: list[dict], hoy: date, errores: list[dict] | No
 def publicar(raiz: Path, hoy: date | None = None) -> dict:
     """Escribe publicado/uso-portal-resumen.json (sin reescribirlo si no cambió). Devuelve lo publicado."""
     import intercambio
-    datos = resumen_semanal(leer(raiz), hoy or date.today(), errores_automaticos(raiz), nombres_del_registro())
+    registro = herramientas_del_registro()
+    datos = resumen_semanal(leer(raiz), hoy or date.today(), errores_automaticos(raiz),
+                            {i: h.get("nombre") or i for i, h in registro.items()}, registro)
     intercambio.publicar(raiz, PUBLICACION, "procesador", datos)
     return datos
 
@@ -264,8 +275,9 @@ def main(argv=None) -> int:
         print("No se encontró la carpeta de intercambio.")
         return 1
     if args.problemas or args.publicar:
+        registro = herramientas_del_registro()
         datos = publicar(raiz) if args.publicar else resumen_semanal(
-            leer(raiz), date.today(), errores_automaticos(raiz), nombres_del_registro())
+            leer(raiz), date.today(), errores_automaticos(raiz), nombres_del_registro(), registro)
         print(f"Hasta {datos['hasta']}: {datos['navegadores']} navegador(es); {len(datos['problemas'])} problema(s).")
         for p in datos["problemas"]:
             print(f"  [{p['tipo']}] {p['titulo']} — {p.get('detalle', '')}")

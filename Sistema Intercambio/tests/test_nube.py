@@ -11,6 +11,14 @@ import resumen_movil
 AHORA = datetime(2026, 12, 18, 10, 0, tzinfo=timezone(timedelta(hours=-3)))
 
 
+@pytest.fixture(autouse=True)
+def sin_red(monkeypatch):
+    """Ninguna prueba llega a Cloudflare: la Puerta de verdad falla como sin conexión."""
+    def cortada(self, *a, **k):
+        raise ConnectionError("sin conexión con la nube (prueba)")
+    monkeypatch.setattr(nube.Puerta, "_pedir", cortada)
+
+
 class PuertaDeMentira:
     def __init__(self, archivos=None, revisado=None):
         self.archivos = dict(archivos or {})      # ruta -> sha
@@ -34,6 +42,36 @@ class PuertaDeMentira:
     def revisado(self, t):
         self.pedidos.append(("revisado", t))
         self.revisado_ = t
+
+    # Etapa 3: la cola de lo que escribió el Portal en la nube
+    cola: list = None
+    contenidos: dict = None
+    propias_: list = None
+
+    def escribir(self, id_, ruta, contenido, op="poner"):
+        self.cola = self.cola or []
+        self.contenidos = self.contenidos or {}
+        self.cola.append({"id": id_, "ruta": ruta, "op": op, "tipo": "json" if ruta.endswith(".json") else "binario"})
+        if contenido is not None:
+            self.contenidos[id_] = contenido if isinstance(contenido, bytes) else contenido.encode("utf-8")
+        self.archivos[ruta] = f"nube-{id_}"
+
+    def escritos(self):
+        self.pedidos.append(("escritos",))
+        return {"pendientes": [dict(x) for x in (self.cola or [])], "propias": list(self.propias_ or [])}
+
+    def escrito(self, id_):
+        return self.contenidos[id_]
+
+    def aplicados(self, lista):
+        self.pedidos.append(("aplicados", [x["id"] for x in lista]))
+        self.resultados = {x["id"]: x["resultado"] for x in lista}
+        hechos = {x["id"] for x in lista}
+        for x in list(self.cola or []):
+            if x["id"] in hechos:
+                self.cola.remove(x)
+                if self.archivos.get(x["ruta"]) == f"nube-{x['id']}":
+                    self.archivos[x["ruta"]] = "aplicado"
 
 
 def _escribir(raiz: Path, ruta: str, datos):
@@ -81,7 +119,7 @@ def test_sin_cambios_no_sube_nada_ni_la_hora_antes_del_latido(carpeta):
     p.pedidos.clear()
     r = nube.sincronizar(carpeta, p, AHORA + timedelta(minutes=5))
     assert r["poner"] == [] and r["quitar"] == [] and not r["latido"]
-    assert p.pedidos == [("indice",)]
+    assert p.pedidos == [("escritos",), ("indice",)]
     r = nube.sincronizar(carpeta, p, AHORA + timedelta(minutes=16))
     assert r["latido"] and p.pedidos[-1][0] == "revisado"
 
@@ -101,7 +139,7 @@ def test_solo_sube_lo_que_cambio_y_borra_lo_que_ya_no_esta(carpeta):
 def test_ver_no_sube_nada(carpeta):
     p = PuertaDeMentira()
     r = nube.sincronizar(carpeta, p, AHORA, subir=False)
-    assert r["poner"] and p.pedidos == [("indice",)]
+    assert r["poner"] and p.pedidos == [("escritos",), ("indice",)]
 
 
 def test_un_archivo_que_no_cabe_en_d1_no_se_sube(carpeta, monkeypatch):
@@ -133,10 +171,6 @@ def test_sin_red_anota_y_devuelve_1(monkeypatch, tmp_path):
     import ubicacion
     monkeypatch.setattr(ubicacion, "ubicar_intercambio", lambda: str(tmp_path))
     monkeypatch.setattr(nube, "RAIZ_REPO", tmp_path)
-
-    def sin_red(self):
-        raise ConnectionError("sin conexión con la nube (prueba)")
-    monkeypatch.setattr(nube.Puerta, "indice", sin_red)
     assert nube.main(["subir"]) == 1
     log = next((tmp_path / "logs").glob("nube_*.log")).read_text(encoding="utf-8")
     assert "sin conexión" in log
@@ -145,3 +179,135 @@ def test_sin_red_anota_y_devuelve_1(monkeypatch, tmp_path):
 def test_la_clave_no_se_imprime_ni_va_en_git():
     texto = (Path(nube.__file__)).read_text(encoding="utf-8")
     assert "token_urlsafe" in texto and "print(actual" not in texto
+
+
+# ---- Etapa 3: lo que escribió el Portal en la nube baja a la carpeta ----
+
+CASOS = json.loads((Path(nube.__file__).parents[1] / "Visualizador Web" / "nube" / "pruebas" / "rutas-casos.json")
+                   .read_text(encoding="utf-8"))
+
+
+def test_la_regla_de_rutas_es_la_misma_que_la_de_los_workers():
+    for ruta, esperado in CASOS["escribible"].items():
+        assert nube.escribible(ruta) is esperado, ruta
+    for ruta, esperado in CASOS["borrable"].items():
+        assert nube.borrable(ruta) is esperado, ruta
+
+
+def test_baja_un_mensaje_con_sus_adjuntos_en_orden(carpeta):
+    p = PuertaDeMentira()
+    p.escribir(1, "buzon/adjuntos/rd-1/boleta.jpg", b"\xff\xd8\x00binario")
+    p.escribir(2, "buzon/20261228-101500_portal_rendicion_rd-1.json", '{"tipo":"rendicion","n":"Café"}')
+    r = nube.sincronizar(carpeta, p, AHORA)
+    assert (carpeta / "buzon/adjuntos/rd-1/boleta.jpg").read_bytes() == b"\xff\xd8\x00binario"
+    assert json.loads((carpeta / "buzon/20261228-101500_portal_rendicion_rd-1.json").read_text(encoding="utf-8"))["n"] == "Café"
+    assert [h["ruta"] for h in r["bajada"]["aplicados"]] == ["buzon/adjuntos/rd-1/boleta.jpg",
+                                                            "buzon/20261228-101500_portal_rendicion_rd-1.json"]
+    assert p.cola == []
+    # Bajar va antes que subir: el mensaje ya está en la carpeta y sube como cualquier otro
+    i_aplicados = next(i for i, x in enumerate(p.pedidos) if x[0] == "aplicados")
+    assert i_aplicados < p.pedidos.index(("indice",))
+
+
+def test_un_mensaje_del_buzon_nunca_reemplaza_otro(carpeta):
+    _escribir(carpeta, "buzon/x.json", {"original": True})
+    p = PuertaDeMentira()
+    p.escribir(1, "buzon/x.json", '{"otro":true}')
+    r = nube.sincronizar(carpeta, p, AHORA)
+    assert json.loads((carpeta / "buzon/x.json").read_text(encoding="utf-8")) == {"original": True}
+    assert r["bajada"]["rechazados"][0]["resultado"].startswith("rechazado: ya hay")
+
+
+def test_el_mismo_mensaje_dos_veces_queda_aplicado_sin_tocarlo(carpeta):
+    (carpeta / "buzon").mkdir(exist_ok=True)
+    (carpeta / "buzon/x.json").write_bytes(b'{"a":1}')
+    p = PuertaDeMentira()
+    p.escribir(1, "buzon/x.json", '{"a":1}')
+    r = nube.sincronizar(carpeta, p, AHORA)
+    assert r["bajada"]["aplicados"][0]["resultado"] == "aplicado (ya estaba)"
+
+
+def test_el_archivo_del_navegador_de_la_nube_se_reemplaza(carpeta):
+    ruta = "publicado/ejecucion/k3j4h5g6f7d8.json"
+    _escribir(carpeta, ruta, {"v": 1})
+    p = PuertaDeMentira()
+    p.escribir(1, ruta, '{"v":2}')
+    nube.sincronizar(carpeta, p, AHORA)
+    assert json.loads((carpeta / ruta).read_text(encoding="utf-8")) == {"v": 2}
+    assert not list((carpeta / "publicado/ejecucion").glob("*.tmp"))
+
+
+def test_rutas_fuera_de_la_regla_o_json_roto_se_rechazan_sin_escribir(carpeta):
+    p = PuertaDeMentira()
+    p.escribir(1, "publicado/requerimientos.json", '{"hackeado":true}')
+    p.escribir(2, "buzon/../../fuera.json", '{"a":1}')
+    p.escribir(3, "buzon/roto.json", '{roto')
+    p.escribir(4, "publicado/accesos.json", None, op="borrar")
+    antes = (carpeta / "publicado/requerimientos.json").read_text(encoding="utf-8")
+    r = nube.sincronizar(carpeta, p, AHORA)
+    assert (carpeta / "publicado/requerimientos.json").read_text(encoding="utf-8") == antes
+    assert not (carpeta.parent / "fuera.json").exists()
+    assert not (carpeta / "buzon/roto.json").exists()
+    assert [h["resultado"].split(":")[0] for h in r["bajada"]["rechazados"]] == ["rechazado"] * 4
+    assert p.cola == []
+
+
+def test_retirar_un_pedido_y_su_carpeta_de_adjuntos(carpeta):
+    _escribir(carpeta, "buzon/x.json", {"a": 1})
+    _escribir(carpeta, "buzon/adjuntos/rd-1/a.jpg", "x")
+    p = PuertaDeMentira()
+    p.escribir(1, "buzon/x.json", None, op="borrar")
+    p.escribir(2, "buzon/adjuntos/rd-1", None, op="borrar")
+    p.escribir(3, "buzon/y.json", None, op="borrar")
+    r = nube.sincronizar(carpeta, p, AHORA)
+    assert not (carpeta / "buzon/x.json").exists() and not (carpeta / "buzon/adjuntos/rd-1").exists()
+    assert [h["resultado"] for h in r["bajada"]["aplicados"]] == ["aplicado", "aplicado", "aplicado (no estaba)"]
+
+
+def test_si_falla_al_escribir_se_detiene_y_lo_demas_espera(carpeta, monkeypatch):
+    p = PuertaDeMentira()
+    p.escribir(1, "buzon/adjuntos/rd-1/a.jpg", b"x")
+    p.escribir(2, "buzon/m.json", '{"a":1}')
+    real = nube._aplicar
+
+    def falla_el_adjunto(raiz, e, puerta):
+        if e["id"] == 1:
+            raise OSError("OneDrive no deja escribir")
+        return real(raiz, e, puerta)
+    monkeypatch.setattr(nube, "_aplicar", falla_el_adjunto)
+    r = nube.sincronizar(carpeta, p, AHORA)
+    assert "OneDrive" in r["bajada"]["error"] and r["bajada"]["esperan"] == 2
+    assert not (carpeta / "buzon/m.json").exists()            # el mensaje no llega antes que su adjunto
+    assert [x["id"] for x in p.cola] == [1, 2]
+
+
+def test_lo_que_espera_en_la_cola_no_se_pisa_ni_se_borra(carpeta):
+    p = PuertaDeMentira()
+    nube.sincronizar(carpeta, p, AHORA)
+    p.escribir(9, "publicado/requerimientos.json", None, op="borrar")       # (una fila «nube-9» de mentira)
+    p.cola.clear()
+    p.archivos["buzon/espera.json"] = "nube-10"
+    poner, quitar, _ = nube.plan(nube.archivos_locales(carpeta), p.archivos)
+    assert "publicado/requerimientos.json" not in poner
+    assert "buzon/espera.json" not in quitar
+
+
+def test_lo_de_publicado_que_escribio_la_nube_no_se_borra_de_alla(carpeta):
+    remotos = {"publicado/uso-portal/nube1.json": "aplicado", "publicado/presencia/nube1.json": "aplicado", "buzon/viejo.json": "x"}
+    _, quitar, _ = nube.plan({}, remotos, propias=["publicado/uso-portal/nube1.json", "publicado/presencia/nube1.json"])
+    assert quitar == ["buzon/viejo.json"]
+
+
+def test_esquemas_json_tambien_sube(carpeta):
+    _escribir(carpeta, "esquemas.json", {"publicaciones": {}})
+    assert "esquemas.json" in nube.archivos_locales(carpeta)
+
+
+def test_una_falla_repetida_se_anota_una_vez(monkeypatch, tmp_path):
+    monkeypatch.setattr(nube, "RAIZ_REPO", tmp_path)
+    for _ in range(3):
+        nube._anotar(AHORA, "[ERROR] sin red", falla=True)
+    nube._anotar(AHORA, "[OK] volvió")
+    nube._anotar(AHORA, "[ERROR] sin red", falla=True)
+    log = next((tmp_path / "logs").glob("nube_*.log")).read_text(encoding="utf-8").splitlines()
+    assert [l.split(" ", 2)[2] for l in log] == ["[ERROR] sin red", "[OK] volvió", "[ERROR] sin red"]

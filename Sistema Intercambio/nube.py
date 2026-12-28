@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-"""El Portal en la nube (migración en paralelo, etapa 2): sube a Cloudflare D1 lo que el Portal lee de la carpeta.
+"""El Portal en la nube (migración en paralelo, etapas 2 y 3): sube a Cloudflare D1 lo que el Portal lee de la carpeta
+y baja a la carpeta lo que el Portal escribió en la nube.
 
-    py -3.14 nube.py               # dice qué subiría, sin subir
-    py -3.14 nube.py subir         # sube lo que cambió (lo corre tarea_procesador.cmd después de cada vuelta)
+    py -3.14 nube.py               # dice qué bajaría y qué subiría, sin tocar nada
+    py -3.14 nube.py subir         # baja la cola y sube lo que cambió (lo corre tarea_procesador.cmd después de cada vuelta)
     py -3.14 nube.py configurar    # crea la CLAVE_SYNC de este PC y la carga en el Worker (una vez)
 
 Plan: Documentación/Planes y análisis/2026-12-18-migracion-cloudflare-en-paralelo.md (carpeta Proyectos Claude).
@@ -11,12 +12,22 @@ Lleva **lo mismo que el resumen del teléfono** (`resumen_movil.PARTES` y `armar
 caminos que eligen archivos terminarían eligiendo distinto), pero archivo por archivo y sin cifrar: el Worker del
 Portal está detrás de Cloudflare Access. Cada archivo va con la huella de su texto; solo se sube lo que cambió y se
 borra lo que ya no está. Cada vuelta deja además la hora de revisión («Solo lectura · nube, datos de las HH:MM»),
-como máximo cada LATIDO_SEG si nada cambió.
+como máximo cada LATIDO_SEG si nada cambió. Va también `esquemas.json`: el Portal valida con él antes de guardar.
+
+**Bajar** (etapa 3, antes de subir): lo que el Portal en la nube escribió espera en una cola (tabla `escritos`). Se
+baja en orden (los adjuntos antes que su mensaje) y se deja en la carpeta solo si la ruta está en ESCRIBIBLES (la
+misma regla que `Visualizador Web/nube/src/rutas.js`; las dos se prueban con `pruebas/rutas-casos.json`): un mensaje
+del buzón o un adjunto **nunca reemplaza** uno que ya está; un archivo de `publicado/` (el del navegador de la nube,
+`accesos.json`) se reemplaza con escritura atómica. Lo que no cumple queda «rechazado» en la cola, con el motivo. Si
+algo falla al escribir (OneDrive, permisos), se detiene ahí y lo demás espera la vuelta siguiente: un mensaje nunca
+llega antes que sus adjuntos. Mientras algo espera en la cola, su fila en la nube lleva sha «nube-<id>» y la subida
+no la pisa ni la borra; los archivos de `publicado/` que escribió la nube y que el resumen no lleva (presencia, uso)
+tampoco se borran de allá.
 
 Sube a la puerta del PC (`Visualizador Web/nube/src/sync.js`, Worker «portal-quempin-sync», sin Access), con la
 CLAVE_SYNC de este PC: vive solo en `%LOCALAPPDATA%\\QUEMPIN\\nube-portal.json` (fuera de OneDrive y git). Sin clave
 o sin red no falla la tarea: se anota y sigue en la vuelta siguiente. Cada subida o falla va a
-`logs/nube_AAAA-MM.log`; una vuelta sin cambios no anota nada.
+`logs/nube_AAAA-MM.log`; una vuelta sin cambios no anota nada, y una falla que se repite igual se anota una vez.
 """
 from __future__ import annotations
 
@@ -24,7 +35,9 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import secrets
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -40,6 +53,33 @@ LIMITE_SEG = 60
 LATIDO_SEG = 15 * 60
 MAX_ARCHIVO = 1900 * 1024          # D1: hasta 2 MB por fila (el Worker rechaza más)
 CARPETA_NUBE = RAIZ_REPO / "Visualizador Web" / "nube"
+
+# Qué puede escribir el Portal en la nube: copia de Visualizador Web/nube/src/rutas.js (los mismos casos prueban las dos).
+_NOMBRE = r"[A-Za-z0-9][A-Za-z0-9._\- ]{0,150}"
+ESCRIBIBLES = [
+    re.compile(rf"^buzon/{_NOMBRE}\.json$"),
+    re.compile(rf"^buzon/adjuntos/[A-Za-z0-9_\-]{{1,64}}/{_NOMBRE}$"),
+    re.compile(r"^publicado/accesos\.json$"),
+    re.compile(rf"^publicado/(presencia|uso-portal|ejecucion)/{_NOMBRE}\.json$"),
+    re.compile(rf"^publicado/planificacion/[A-Za-z0-9_\-]{{1,32}}/{_NOMBRE}\.json$"),
+]
+BORRABLES = [
+    re.compile(rf"^buzon/{_NOMBRE}\.json$"),
+    re.compile(r"^buzon/adjuntos/[A-Za-z0-9_\-]{1,64}$"),
+]
+
+
+def _sin_trucos(ruta) -> bool:
+    return isinstance(ruta, str) and len(ruta) <= 260 and not any(
+        p in ("", ".", "..") or p.endswith(".") or p.endswith(" ") for p in ruta.split("/"))
+
+
+def escribible(ruta) -> bool:
+    return _sin_trucos(ruta) and any(r.fullmatch(ruta) for r in ESCRIBIBLES)
+
+
+def borrable(ruta) -> bool:
+    return _sin_trucos(ruta) and any(r.fullmatch(ruta) for r in BORRABLES)
 
 
 def _ruta_secretos() -> Path:
@@ -69,9 +109,15 @@ def huella(texto: str) -> str:
 
 
 def archivos_locales(raiz: Path) -> dict[str, dict]:
-    """{ruta: {"m", "texto", "sha"}} de todo lo que lleva el resumen del teléfono."""
+    """{ruta: {"m", "texto", "sha"}} de todo lo que lleva el resumen del teléfono, más esquemas.json."""
     import resumen_movil
     salida = {}
+    esquemas = Path(raiz) / "esquemas.json"
+    try:
+        t = texto_de(json.loads(esquemas.read_text(encoding="utf-8-sig")))
+        salida["esquemas.json"] = {"m": int(esquemas.stat().st_mtime * 1000), "texto": t, "sha": huella(t)}
+    except (OSError, ValueError):
+        pass
     for parte in resumen_movil.PARTES:
         for ruta, e in resumen_movil.armar_parte(raiz, parte)["archivos"].items():
             t = texto_de(e["d"])
@@ -79,11 +125,14 @@ def archivos_locales(raiz: Path) -> dict[str, dict]:
     return salida
 
 
-def plan(locales: dict[str, dict], remotos: dict[str, str]) -> tuple[list[str], list[str], list[str]]:
-    """(poner, quitar, grandes): lo que cambió o falta allá, lo que allá sobra, y lo que no cabe en D1."""
+def plan(locales: dict[str, dict], remotos: dict[str, str], propias=()) -> tuple[list[str], list[str], list[str]]:
+    """(poner, quitar, grandes): lo que cambió o falta allá, lo que allá sobra, y lo que no cabe en D1. Lo que espera
+    en la cola de la nube (sha «nube-…») no se toca; lo de publicado/ que escribió la nube (propias) no se borra."""
+    espera = {r for r, s in remotos.items() if str(s).startswith("nube-")}
+    propias = set(propias)
     grandes = sorted(r for r, e in locales.items() if len(e["texto"].encode("utf-8")) > MAX_ARCHIVO)
-    poner = sorted(r for r, e in locales.items() if remotos.get(r) != e["sha"] and r not in grandes)
-    quitar = sorted(r for r in remotos if r not in locales)
+    poner = sorted(r for r, e in locales.items() if remotos.get(r) != e["sha"] and r not in grandes and r not in espera)
+    quitar = sorted(r for r in remotos if r not in locales and r not in espera and r not in propias)
     return poner, quitar, grandes
 
 
@@ -102,13 +151,14 @@ class Puerta:
     def __init__(self, url: str, clave_sync: str):
         self.url, self.clave = url, clave_sync
 
-    def _pedir(self, metodo: str, ruta: str, params: dict | None = None, cuerpo: bytes | None = None):
+    def _pedir(self, metodo: str, ruta: str, params: dict | None = None, cuerpo: bytes | None = None, crudo: bool = False):
         q = ("?" + urllib.parse.urlencode(params)) if params else ""
         req = urllib.request.Request(self.url + ruta + q, data=cuerpo, method=metodo, headers={
             "x-clave-sync": self.clave, "content-type": "application/json; charset=utf-8", "user-agent": "QUEMPIN-procesador"})
         try:
             with urllib.request.urlopen(req, timeout=LIMITE_SEG) as r:
-                return json.loads(r.read().decode("utf-8"))
+                contenido = r.read()
+                return contenido if crudo else json.loads(contenido.decode("utf-8"))
         except urllib.error.HTTPError as e:
             try:
                 detalle = json.loads(e.read().decode("utf-8")).get("error") or ""
@@ -130,13 +180,86 @@ class Puerta:
     def revisado(self, t: str) -> None:
         self._pedir("PUT", "/sync/revisado", {"t": t})
 
+    def escritos(self) -> dict:
+        return self._pedir("GET", "/sync/escritos")
+
+    def escrito(self, id_: int) -> bytes:
+        return self._pedir("GET", "/sync/escrito", {"id": id_}, crudo=True)
+
+    def aplicados(self, lista: list[dict]) -> None:
+        self._pedir("POST", "/sync/aplicados", cuerpo=json.dumps(lista).encode("utf-8"))
+
+
+def _destino(raiz: Path, ruta: str) -> Path:
+    """La ruta dentro de la carpeta; nunca fuera (la regla ya lo impide, esto es el segundo candado)."""
+    base = Path(raiz).resolve()
+    p = (base / ruta).resolve()
+    if p == base or base not in p.parents:
+        raise ValueError(f"fuera de la carpeta: {ruta}")
+    return p
+
+
+def _aplicar(raiz: Path, e: dict, puerta) -> str:
+    """Deja un escrito en la carpeta. Devuelve el resultado; OSError si no se pudo (se reintenta)."""
+    ruta, op = e.get("ruta"), e.get("op")
+    if op == "borrar":
+        if not borrable(ruta):
+            return "rechazado: esa ruta no se borra"
+        p = _destino(raiz, ruta)
+        if not p.exists():
+            return "aplicado (no estaba)"
+        if p.is_dir():
+            shutil.rmtree(p)
+        else:
+            p.unlink()
+        return "aplicado"
+    if op != "poner":
+        return f"rechazado: operación {op!r}"
+    if not escribible(ruta):
+        return "rechazado: esa ruta no se escribe"
+    datos = puerta.escrito(e["id"])
+    if ruta.lower().endswith(".json"):
+        try:
+            json.loads(datos.decode("utf-8-sig"))
+        except (UnicodeDecodeError, ValueError):
+            return "rechazado: no es un JSON válido"
+    p = _destino(raiz, ruta)
+    if ruta.startswith("buzon/") and p.exists():
+        return "aplicado (ya estaba)" if p.read_bytes() == datos else "rechazado: ya hay un archivo con ese nombre en el buzón"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(p.name + ".nube.tmp")
+    tmp.write_bytes(datos)
+    os.replace(tmp, p)
+    return "aplicado"
+
+
+def bajar(raiz: Path, puerta, aplicar: bool = True) -> dict:
+    """Lo que el Portal en la nube escribió → la carpeta, en orden. {aplicados, rechazados, esperan, propias, error}."""
+    cola = puerta.escritos()
+    pendientes = sorted(cola.get("pendientes") or [], key=lambda x: x.get("id") or 0)
+    hecho, error = [], None
+    if aplicar:
+        for e in pendientes:
+            try:
+                hecho.append({"id": e["id"], "resultado": _aplicar(raiz, e, puerta), "ruta": e.get("ruta")})
+            except (OSError, ValueError, RuntimeError, ConnectionError) as x:
+                error = f"no se pudo dejar {e.get('ruta')} en la carpeta: {x}"
+                break
+        if hecho:
+            puerta.aplicados([{"id": h["id"], "resultado": h["resultado"]} for h in hecho])
+    return {"aplicados": [h for h in hecho if h["resultado"].startswith("aplicado")],
+            "rechazados": [h for h in hecho if not h["resultado"].startswith("aplicado")],
+            "esperan": len(pendientes) - len(hecho), "propias": cola.get("propias") or [], "error": error}
+
 
 def sincronizar(raiz: Path, puerta, ahora: datetime | None = None, subir: bool = True) -> dict:
-    """Compara con la nube y, con subir=True, sube lo que cambió. Devuelve {poner, quitar, grandes, latido}."""
+    """Baja la cola y, con subir=True, la deja en la carpeta y sube lo que cambió.
+    Devuelve {poner, quitar, grandes, latido, total, bajada}."""
     ahora = ahora or datetime.now().astimezone()
+    bajada = bajar(raiz, puerta, aplicar=subir)
     locales = archivos_locales(raiz)
     remoto = puerta.indice()
-    poner, quitar, grandes = plan(locales, remoto.get("archivos") or {})
+    poner, quitar, grandes = plan(locales, remoto.get("archivos") or {}, bajada["propias"])
     latido = bool(poner or quitar) or latido_toca(remoto.get("revisado"), ahora)
     if subir:
         for r in poner:
@@ -145,14 +268,24 @@ def sincronizar(raiz: Path, puerta, ahora: datetime | None = None, subir: bool =
             puerta.quitar(r)
         if latido:
             puerta.revisado(ahora.isoformat(timespec="seconds"))
-    return {"poner": poner, "quitar": quitar, "grandes": grandes, "latido": latido, "total": len(locales)}
+    return {"poner": poner, "quitar": quitar, "grandes": grandes, "latido": latido, "total": len(locales), "bajada": bajada}
 
 
-def _anotar(ahora: datetime, texto: str) -> None:
+def _anotar(ahora: datetime, texto: str, falla: bool = False) -> None:
+    """A la pantalla y al log. Una falla igual a la anterior no se vuelve a anotar (el 2026-12-21, sin red, se anotó
+    la misma línea cada 5 minutos); lo que sale bien la olvida, así la próxima falla se anota."""
     print(texto)
     try:
         carpeta = RAIZ_REPO / "logs"
         carpeta.mkdir(exist_ok=True)
+        ultima = carpeta / "nube_ultima_falla.txt"
+        anterior = ultima.read_text(encoding="utf-8") if ultima.is_file() else ""
+        if falla:
+            if anterior == texto:
+                return
+            ultima.write_text(texto, encoding="utf-8")
+        elif anterior:
+            ultima.unlink()
         with open(carpeta / f"nube_{ahora:%Y-%m}.log", "a", encoding="utf-8") as f:
             f.write(f"{ahora:%Y-%m-%d %H:%M:%S} {texto}\n")
     except OSError:
@@ -198,16 +331,29 @@ def main(argv=None) -> int:
     try:
         r = sincronizar(Path(raiz), Puerta(_url(), c), ahora, subir=args.accion == "subir")
     except Exception as error:          # sin red, la nube caída: se reintenta en la vuelta siguiente
-        _anotar(ahora, f"[ERROR] {error}")
+        _anotar(ahora, f"[ERROR] {error}", falla=True)
         return 1
+    b = r["bajada"]
     resumen = f"{r['total']} archivos; subir {len(r['poner'])}, borrar {len(r['quitar'])}"
     if r["grandes"]:
-        _anotar(ahora, f"[AVISO] no caben en D1 (más de {MAX_ARCHIVO // 1024} KB): {', '.join(r['grandes'])}")
+        _anotar(ahora, f"[AVISO] no caben en D1 (más de {MAX_ARCHIVO // 1024} KB): {', '.join(r['grandes'])}", falla=True)
     if args.accion != "subir":
-        print(f"[OK] {resumen} (sin subir)")
+        print(f"[OK] {resumen}; en la cola de la nube: {b['esperan']} (sin tocar nada)")
         return 0
+    for h in b["rechazados"]:
+        _anotar(ahora, f"[RECHAZADO] {h['ruta']}: {h['resultado']}")
+    if b["aplicados"]:
+        _anotar(ahora, f"[OK] de la nube a la carpeta: {len(b['aplicados'])} ({', '.join(h['ruta'] for h in b['aplicados'][:5])}"
+                + (", …" if len(b["aplicados"]) > 5 else "") + ")")
+    if b["error"]:
+        _anotar(ahora, f"[ERROR] {b['error']} (quedan {b['esperan']} en la cola)", falla=True)
+        return 1
     if r["poner"] or r["quitar"]:
         _anotar(ahora, f"[OK] {resumen}")
+    try:
+        (RAIZ_REPO / "logs" / "nube_ultima_falla.txt").unlink(missing_ok=True)      # salió bien: la próxima falla se anota
+    except OSError:
+        pass
     return 0
 
 

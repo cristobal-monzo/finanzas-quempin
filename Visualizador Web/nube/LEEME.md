@@ -11,7 +11,8 @@ usuario hasta el cambio. Plan completo: `Documentación/Planes y análisis/2026-
 | 0. Worker cerrado con Access, solo el usuario | En línea 2026-12-18 (Access: All traffic, regla «Cloudflare account») |
 | 1. Mismo sitio: cada ruta se trae de GitHub Pages tal cual | En línea 2026-12-18 (direcciones de vuelta en Entra agregadas) |
 | 2. Espejo de datos: el PC sube a D1, el Portal lee de ahí (solo lectura) | En línea 2026-12-18 |
-| 3. Escritura (vuelta nube → carpeta) | Pendiente |
+| 3. Escritura: el Portal en la nube guarda, el PC lo baja a la carpeta | En línea 2026-12-28 |
+| 4. Uso real (solo el usuario, 2–3 semanas) | Pendiente |
 
 Dirección: <https://portal-quempin.panol-quempin.workers.dev> (`/` lleva a `/finanzas-quempin/portal/`).
 
@@ -44,6 +45,33 @@ Portal en el navegador  ◀──/api/datos/* (Access)────  portal-quemp
 - El Worker no interpreta el JSON de los archivos (el plan gratis da 10 ms de CPU por pedido): lo pega tal cual.
 - Base: `npx wrangler d1 execute portal --remote --file=schema.sql`. Publicar la puerta:
   `npx wrangler deploy --config wrangler.sync.toml`.
+
+## Etapa 3: guardar desde la nube
+
+```
+Portal en la nube ──PUT/DELETE /api/archivo (Access)──▶ portal-quempin: valida la ruta (src/rutas.js) y el JSON
+                                                        → escritos (la cola) + archivos (sha «nube-<id>», se ve al tiro)
+PC: nube.py subir ──GET /sync/escritos, /sync/escrito──▶ la deja en la carpeta (ESCRIBIBLES, la misma regla)
+                  ──POST /sync/aplicados──────────────▶ la cola la suelta; la fila pasa a «aplicado»
+                  ──luego la subida de siempre──────────▶ la fila queda igual a la carpeta
+```
+
+- **Qué se guarda** (`src/rutas.js`; la copia de Python en `nube.py`, las dos con `pruebas/rutas-casos.json`): mensajes
+  y adjuntos del buzón, `publicado/accesos.json` y los archivos por navegador de presencia, uso, ejecución y
+  planificación. Lo demás responde 403. Un JSON roto, 400; más de 1,9 MB, 413 (D1: 2 MB por fila).
+- **En la carpeta**: un mensaje o adjunto del buzón nunca reemplaza uno que ya está; un archivo de `publicado/` se
+  reemplaza con escritura atómica. Si algo falla al escribir, se detiene y lo demás espera: un mensaje nunca llega
+  antes que sus adjuntos. Lo rechazado queda en la cola con el motivo y en `logs/nube_AAAA-MM.log`.
+- **Mientras espera**, la subida del PC no pisa ni borra esa fila (`WHERE sha NOT LIKE 'nube-%'`), y lo de `publicado/`
+  que escribió la nube y el resumen no lleva (presencia, uso) no se borra de allá (`propias`).
+- **El Portal** (`portal/js/resumen.js`, `nbCarpetaRW`) en `*.workers.dev` usa una carpeta que lee y guarda, como la de
+  SharePoint (`gxCarpetaRW`): `rcEscribe()` es verdadero y no hay franja de solo lectura. Revisa el índice como máximo
+  cada 10 s; con la marca de cambio (`meta.cambio`) el Worker contesta «igual» leyendo una sola fila (D1 gratis: 5
+  millones de filas leídas al día; recorrer las ~155 cada 10 s con el equipo entero no alcanzaría).
+- **No llega aún**: lo que el resumen del teléfono no lleva (precios de referencia para sugerir al anotar una compra,
+  `procesado/`). Un adjunto binario se guarda, pero el Portal en la nube no lo vuelve a leer.
+- Pruebas: `pruebas/escritos.test.mjs`, `tests/portal/test_portal_nube.py`, `Sistema Intercambio/tests/test_nube.py` y la
+  de punta a punta `tests/test_nube_integracion.py` (los dos Workers en Node sobre `pruebas/d1.mjs` y `nube.py` por HTTP).
 
 **Microsoft 365**: el Portal pide entrar con la cuenta (`cuenta.js`), que vuelve a
 `<origen>/finanzas-quempin/portal/`. Esa dirección tiene que estar en la app «Portal QUEMPIN» de Entra, plataforma
