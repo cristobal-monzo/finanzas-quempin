@@ -22,10 +22,16 @@ function usoLeer() {
   try { d = JSON.parse(localStorage.getItem(LS_USO) || '{}'); } catch (e) { d = null; }
   return d && typeof d === 'object' && !Array.isArray(d) ? d : {};
 }
+// Una recarga (F5, o el Portal que se pone al día solo) vuelve a abrir la pestaña que estaba a la vista: eso no es
+// abrirla (2026-12-28: Conexiones sumaba una apertura en cada recarga de quien la dejaba abierta).
+const USO_RECARGA = (() => {
+  try { const n = performance.getEntriesByType('navigation')[0]; return !!n && n.type === 'reload'; } catch (e) { return false; }
+})();
 function usoAnotar(herr) {
   if (!herr || herr === uso.ultima) return;     // volver a la misma pestaña sin pasar por otra no cuenta
+  const primera = !uso.ultima;
   uso.ultima = herr;
-  if (herr === 'inicio') return;
+  if (herr === 'inicio' || (primera && USO_RECARGA)) return;
   const d = usoLeer();
   const hoy = usoFecha(new Date());
   d[hoy] = d[hoy] || {};
@@ -145,6 +151,23 @@ function usoHerrActiva() {
 // Qué se tocó: el elemento con que se interactúa y una clave «ancla␟etiqueta». La etiqueta va sin cifras (montos y
 // N° no salen del navegador, y «Guardar 3» y «Guardar 4» son lo mismo); una fila de una lista larga es «una fila».
 function usoTexto(s) { return String(s || '').replace(/\s+/g, ' ').replace(/\d/g, '#').trim().slice(0, 40); }
+// Un campo se nombra por su etiqueta, nunca por su contenido (un menú desplegable juntaba el texto de todas sus opciones)
+function usoNombreCampo(el) {
+  const et = el.labels && el.labels[0] ? el.labels[0].textContent : '';
+  return el.getAttribute('aria-label') || el.getAttribute('title') || et || el.getAttribute('placeholder') ||
+    el.getAttribute('name') || (el.tagName === 'SELECT' ? 'menú' : el.type || el.tagName.toLowerCase());
+}
+// Una fila con datos de una lista que no es tr ni li (los ítems de un menú del Formulador): hermanos iguales (misma
+// etiqueta y clase), textos distintos entre ellos y con cifras. Así «P# Mtto Preventiva…» es «una fila de la lista»,
+// pero «Eliminar» o «Marcar P# para dividir» (igual en todas las filas) conservan su nombre.
+function usoFilaDeDatos(el, txt) {
+  if (!txt.includes('#')) return false;
+  for (let x = el, i = 0; x && x.parentElement && i < 2; x = x.parentElement, i++) {
+    const hermanos = [...x.parentElement.children].filter((c) => c.tagName === x.tagName && c.className === x.className);
+    if (hermanos.length >= 4 && new Set(hermanos.slice(0, 12).map((c) => usoTexto(c.textContent))).size > 1) return true;
+  }
+  return false;
+}
 function usoElemento(t) {
   if (!t || t.nodeType !== 1) t = t && t.parentElement;
   if (!t || !t.closest) return null;
@@ -154,11 +177,13 @@ function usoElemento(t) {
   const fila = el.id ? null : el.closest('tr, li');
   let txt = '';
   if (fila && fila.parentElement && fila.parentElement.children.length > USO_FILAS) txt = 'una fila de la lista';
+  else if (el.matches('input, select, textarea')) txt = usoTexto(usoNombreCampo(el));
   else {
-    txt = usoTexto(el.getAttribute('aria-label') || el.getAttribute('title') || el.textContent ||
-      (el.tagName === 'INPUT' ? el.getAttribute('placeholder') || el.type : '') || el.tagName.toLowerCase());
-    if (!txt) txt = el.tagName.toLowerCase();
+    const propio = el.getAttribute('aria-label') || el.getAttribute('title');
+    txt = usoTexto(propio || el.textContent || el.tagName.toLowerCase());
+    if (!propio && !el.id && usoFilaDeDatos(el, txt)) txt = 'una fila de la lista';
   }
+  if (!txt) txt = el.tagName.toLowerCase();
   return { el, ancla, txt, clave: (ancla + USO_SEP + txt).slice(0, 160), interactivo: el.matches(USO_INTERACTIVO) };
 }
 // Un elemento sin acción que igual parece botón: un texto corto suelto (una ficha, una etiqueta) o una imagen
