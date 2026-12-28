@@ -176,6 +176,68 @@ def test_rendiciones_de_la_foto_al_pdf_y_al_centro_de_costos(navegador, sitio, t
     pagina.context.close()
 
 
+
+def test_rendiciones_envio_a_medias_se_completa_sin_repetir(navegador, sitio):
+    """Rendición de LC (2026-12-28): con dos proyectos, el segundo falló porque su foto ya no se podía leer del disco; cada
+    reintento era otra rendición y repetía el primero. Ahora va la imagen que el Portal ya tiene, y el reintento manda solo
+    lo que faltó, con el mismo id."""
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/centro-costos-carpetas.json": _sobre("procesador", {"paises": {
+        "CL": [{"nombre": "280. Obra de ejemplo", "req": "280", "documentos": 12}, {"nombre": "Gastos Generales", "req": None, "documentos": 3}],
+        "PE": []}})})
+    _rd_librerias(pagina)
+    _menu(pagina, "Rendiciones")
+    pagina.wait_for_function("() => document.querySelectorAll('#rdProyectos option').length >= 2")
+    _rd_subir(pagina, [RD_FACTURA, RD_VOUCHER], ["factura bencina.png", "voucher.png"])
+    # Lo que se sube queda copiado en memoria: no depende del archivo del disco
+    assert pagina.evaluate("() => rd.docs.every((d) => d.archivo instanceof File && d.archivo.size > 0)")
+    fila = lambda i: pagina.locator("#rdFilas > tr").nth(i)
+    for i, proyecto in ((0, "280"), (1, "gastos generales")):
+        fila(i).locator('[data-campo="proyecto"]').fill(proyecto)
+        fila(i).locator('[data-campo="proyecto"]').press("Tab")
+    pagina.locator("#rdDeudor").fill("Persona de Ejemplo")
+
+    def enviar():
+        dlg = pagina.locator("#dlgRdCorreo")
+        for _ in range(3):
+            pagina.locator("#rdEnviar").click()
+            try:
+                dlg.wait_for(state="visible", timeout=3000)
+                break
+            except Exception:
+                pass
+        dlg.get_by_role("button", name="Enviar", exact=True).click()
+        dlg.wait_for(state="hidden")
+
+    # El archivo del documento 2 ya no se lee y no hay imagen de respaldo: sale lo de 280 y el aviso dice qué hacer
+    pagina.evaluate("""() => {
+        const d = rd.docs[1];
+        window.__respaldo = d.paginas;
+        d.archivo = { name: d.nombre, size: 10, arrayBuffer: () => Promise.reject(new DOMException('se movió', 'NotReadableError')) };
+        d.paginas = [];
+    }""")
+    enviar()
+    pagina.wait_for_function("() => document.querySelector('#rdEnviar').textContent === 'Enviar lo que falta'")
+    aviso = pagina.locator("#aviso").inner_text()
+    assert "ya salió lo de 280. Obra de ejemplo" in aviso and "documento 2 (voucher.png)" in aviso, aviso
+    primero = pagina.evaluate(JS_LEER_BUZON)["mensajes"]
+    assert [json.loads(t)["carpeta"] for t in primero.values()] == ["280. Obra de ejemplo"]
+
+    # Con la imagen que el Portal ya tenía, «Enviar lo que falta» manda solo Gastos Generales, en la misma rendición
+    pagina.evaluate("() => { rd.docs[1].paginas = window.__respaldo; }")
+    enviar()
+    pagina.wait_for_function("() => document.querySelector('#rdEnviar').textContent === 'Rendición enviada'")
+    mensajes = [json.loads(t) for t in pagina.evaluate(JS_LEER_BUZON)["mensajes"].values()]
+    assert sorted(m["carpeta"] for m in mensajes) == ["280. Obra de ejemplo", "Gastos Generales"]
+    assert len({m["rendicion"]["id"] for m in mensajes}) == 1
+    assert sum(1 for m in mensajes if m["rendicion"].get("pdf")) == 1
+    [gg] = [m for m in mensajes if m["carpeta"] == "Gastos Generales"]
+    assert gg["archivos"][0]["nombre"].endswith(".jpg") and gg["rendicion"]["documentos"][0]["n"] == 2
+    assert pagina.evaluate("() => rd.cab.parcial") is None
+    assert not errores
+    pagina.context.close()
+
+
 def _rd_correo_igual(pagina, rendiciones):
     """QRendiciones.correo (la vista previa) y armar() de correo_rendiciones.py: mismo asunto y mismo HTML."""
     import re

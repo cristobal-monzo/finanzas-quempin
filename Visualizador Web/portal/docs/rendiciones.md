@@ -67,6 +67,9 @@ las iniciales salen del nombre del deudor (sin tildes ni «de», «la»...); el 
   Safari), por SharePoint con la cuenta Microsoft 365 (abajo, «Desde el celular»).
 - Un mensaje `documento-cc` por carpeta, con `rendicion` (id común, N°, tipo, deudor, total, cantidad y los datos de cada
   documento). Archivo: `<N° rendición> - <n> <Tipo> <N°><ext>`. Esquema: `Sistema Intercambio/esquemas/mensajes/documento-cc.json`.
+- **Envío a medias** (rendición de LC, 2026-12-28): si un proyecto falla, los ya enviados quedan en `cab.parcial` y el botón dice
+  «Enviar lo que falta»: manda solo el resto, con el mismo id (el procesador junta todo en un registro). Cada archivo se copia
+  en memoria al agregarlo; si aun así no se lee, viaja la imagen que ya tiene el Portal (`rdArchivoParaCC`).
 - El procesador (`documentos_cc.py`) copia los archivos a «Facturas y Boletas/<país>/<carpeta>/» y publica
   `rendiciones.json`. `driver.py status` del Centro de Costos muestra esos datos para el Paso 2, y la skill los usa tal cual.
 - «Rendiciones enviadas» lee lo publicado y lo que espera en el buzón (`rdLeerEnvios`).
