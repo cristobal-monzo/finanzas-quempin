@@ -276,7 +276,7 @@ def entorno(tmp_path, monkeypatch):
                 if 2 <= libre < fila and not hoja.cell(libre, 2).value and not hoja.cell(libre, 6).value:
                     fila = libre
                 # Como el Excel desde el 2026-11-06: el N° lo da la fórmula =SI(B<>"";FILA()-1;"")
-                real = fila - 1
+                real = o["numero"] if o.get("fijaNumero") else fila - 1
                 if o.get("exigeNumero") and real != o["numero"]:
                     resultados.append({"i": i, "ok": False, "fila": fila, "detalle": f"la fórmula le daba el N° {real}"})
                     continue
@@ -756,3 +756,71 @@ def test_excel_tiene_la_operacion_eliminar_y_no_borra_filas():
     ps1 = pe.SCRIPT_EXCEL.read_text(encoding="utf-8-sig")
     assert "$o.op -eq 'eliminar'" in ps1 and "HasFormula" in ps1
     assert ".Delete()" not in ps1.replace("Validation.Delete()", "")
+
+
+# ---- El N° por año (decisión del usuario, 2026-12-28: 2027 → 27001, 27002…) ----------------------------------------
+def test_el_bloque_del_anio_empieza_en_2027():
+    assert pe.bloque_del_anio(2026) is None and pe.bloque_del_anio(2027) == 27000 and pe.bloque_del_anio(2028) == 28000
+    assert pe.siguiente_del_anio({3, 353}, 2027) == 27001
+    assert pe.siguiente_del_anio({353, 27001, 27002, 28001}, 2027) == 27003
+    assert pe.es_del_bloque(27999, 2027) and not pe.es_del_bloque(28001, 2027) and not pe.es_del_bloque(354, 2027)
+
+
+@pytest.fixture
+def con_anio(monkeypatch):
+    """El N° por año ya corre este año: así se prueba sin esperar a 2027."""
+    anio = datetime.now().year
+    monkeypatch.setattr(pe, "ANIO_CORRELATIVO", anio)
+    return (anio % 100) * 1000
+
+
+def test_el_primero_del_anio_queda_con_el_correlativo_001_escrito_como_valor(tmp_path, entorno, con_anio):
+    raiz, escritas = entorno
+    ruta = _planilla(tmp_path, [(1, "A"), (2, "B")])
+    rq.publicar(raiz, ruta)
+    ic.enviar(raiz, _mensaje(con_anio + 1, herramienta="portal", enviado=_hace(5), titulo="Mantención Iquique"))
+    pe.vuelta(raiz, ruta)
+    [op] = escritas[0]
+    assert op["numero"] == con_anio + 1 and op["fijaNumero"] is True
+    assert _publicados(raiz)[con_anio + 1]["titulo"] == "Mantención Iquique"
+
+
+def test_un_n_de_antes_pedido_por_un_portal_viejo_queda_con_el_del_anio(tmp_path, entorno, con_anio):
+    """Un navegador con el Portal de 2026 pide el 3 (el siguiente seguido): queda con el primero del año."""
+    raiz, escritas = entorno
+    ruta = _planilla(tmp_path, [(1, "A"), (2, "B")])
+    rq.publicar(raiz, ruta)
+    ic.enviar(raiz, _mensaje(3, herramienta="portal", enviado=_hace(5), titulo="Del Portal viejo"))
+    pe.vuelta(raiz, ruta)
+    pub = _publicados(raiz)
+    assert pub[con_anio + 1]["titulo"] == "Del Portal viejo" and 3 not in pub
+    resultado = list(_archivados(raiz).values())[0]
+    assert resultado["estado"] == "aplicado" and any(f"quedó con el N° {con_anio + 1}" in d for d in resultado["detalle"])
+
+
+def test_dos_a_la_vez_con_el_mismo_n_del_anio_siguen_el_correlativo(tmp_path, entorno, con_anio):
+    raiz, escritas = entorno
+    ruta = _planilla(tmp_path, [(1, "A"), (con_anio + 1, "B")])
+    rq.publicar(raiz, ruta)
+    ic.enviar(raiz, _mensaje(con_anio + 2, herramienta="portal", enviado=_hace(5), titulo="Primera"))
+    ic.enviar(raiz, _mensaje(con_anio + 2, herramienta="portal", enviado=_hace(4), titulo="Segunda"))
+    pe.vuelta(raiz, ruta)
+    pub = _publicados(raiz)
+    assert (pub[con_anio + 2]["titulo"], pub[con_anio + 3]["titulo"]) == ("Primera", "Segunda")
+
+
+def test_antes_del_anio_correlativo_sigue_la_numeracion_de_siempre(tmp_path, entorno, monkeypatch):
+    monkeypatch.setattr(pe, "ANIO_CORRELATIVO", datetime.now().year + 1)
+    raiz, escritas = entorno
+    ruta = _planilla(tmp_path, [(1, "A"), (2, "B")])
+    rq.publicar(raiz, ruta)
+    ic.enviar(raiz, _mensaje(3, herramienta="portal", enviado=_hace(5), titulo="Sigue"))
+    pe.vuelta(raiz, ruta)
+    [op] = escritas[0]
+    assert op["numero"] == 3 and "fijaNumero" not in op and _publicados(raiz)[3]["titulo"] == "Sigue"
+
+
+def test_el_excel_escribe_el_n_del_anio_como_valor():
+    ps1 = pe.SCRIPT_EXCEL.read_text(encoding="utf-8-sig")
+    assert "if ($o.fijaNumero) { $hoja.Cells.Item($fila, 1).Value2 = $numero }" in ps1
+    assert ps1.index("$o.fijaNumero") < ps1.index("$real = $hoja.Cells.Item($fila, 1).Value2")

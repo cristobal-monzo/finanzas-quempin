@@ -52,7 +52,7 @@ MAX_RENDICIONES = 300
 CARPETA_ADJUNTOS = "adjuntos"
 DIAS_ESPERA = 7
 EXTENSIONES = {".pdf", ".png", ".jpg", ".jpeg", ".heic"}   # las de auditor_centro_costos.EXTENSIONES_VALIDAS
-_CON_NUMERO = re.compile(r"^\s*(\d{1,4}t?)\s*[.\-_)]", re.IGNORECASE)
+_CON_NUMERO = re.compile(r"^\s*(\d{1,5}t?)\s*[.\-_)]", re.IGNORECASE)
 
 
 def _clave(nombre: str) -> str:

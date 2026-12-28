@@ -484,6 +484,11 @@ $('#btnBuscar').addEventListener('click', () => {
 });
 
 document.addEventListener('keydown', teclas);
+// ---- Los años a la vista (js/anios.js) ----
+$('#btnAnio').addEventListener('click', () => { if ($('#anPanel').hidden) anAbrir(); else anCerrar(true); });
+$('#anPanel').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); anCerrar(true); } });
+$('#anTodos').addEventListener('click', () => anElegir([]));
+anPintarBoton();
 // ---- Notificaciones (js/notificaciones.js) ----
 $('#btnNotif').addEventListener('click', () => { if ($('#ntPanel').hidden) ntAbrir(); else ntCerrar(true); });
 $('#ntPanel').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); ntCerrar(true); } });
@@ -501,6 +506,8 @@ document.addEventListener('click', (e) => {
   const popN = $('#ntPanel');
   if (!popN.hidden && !ntRecien && !popN.contains(e.target) && !$('#btnNotif').contains(e.target) && !e.composedPath().includes($('#aviso'))) ntCerrar(false);
   if (!popU.hidden && !usuarioRecien && !popU.contains(e.target) && !$('#btnUsuario').contains(e.target)) cerrarUsuario(false);
+  const popA = $('#anPanel');
+  if (!popA.hidden && !anios.recien && !popA.contains(e.target) && !$('#btnAnio').contains(e.target)) anCerrar(false);
   // La ventanita de la Planificación: tocar fuera la cierra (otra casilla abre la suya). Se mira el camino del clic, no
   // su destino: al cambiar algo la ventanita se repinta y el botón tocado ya no está en ella.
   const popP = $('#plPop');

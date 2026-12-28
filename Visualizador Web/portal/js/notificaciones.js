@@ -450,6 +450,7 @@ function ntPintarPanel() {
 function ntAbrir() {
   const p = $('#ntPanel');
   cerrarUsuario(false);
+  anCerrar(false);
   p.hidden = false;
   $('#btnNotif').setAttribute('aria-expanded', 'true');
   ntPintar();

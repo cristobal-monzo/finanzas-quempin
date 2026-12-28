@@ -3573,10 +3573,11 @@ dialog[open] { max-height: calc(100dvh - 32px); overflow: hidden; display: flex;
   .pl-dia-op { min-height: 44px; }
   .pl-dias-r, .pl-op-btn, .pl-pop-volver, .pl-aus-op, .pl-veh-op { min-height: 36px; }
 }
-/* Teléfonos angostos (360 px): con Usuario y Proyecto en la cabecera, todo un poco más junto */
-@media (max-width: 380px) {
+/* Teléfonos angostos (360–414 px; hasta 380 px antes del botón del año, 2026-12-28): todo un poco más junto */
+@media (max-width: 420px) {
   .cab { gap: 2px; padding-left: 4px; }
   .cab-btn { width: 40px; }
+  .cab-btn.btn-anio { width: auto; }
   .marca { font-size: 16px; padding: 0 4px; }
 }
 
@@ -3959,6 +3960,36 @@ button.pn-fila:focus-visible { outline: 2px solid var(--brand-orange); outline-o
 /* ---- Notificaciones (2026-12-28, js/notificaciones.js): la campana, su panel, la franja de lo importante y el aviso al
    equipo. Maquetas B + D (Documentación/Planes y análisis/2026-12-18-notificaciones-portal-maquetas.html). ---- */
 .notif { position: relative; flex: 0 0 auto; }
+
+/* ---- Los años a la vista (2026-12-28, js/anios.js): el botón de la cabecera, su lista y la línea de lo que queda fuera ---- */
+.anio { position: relative; flex: 0 0 auto; }
+.btn-anio { width: auto; min-width: 44px; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center;
+  font: inherit; font-size: 14px; font-weight: 900; letter-spacing: 0.02em; }
+.btn-anio.otro { box-shadow: inset 0 0 0 1.5px var(--brand-orange); }
+.btn-anio .an-corto { display: none; }
+.an-panel { width: min(300px, calc(100vw - 24px)); }
+.an-panel[hidden] { display: none; }
+.an-tit { display: flex; align-items: center; gap: 2px; margin: 0 2px 8px; font-size: 15px; }
+.an-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.an-op { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
+.an-op:hover { background: var(--tinte); }
+.an-op input { width: 18px; height: 18px; accent-color: var(--brand-orange); margin: 0; }
+.an-anio { font-weight: 900; font-size: 15px; }
+.an-n { margin-left: auto; font-size: 12.5px; color: var(--text-secondary); }
+.an-todos { margin-top: 6px; border-top: 1px solid var(--border-hairline); border-radius: 0; padding-top: 8px; }
+.an-todos[aria-pressed="true"] .t { color: var(--brand-orange-ink); }
+.an-todos[aria-pressed="true"] .t::after { content: ' ✓'; }
+.an-nota { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 10px; font-size: 13px; color: var(--text-secondary); }
+.an-nota[hidden] { display: none; }
+.an-nota .cx-enlace { min-height: 30px; padding: 0 10px; font-size: 13px; }
+/* En el teléfono: solo el año (o «2 años»), y la lista a lo ancho, como la del usuario. Va después de lo de arriba. */
+@media (max-width: 760px) {
+  .btn-anio { min-width: 0; padding: 0 5px; font-size: 13px; }
+  .btn-anio > svg { display: none; }
+  .btn-anio .an-largo { display: none; }
+  .btn-anio .an-corto { display: inline; }
+  .an-panel { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; }
+}
 .btn-notif { position: relative; }
 .nt-cuenta {
   position: absolute; top: 3px; right: 1px; min-width: 18px; height: 18px; padding: 0 5px;

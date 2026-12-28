@@ -129,6 +129,11 @@ SOLO_FORMULADOR = ("presupuesto", "valorOfertado", "valorAdjudicado")
 ESPERA_FILA = timedelta(hours=24)
 # Ver el docstring: el N° es la fórmula de la Planilla y su columna está protegida (2026-11-06).
 FIJAR_N = False
+# El N° por año (decisión del usuario, 2026-12-28): desde este año, un requerimiento nuevo lleva el año y un
+# correlativo de 3 cifras que vuelve a 001 cada año (2027 → 27001, 27002…; 2028 → 28001). Sigue siendo un entero:
+# los TAG («27001-001»), las carpetas («27001. Nombre») y las fichas funcionan igual. Los N° de antes (3–353) no se
+# tocan. La fórmula FILA()-1 de la Planilla ya no da ese N°: el escritor lo pone como valor (op «nueva», «fijaNumero»).
+ANIO_CORRELATIVO = 2027
 INTENTOS_LISTA = 3
 # La hoja entera protegida con contraseña (decisión del usuario, 2026-11-11: los requerimientos se ingresan solo por el
 # Portal y el Excel queda de respaldo). Solo este módulo la desprotege para escribir y la vuelve a proteger. La
@@ -258,6 +263,22 @@ def plan_fijar(filas: list[dict], publicados: list[dict]) -> tuple[list[dict], l
 
 def numeros_tomados(filas: list[dict]) -> set:
     return {f["numero"] for f in filas if f["numero"] is not None}
+
+
+def bloque_del_anio(anio: int) -> int | None:
+    """El primer N° del año menos uno (2027 → 27000), o None si ese año todavía numera seguido (antes de 2027)."""
+    return (anio % 100) * 1000 if anio >= ANIO_CORRELATIVO else None
+
+
+def es_del_bloque(numero: int, anio: int) -> bool:
+    base = bloque_del_anio(anio)
+    return base is not None and base < numero < base + 1000
+
+
+def siguiente_del_anio(tomados: set, anio: int) -> int:
+    """El siguiente N° libre del año: el mayor de su bloque más uno (27001 si es el primero)."""
+    base = bloque_del_anio(anio)
+    return max((n for n in tomados if base < n < base + 1000), default=base) + 1
 
 
 # Excel interpreta lo que se le escribe como si se tecleara: un texto que empieza con = + - @ sería una fórmula, y
@@ -510,7 +531,13 @@ def vuelta(raiz: Path | None = None, planilla: Path | None = None, simular: bool
             continue
         numero = pedido = int(m["requerimiento"]["numero"])
         detalle = []
-        if numero in tomados:
+        por_anio = m.get("numeroLibre") and bloque_del_anio(ahora.year) is not None
+        if por_anio and not es_del_bloque(numero, ahora.year):
+            # Del Portal con un N° que no es de este año (un navegador con el Portal de antes, o pedido el 31-12):
+            # toma el siguiente del año
+            numero = siguiente_del_anio(tomados | reservados, ahora.year)
+            detalle.append(f"El N° {pedido} no es de {ahora.year}: quedó con el N° {numero}.")
+        elif numero in tomados:
             dueno = next((f["titulo"] for f in filas if f["numero"] == numero), "")
             # ¿Es el mismo proyecto, ya escrito (una vuelta que se cortó después de guardar)?
             if requerimientos.normalizar_encabezado(dueno) == requerimientos.normalizar_encabezado(m["requerimiento"].get("titulo")):
@@ -523,7 +550,7 @@ def vuelta(raiz: Path | None = None, planilla: Path | None = None, simular: bool
                 avisos.append(f"N° {numero} pedido por el Formulador ya es «{dueno}».")
                 continue
             # Del Portal: nadie usó todavía ese N° fuera de la planilla, así que toma el siguiente libre
-            libre = max(tomados | reservados) + 1
+            libre = siguiente_del_anio(tomados | reservados, ahora.year) if por_anio else max(tomados | reservados) + 1
             detalle.append(f"El N° {numero} ya lo tenía «{dueno or 'otro requerimiento'}»: quedó con el N° {libre}.")
             numero = libre
         formulacion = None
@@ -537,6 +564,8 @@ def vuelta(raiz: Path | None = None, planilla: Path | None = None, simular: bool
         op["numero"] = numero
         # El N° lo da la fórmula: uno que ya está en una carpeta y un código tiene que coincidir
         op["exigeNumero"] = not m.get("numeroLibre")
+        if numero > 9999:
+            op["fijaNumero"] = True      # la fórmula FILA()-1 no da un N° del año: se escribe como valor
         tomados.add(numero)
         nuevas[(pedido, norma(m["requerimiento"].get("titulo")))] = op
         escribir_m.append((m, op, detalle, {}))

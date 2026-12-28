@@ -1155,7 +1155,9 @@ function ejPintarLista() {
   // Solo con datos anotados: con algo guardado con su N° o su TAG
   const anotadas = ejConDatosSet();
   const conDatos = (t) => ejClaves(t).some((k) => anotadas.has(k));
-  const listas = { ejecucion: ejTarjetas('ejecucion'), entregados: ejTarjetas('entregados') };
+  // Los años a la vista (js/anios.js); lo de otros años de esta pestaña lo cuenta la línea de arriba
+  const listas = { ejecucion: ejTarjetas('ejecucion').filter(anTarjetaVale), entregados: ejTarjetas('entregados').filter(anTarjetaVale) };
+  anNota('ejAnios', ejTarjetas(ej.pestana).filter((t) => !anTarjetaVale(t) && (!ej.conDatos || conDatos(t))).map(anDeTarjeta));
   document.querySelectorAll('#ejPestanas [data-pestana]').forEach((b) => {
     const id = b.dataset.pestana, n = listas[id].filter((t) => !ej.conDatos || conDatos(t)).length;
     b.setAttribute('aria-selected', String(id === ej.pestana));
