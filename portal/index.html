@@ -22,8 +22,8 @@
 <script src="../cuenta.js"></script>
 <!-- El QR de cada ítem del Pañol (2026-12-09, js/panol.js): el mismo generador que las etiquetas impresas del Pañol -->
 <script src="../qrcode.min.js"></script>
-<link rel="stylesheet" href="portal.css?v=8ce255840261">
-<meta name="quempin-version" content="master@4714a4e 2026-12-28">
+<link rel="stylesheet" href="portal.css?v=286da4c0dced">
+<meta name="quempin-version" content="master@df765b2 2026-12-28">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -65,6 +65,22 @@
     </button>
     <!-- Un solo modo claro/oscuro para el portal y todas las herramientas abiertas en él -->
     <button class="cab-btn" id="btnTema" type="button" aria-label="Modo oscuro" title="Modo oscuro"></button>
+    <!-- Notificaciones (2026-12-28, js/notificaciones.js): los avisos al equipo y lo de tus proyectos -->
+    <div class="notif">
+      <button class="cab-btn btn-notif" id="btnNotif" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ntPanel" aria-label="Notificaciones" title="Notificaciones">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>
+        <span class="nt-cuenta" id="ntCuenta" aria-hidden="true" hidden></span>
+      </button>
+      <div class="pop-proyecto nt-panel" id="ntPanel" role="dialog" aria-labelledby="ntTitulo" hidden>
+        <div class="nt-cab">
+          <h2 id="ntTitulo">Notificaciones</h2>
+          <button class="cx-enlace" id="ntTodo" type="button" hidden>Marcar todo leído</button>
+        </div>
+        <p class="pop-nota" id="ntSinUsuario" hidden>Elige tu usuario para ver lo de tus proyectos.</p>
+        <div class="nt-lista sin-barra" id="ntLista"></div>
+        <div class="nt-pie" id="ntPie"><button class="nt-nuevo" id="ntNuevo" type="button" hidden>+ Aviso al equipo</button></div>
+      </div>
+    </div>
     <!-- Quién trabaja (2026-10-16): sus iniciales quedan en 'quempin_usuario', la misma clave del
          Formulador (js/usuario.js): elegirlas aquí vale allá, que las usa como responsable y autor. -->
     <div class="usuario">
@@ -89,6 +105,14 @@
       </div>
     </div>
   </header>
+
+  <!-- Un aviso al equipo marcado «Importante»: se ve aquí hasta que cada uno lo marca leído (js/notificaciones.js) -->
+  <div class="nt-franja" id="ntFranja" role="status" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>
+    <span class="nt-franja-tx"><b id="ntFranjaQuien"></b> <span id="ntFranjaTexto"></span></span>
+    <button class="nt-franja-mas" id="ntFranjaMas" type="button" hidden aria-label="Ver los demás avisos"></button>
+    <button class="nt-franja-ok" id="ntFranjaOk" type="button">Entendido</button>
+  </div>
 
   <div class="cuerpo">
     <nav class="menu" id="menu" aria-label="Herramientas QUEMPIN">
@@ -867,6 +891,27 @@
   </form>
 </dialog>
 
+<!-- Notificaciones: escribir o cambiar un aviso al equipo (solo CM, NB y ES; js/notificaciones.js) -->
+<dialog id="dlgNtAviso" aria-labelledby="dlgNtAvisoTit">
+  <form method="dialog" class="dlg" id="ntAvisoForm">
+    <h2 id="dlgNtAvisoTit">Aviso al equipo</h2>
+    <button class="dlg-x" value="" formnovalidate aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <label class="nt-campo"><span>Mensaje</span><textarea id="ntTexto" rows="4" maxlength="500" required></textarea></label>
+    <fieldset class="nt-para">
+      <legend>Para</legend>
+      <label><input type="radio" name="ntPara" id="ntParaTodos" value="todos" checked> Todo el equipo</label>
+      <label><input type="radio" name="ntPara" id="ntParaAlgunos" value="algunos"> Elegir personas</label>
+      <div class="nt-personas" id="ntPersonas" hidden></div>
+    </fieldset>
+    <div class="nt-fila">
+      <label class="nt-campo"><span>Se ve hasta</span><input type="date" id="ntHasta" required></label>
+      <label class="nt-check"><input type="checkbox" id="ntImportante"> Importante <span class="info" data-etiqueta="Qué hace «Importante»">Además de la campana, se ve en una franja bajo la cabecera hasta que cada persona lo marca leído.</span></label>
+    </div>
+    <p class="nt-error" id="ntAvisoError" role="alert" hidden></p>
+    <div class="dlg-acc"><button class="cx-enlace" value="" formnovalidate>Cancelar</button><button class="btn-pri" id="ntEnviar" type="submit">Enviar</button></div>
+  </form>
+</dialog>
+
 <!-- Planificación semanal: qué imprimir o guardar en PDF (lo arma plDocumento() en #plDoc, solo para el papel) -->
 <dialog id="dlgPlExportar" aria-labelledby="dlgPlExportarTit">
   <form method="dialog" class="dlg">
@@ -1095,6 +1140,8 @@
      tema: la clave de modo claro/oscuro de esa herramienta, que el botón del portal también fija.
      proyecto: cómo se abre con el proyecto elegido (formulador, gantt, tag, af).
      pestanas: las de una calculadora (su id es el data-tab de la Calculadora: assets/gases.js).
+     avisan: quién da avisos al equipo en la campana (2026-12-28, pedido del usuario: CM, encargado del Portal, y NB y
+             ES, administradores); los administradores de accesos también pueden.
      usuarios: las iniciales del equipo para el selector de usuario (2026-10-16); las mismas del Formulador
                (js/usuario.js) y de Sistema QUEMPIN (app/config.py, USUARIOS): si el equipo cambia, en los tres.
      personal: a quiénes se asigna en la Planificación semanal (pedido del 2026-10-20). Incluye a todos los
@@ -1106,6 +1153,7 @@
 {
   "usuarios": ["NB", "ES", "LC", "CM", "MP"],
   "administradores": ["CM"],
+  "avisan": ["CM", "NB", "ES"],
   "personal": ["NB", "ES", "LC", "CM", "MP", "EV", "RL"],
   "nombres": {"NB": "Nicolás Becker", "ES": "Enzo Saavedra", "CM": "Cristóbal Monzó", "LC": "Lucas Contreras", "MP": "Matías Pérez", "EV": "Eric Vergara", "RL": "René Loyola"},
   "revisoresRendiciones": ["NB", "CM"],
@@ -1408,14 +1456,14 @@ if (window.top !== window.self) {
 </script>
 <!-- El código del Portal, una parte por vista (portal/js/). El orden importa: base.js primero y
      arranque.js al final, que engancha todo. Ver portal/CLAUDE.md. -->
-<script src="js/base.js?v=ea1ca8497e98"></script>
+<script src="js/base.js?v=7fb8e7865cf5"></script>
 <script src="js/conexiones.js?v=2fe0d6536559"></script>
 <script src="js/resumen.js?v=59be586c8434"></script>
 <script src="js/accesos.js?v=c9022935b90e"></script>
-<script src="js/graph.js?v=7cb7144cc7bc"></script>
-<script src="js/recorrido.js?v=730189817b0c"></script>
-<script src="js/inicio.js?v=95f8ef47fb25"></script>
-<script src="js/planificacion.js?v=ca896ea07cb3"></script>
+<script src="js/graph.js?v=b57c0d4e995c"></script>
+<script src="js/recorrido.js?v=b37461862ca3"></script>
+<script src="js/inicio.js?v=6ecfa8ad91b3"></script>
+<script src="js/planificacion.js?v=d5e70528578e"></script>
 <script src="js/uso.js?v=d21437a33ffb"></script>
 <script src="js/meses.js?v=d224d22c1995"></script>
 <script src="js/subir.js?v=3edac8712d31"></script>
@@ -1425,11 +1473,12 @@ if (window.top !== window.self) {
 <script src="js/revision.js?v=5241789a002a"></script>
 <script src="js/usoportal.js?v=2c8407572c1b"></script>
 <script src="js/planilla.js?v=648288126777"></script>
-<script src="js/ejecucion.js?v=999f0403abdb"></script>
+<script src="js/ejecucion.js?v=8e3664d34dba"></script>
 <script src="js/llevar.js?v=572dec84bc32"></script>
-<script src="js/buscador.js?v=ff088ee2edef"></script>
+<script src="js/buscador.js?v=249f0e7f6d6b"></script>
 <script src="js/observaciones.js?v=345b2c2c555d"></script>
+<script src="js/notificaciones.js?v=d9c7db2f0557"></script>
 <script src="js/tema.js?v=eec696a4a418"></script>
-<script src="js/arranque.js?v=00c3d08248e9"></script>
+<script src="js/arranque.js?v=ccf79e043eba"></script>
 </body>
 </html>

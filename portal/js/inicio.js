@@ -169,4 +169,5 @@ function rcAlCambiarUsuario() {
   if (!$('#vistaPlan').hidden) plPintar();     // la Planificación semanal también marca lo suyo
   if (!$('#vistaEjecucion').hidden) ejPintar();
   if (!$('#vistaObservaciones').hidden) obsPintar();
+  ntPintar();      // la campana es de cada persona
 }

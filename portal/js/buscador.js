@@ -159,6 +159,7 @@ function enfocarBuscador() {
 
 function cerrarFlotantes() {
   cerrarUsuario(false);
+  ntCerrar(false);
   plCerrarPop(false);
   if (!$('#resultados').hidden && document.activeElement !== $('#buscar')) cerrarBusqueda();
 }

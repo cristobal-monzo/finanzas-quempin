@@ -1465,6 +1465,7 @@ function plCargar(siempre) {
     if (cambio || siempre) {
       plRepintarLlegado();
       plPintarAlarmaGlobal();
+      ntPintar();      // lo que otro te planificó (js/notificaciones.js)
       if (!$('#vistaEjecucion').hidden) ejPintar();      // el equipo de la semana y los días por traer
     } else if (!$('#vistaPlan').hidden) plPintarFrescura();
     // Se cambió de semana mientras se leía: falta la nueva
