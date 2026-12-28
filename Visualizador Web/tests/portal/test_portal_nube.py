@@ -14,7 +14,7 @@ from portal_comun import *  # noqa: F401,F403
 
 # Las rutas que acepta el Worker (Visualizador Web/nube/src/rutas.js; sus pruebas las comparan con las de Python)
 ESCRIBIBLES = [r"^buzon/[^/]+\.json$", r"^buzon/adjuntos/[^/]+/[^/]+$", r"^publicado/accesos\.json$",
-               r"^publicado/(presencia|uso-portal|ejecucion)/[^/]+\.json$", r"^publicado/planificacion/[^/]+/[^/]+\.json$"]
+               r"^publicado/(presencia|uso-portal|ejecucion|avisos|notificaciones)/[^/]+\.json$", r"^publicado/planificacion/[^/]+/[^/]+\.json$"]
 
 
 class WorkerDeMentira:

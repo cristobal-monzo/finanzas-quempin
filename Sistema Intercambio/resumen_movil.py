@@ -73,6 +73,10 @@ def _base(raiz: Path, hoy: date):
     for n in ("requerimientos", "proyectos", "analisis-financiero", "licitaciones", "accesos",
               "centro-costos-carpetas", "rendiciones", "panol"):
         yield pub / f"{n}.json"
+    # La campana del Portal (2026-12-28): los avisos al equipo y lo que cada persona leyó; en el teléfono solo se ven
+    for sub in ("avisos", "notificaciones"):
+        if (pub / sub).is_dir():
+            yield from sorted((pub / sub).glob("*.json"))
     buzon = raiz / "buzon"
     if buzon.is_dir():
         yield from (p for p in sorted(buzon.glob("*.json")) if p.stat().st_size <= MAX_BUZON)

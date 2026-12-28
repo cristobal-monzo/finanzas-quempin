@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "avisos/<dispositivo>.json (Portal: avisos al equipo de la campana de notificaciones)",
+  "description": "Los avisos al equipo que se escriben en la campana del Portal QUEMPIN (2026-12-28, pedido del usuario: CM es el encargado del Portal y NB y ES los administradores; los tres pueden dar avisos, los demás solo los leen). Cada aviso: 'id' fijo, 'texto' (hasta 500 caracteres), 'para' (iniciales; vacío = todo el equipo), 'hasta' (el último día que se ve; después desaparece para todos), 'importante' (además se ve en una franja bajo la cabecera hasta que cada uno lo marca leído) y 'activo' (false = quitado). Cada navegador escribe solo su archivo (publicado/avisos/<dispositivo>.json) y lo vigente es la unión de todos: en cada 'id' manda el cambio más reciente ('t'). El Portal no muestra un aviso cuyo 'por' no puede dar avisos.",
+  "dueno": "portal",
+  "type": "object",
+  "properties": {
+    "dispositivo": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{8,24}$"
+    },
+    "avisos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]{6,40}$"
+          },
+          "texto": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "para": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Z]{2,3}$"
+            }
+          },
+          "hasta": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "importante": {
+            "type": "boolean"
+          },
+          "activo": {
+            "type": "boolean"
+          },
+          "creado": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+          },
+          "t": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+          },
+          "por": {
+            "type": "string",
+            "pattern": "^[A-Z]{2,3}$"
+          }
+        },
+        "required": [
+          "id",
+          "texto",
+          "para",
+          "hasta",
+          "importante",
+          "activo",
+          "t",
+          "por"
+        ]
+      }
+    }
+  },
+  "required": [
+    "dispositivo",
+    "avisos"
+  ]
+}

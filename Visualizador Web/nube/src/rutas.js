@@ -6,7 +6,7 @@
 //   buzon/<mensaje>.json                      un pedido a otra herramienta (nunca se reemplaza uno que ya está)
 //   buzon/adjuntos/<id>/<archivo>             los archivos de un documento-cc, una rendición o una observación
 //   publicado/accesos.json                    qué ve y edita cada persona (un administrador)
-//   publicado/(presencia|uso-portal|ejecucion)/<navegador>.json
+//   publicado/(presencia|uso-portal|ejecucion|avisos|notificaciones)/<navegador>.json
 //   publicado/planificacion/<semana|lista|cierres|meses>/<navegador>.json
 
 const NOMBRE = '[A-Za-z0-9][A-Za-z0-9._\\- ]{0,150}';
@@ -14,7 +14,7 @@ export const ESCRIBIBLES = [
   new RegExp(`^buzon/${NOMBRE}\\.json$`),
   new RegExp(`^buzon/adjuntos/[A-Za-z0-9_\\-]{1,64}/${NOMBRE}$`),
   /^publicado\/accesos\.json$/,
-  new RegExp(`^publicado/(presencia|uso-portal|ejecucion)/${NOMBRE}\\.json$`),
+  new RegExp(`^publicado/(presencia|uso-portal|ejecucion|avisos|notificaciones)/${NOMBRE}\\.json$`),
   new RegExp(`^publicado/planificacion/[A-Za-z0-9_\\-]{1,32}/${NOMBRE}\\.json$`),
 ];
 // Lo que se puede borrar: un mensaje del buzón (el Portal retira un pedido que todavía espera) y la carpeta de

@@ -44,6 +44,12 @@ def sitio_movil(tmp_path_factory):
         "fuera": [{"codigo": "H-0001", "nombre": "Taladro de prueba", "persona": "Juan Maestro", "proyecto": "908", "proyectoNombre": "En obra",
                    "salida": "2026-01-01T10:00:00.000Z", "vence": "2026-01-08T10:00:00.000Z"}],
         "movimientos": []})), encoding="utf-8")
+    # Un aviso al equipo de la campana (2026-12-28): en el teléfono se ve, pero no se marca leído
+    (inter / "publicado" / "avisos").mkdir(parents=True, exist_ok=True)
+    (inter / "publicado" / "avisos" / "otronav0001.json").write_text(json.dumps({
+        "esquema": "quempin.intercambio/1", "herramienta": "portal", "tipo": "avisos-equipo", "generado": "2026-12-28T12:00:00.000Z",
+        "datos": {"dispositivo": "otronav0001", "avisos": [{"id": "movil00001", "texto": "Aviso visto en el teléfono", "para": [],
+                  "hasta": "2099-12-31", "importante": False, "activo": True, "t": "2026-12-28T12:00:00.000Z", "por": "NB"}]}}), encoding="utf-8")
     resumen_movil.armar(inter, raiz / "finanzas-quempin" / "portal" / "datos", contrasena=CONTRASENA)
     servidor = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Silencioso, directory=str(raiz)))
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
@@ -400,4 +406,19 @@ def test_en_el_telefono_sin_permiso_pide_el_de_microsoft(navegador, sitio_movil)
     pagina.wait_for_url("https://login.microsoftonline.com/**")
     assert ida and "Files.ReadWrite.All" in ida[0].replace("%2F", "/").replace("%3A", ":")
     assert errores == []
+    pagina.context.close()
+
+
+def test_en_el_telefono_la_campana_muestra_los_avisos_sin_marcarlos(navegador, sitio_movil):
+    pagina, errores = _telefono(navegador, sitio_movil)
+    pagina.wait_for_function("nt.lista.some((n) => n.id === 'aviso:movil00001')")
+    assert pagina.locator("#btnNotif").is_visible()
+    pagina.locator("#btnNotif").click()
+    panel = pagina.locator("#ntPanel")
+    assert "Aviso visto en el teléfono" in panel.inner_text()
+    # Solo se mira: ni «Marcar todo leído» ni «+ Aviso al equipo», y tocarlo no lo marca
+    assert pagina.locator("#ntTodo").is_hidden() and pagina.locator("#ntNuevo").is_hidden()
+    panel.locator(".nt-item.equipo .nt-ir").click()
+    assert pagina.evaluate("ntLeida('aviso:movil00001', 'LC')") is False
+    assert not errores
     pagina.context.close()

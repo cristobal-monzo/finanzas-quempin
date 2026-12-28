@@ -100,7 +100,8 @@ y `tests/test_esquemas.py` exige el mismo resultado en ambos.
   semana o proyecto en el Portal, para trabajar a la vez) y `uso-portal` (qué abre el
   equipo en el Portal, anónimo; `py -3.14 uso_portal.py --dias 30` lo suma; desde 2026-12-18 también clics, rabia,
   diálogos y tiempos) y `uso-portal-resumen` (paso `uso-portal`, una vez por hora: los problemas para arreglar de la
-  vista «Uso del Portal» y de la revisión semanal; `uso_portal.py --problemas`).
+  vista «Uso del Portal» y de la revisión semanal; `uso_portal.py --problemas`), `avisos-equipo` y
+  `notificaciones-leidas` (la campana del Portal, 2026-12-28: los avisos que dan CM, NB y ES, y qué leyó cada persona).
 - **Copias en otros repositorios** (si cambias uno, vuelve a copiarlo): Sistema QUEMPIN lleva
   `intercambio.py`, `ubicacion.py` y `esquemas.py` (`tests/test_copias_intercambio.py` avisa);
   el Formulador, `esquemas.js`.

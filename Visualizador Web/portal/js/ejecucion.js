@@ -1038,6 +1038,7 @@ function ejCargar(todo) {
     if (ej.porGuardar && !ej.guardando && !ej.error) ejGuardar();    // lo que esperaba, ahora que se lee la carpeta
     if (cambio && !$('#vistaEjecucion').hidden) ejPintar(); else ejPintarFrescura();
     pintarInicioRecorrido();
+    if (cambio) ntPintar();      // los pendientes y los cambios de otros (js/notificaciones.js)
   });
   return ej.leyendo;
 }

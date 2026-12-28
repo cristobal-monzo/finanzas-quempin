@@ -22,6 +22,8 @@ cambio hecho aquí se pierde en la siguiente vuelta.
 | `publicado/calculos/` | Los cálculos de la Calculadora Técnica QUEMPIN guardados en un proyecto (por su N° de la Planilla): lo que se tecleó y el veredicto con sus KPI. Un archivo por cálculo; el Portal los muestra en la página del proyecto en ejecución. Sin montos. |
 | `accesos.json` | Qué puede hacer cada persona en el Portal y el Formulador (ver, editar u oculto por herramienta) y quién administra. Lo cambia un administrador desde «Configuración y conexiones» del Portal. Sin este archivo, todos tienen acceso total. |
 | `publicado/presencia/` | Qué semana de la Planificación o qué proyecto en ejecución tiene abierto cada computador en el Portal, para avisar «NB también está en esta semana». Un archivo por computador; lo que no se renovó en 5 minutos no cuenta. |
+| `publicado/avisos/` | Los avisos al equipo de la campana del Portal (los dan CM, NB y ES). Un archivo por computador. |
+| `publicado/notificaciones/` | Qué notificaciones de la campana del Portal ya leyó cada persona, para que no vuelvan a salir como nuevas en otro computador. Un archivo por computador. |
 | `publicado/uso-portal/` | Cuántas veces se abre cada herramienta del Portal QUEMPIN por día, sin nombres: un archivo por computador. Sirve para saber qué usa el equipo y mejorar eso primero. |
 | `esquemas.json` | El formato de cada envío y de cada publicación. |
 | `intercambio.json` | Marca que identifica esta carpeta. |

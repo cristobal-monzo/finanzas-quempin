@@ -278,6 +278,35 @@ navegador, en `quempin_portal_uso` (90 días). Volver a la misma pestaña sin pa
 cuenta. Se guarda en `publicado/uso-portal/<dispositivo>.json` como mucho cada 2 minutos y al ocultar la pestaña,
 **sin usuario**. Lo suma `Sistema Intercambio/uso_portal.py`.
 
+## Notificaciones: la campana (2026-12-28)
+
+Pedido del usuario (2026-12-18): un botón de notificaciones por usuario, con avisos generales y lo de los proyectos que
+cada uno tiene a cargo. Eligió la maqueta B (una lista, el equipo arriba, lo tuyo por día) con la franja y lo urgente
+en rojo de D (`Documentación/Planes y análisis/2026-12-18-notificaciones-portal-maquetas.html`). `js/notificaciones.js`.
+
+- **Las notificaciones no se guardan**: `ntArmar()` las arma cada vez con lo que el Portal ya leyó. De los proyectos a
+  cargo de quien trabaja (`rcMia`, sin los antiguos ni los cerrados):
+  - fechas de hoy a 2 días (`NT_DIAS_FECHA`): cierre y visita antes de ofertar (o con la cotización emitida y sin enviar,
+    `t.porEnviar`), término en ejecución (`t.fin`). Van arriba, en «Urgente», y ponen la cuenta en rojo;
+  - los datos por revisar del Recorrido (`t.avisos`, id con la huella del texto);
+  - «Quedaste a cargo». La primera vez que una persona ve la campana, lo que ya tenía queda leído sin avisar (`ntBase`);
+    leído, no se muestra;
+  - lo asignado por otro: un pendiente de Ejecución con «Lo hace» suyo, un día de la Planificación (de las semanas
+    leídas) o un mes;
+  - lo que otro cambió en Ejecución y la Planificación en los últimos 7 días, junto por proyecto, persona y día.
+- **Avisos al equipo**: los dan `REG.avisan` (CM, NB y ES) y los administradores de accesos. Se escriben en
+  «+ Aviso al equipo» del panel: mensaje, para todos o para algunos, hasta qué día se ven (máximo 90) e «Importante»
+  (además, la franja `#ntFranja` bajo la cabecera, hasta que cada uno toca «Entendido»). Quien puede darlos los
+  cambia o los quita desde el panel. Van en `publicado/avisos/<dispositivo>.json` (esquema `avisos-equipo`).
+- **Leídas por persona**, en `publicado/notificaciones/<dispositivo>.json` (esquema `notificaciones-leidas`): la unión
+  de todos los navegadores. Tocar una la marca y abre su proyecto (`rcIr`). Lo que no trae su hora (una fecha, un dato
+  por revisar) cuenta desde que este navegador lo vio (`quempin_portal_notif_visto`). Lo leído se ve en gris 14 días.
+- **Al día**: los avisos y las leídas se releen cada minuto con la página a la vista (`ntVigilar`); el resto se repinta
+  cuando el Recorrido, Ejecución o la Planificación terminan de leer.
+- **Teléfono**: las dos carpetas van en el resumen (`resumen_movil.py`, parte `base`) y en `GX.subcarpetas`: se ven,
+  pero no se marcan ni se dan avisos.
+- Pruebas: `tests/portal/test_portal_notificaciones.py` y la del teléfono en `test_portal_movil.py`.
+
 ## Al día sin F5 (2026-11-18)
 
 Pedido del usuario: el equipo no veía lo publicado porque no recargaba. Sección `ad*` de `js/base.js`.

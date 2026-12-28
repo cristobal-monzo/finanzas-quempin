@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "notificaciones/<dispositivo>.json (Portal: qué notificaciones leyó cada persona)",
+  "description": "Las notificaciones de la campana del Portal QUEMPIN que cada persona ya leyó (2026-12-28, pedido del usuario: leídas por persona, en todos los computadores). 'usuario' son las iniciales de quien la leyó e 'id' el de la notificación (un aviso al equipo 'aviso:<id>', o una que arma el Portal: 'fecha:', 'rc:', 'cargo:', 'pend:', 'plan:', 'cambio:'). Una notificación es nueva para una persona hasta que algún navegador anota su id con su usuario. Cada navegador escribe solo su archivo (publicado/notificaciones/<dispositivo>.json) y lo vigente es la unión de todos. En el teléfono solo se ven: no se marcan.",
+  "dueno": "portal",
+  "type": "object",
+  "properties": {
+    "dispositivo": {
+      "type": "string",
+      "pattern": "^[a-z0-9]{8,24}$"
+    },
+    "leidas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "usuario": {
+            "type": "string",
+            "pattern": "^[A-Z]{2,3}$"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "t": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+          }
+        },
+        "required": [
+          "usuario",
+          "id",
+          "t"
+        ]
+      }
+    }
+  },
+  "required": [
+    "dispositivo",
+    "leidas"
+  ]
+}

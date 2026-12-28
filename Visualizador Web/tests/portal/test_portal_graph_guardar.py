@@ -160,6 +160,8 @@ def _portal_guarda(navegador, sitio, sp, carpeta=False):
     pagina.reload()
     pagina.locator("#vistaInicio").wait_for()
     pagina.wait_for_function("() => !!rc.dir && !!rc.dir.gxId && !rc.leyendo")
+    # La campana (2026-12-28) lee sus carpetas: que termine antes de que la prueba mida lo que se pide a SharePoint
+    pagina.wait_for_function("() => nt.leida > 0 && !nt.leyendo && !nt.guardando && !nt.porGuardar.size")
     return pagina, errores
 
 
@@ -167,6 +169,10 @@ def _datos():
     a = dict(_intercambio_de_prueba())
     a.pop("esquemas.json", None)
     a["esquemas.json"] = _intercambio_de_prueba()["esquemas.json"]
+    # CM ya vio la campana (2026-12-28): sin esto, la primera vez guarda lo que tiene a cargo y la prueba ve ese cambio
+    a["publicado/notificaciones/otronav0001.json"] = {
+        "esquema": "quempin.intercambio/1", "herramienta": "portal", "tipo": "notificaciones-leidas", "generado": "2026-12-28T12:00:00.000Z",
+        "datos": {"dispositivo": "otronav0001", "leidas": [{"usuario": "CM", "id": "cargo:base", "t": "2026-12-28T12:00:00.000Z"}]}}
     return a
 
 

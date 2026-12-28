@@ -60,7 +60,7 @@ ESCRIBIBLES = [
     re.compile(rf"^buzon/{_NOMBRE}\.json$"),
     re.compile(rf"^buzon/adjuntos/[A-Za-z0-9_\-]{{1,64}}/{_NOMBRE}$"),
     re.compile(r"^publicado/accesos\.json$"),
-    re.compile(rf"^publicado/(presencia|uso-portal|ejecucion)/{_NOMBRE}\.json$"),
+    re.compile(rf"^publicado/(presencia|uso-portal|ejecucion|avisos|notificaciones)/{_NOMBRE}\.json$"),
     re.compile(rf"^publicado/planificacion/[A-Za-z0-9_\-]{{1,32}}/{_NOMBRE}\.json$"),
 ]
 BORRABLES = [
