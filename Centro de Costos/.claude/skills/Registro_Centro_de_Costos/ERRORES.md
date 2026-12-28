@@ -377,6 +377,9 @@ el valor — ver
 | 2026-12-17 | Master | 297-005 | N° Documento | S/N (Enex 30-10-2026 15:50) | 181992592 | Aplicado (2026-12-17) | 5.o digito desteñido; confirmado por el usuario (9) el 17-12-2026. |
 | 2026-12-17 | Master | 320-016 | N° Documento | S/N (Starken …714487) | 13714487 | Aplicado (2026-12-17) | Primeros digitos tapados por un pliegue; numero confirmado por el usuario el 17-12-2026. |
 | 2026-12-17 | Master | GGEN-021 | N° Documento | S/N (Estacionamiento Pedro de Valdivia 06-11-2026) | 308594 | Aplicado (2026-12-17) | Impreso 0000308594 (sin ceros a la izquierda); confirmado por el usuario el 17-12-2026. |
+| 2026-12-28 | Master | 289-020 | N° Documento | S/N (Documento (1)_1.pdf) | 164851 | Aplicado (2026-12-28) | Dígito central leído por el usuario en el PDF (franja sin tinta) |
+| 2026-12-28 | Detalle | 314-003 | Ítems agrupados (desglose) | Materiales varios (Saldo contra el neto impreso: ítems no visibles en el escaneo (¿falta una hoja?)) | Prensaestopa; Conector; Gabinete; Canaleta; Riel DIN | Aplicado (2026-12-28) |  |
+| 2026-12-28 | Master | CFLI-003 | N° Documento | S/N (Enex Limache 28-10-2026 16:48) | 64352 | Aplicado (2026-12-28) | Folio cortado en el escaneo; confirmado por el usuario |
 
 ## Historial de errores detectados
 
