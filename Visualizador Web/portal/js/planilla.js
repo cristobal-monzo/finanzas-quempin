@@ -117,6 +117,9 @@ function pqRemezclar() {
 }
 const pqMeta = (r) => (rc.datos && rc.datos.planillaMeta ? rc.datos.planillaMeta.get(r) : null) || null;
 const pqFilas = () => ((rc.datos && rc.datos.requerimientos) || []).slice().sort((a, b) => b.numero - a.numero);
+// Las de los años a la vista (js/anios.js): lo que se ve, se cuenta y se filtra. Lo demás (N° libres, ID repetidos,
+// carpetas) sigue mirando todas.
+const pqDelAnio = () => pqFilas().filter(anFilaVale);
 /* Los N° que ya tienen formulación en el Formulador (2026-11-03, pedido del usuario): la última versión de cada
    código, unida al N° como en el Recorrido (reqDe). Las perdidas o descartadas también cuentan, marcadas aparte. */
 let pqFormCache = { de: null, mapa: new Map() };
@@ -143,7 +146,7 @@ const pqForm = (r) => pqFormulaciones().get(String(r.numero)) || null;
 const pqBuscable = (r) => norm(['n' + r.numero, r.numero, r.titulo, r.cliente, r.ubicacion, r.referencia, r.captador, r.evaluador, r.canal, r.estado].join(' '));
 function pqFiltradas() {
   const q = norm(pq.q).trim().split(/\s+/).filter(Boolean);
-  return pqFilas().filter((r) => (!pq.estado || texto(r.estado) === pq.estado) && (!pq.conForm || pqForm(r)) && q.every((x) => pqBuscable(r).includes(x)));
+  return pqDelAnio().filter((r) => (!pq.estado || texto(r.estado) === pq.estado) && (!pq.conForm || pqForm(r)) && q.every((x) => pqBuscable(r).includes(x)));
 }
 /* El N° de un requerimiento nuevo: el siguiente al mayor que ya se usa en la Planilla, en lo que espera en el buzón, en
    las carpetas de proyecto y en las formulaciones (como el Formulador). Si dos personas lo toman a la vez, el Excel le
@@ -165,6 +168,9 @@ function pqSiguienteN() {
   const t = pqTomados();
   // Un N° eliminado que todavía tiene carpeta no se reusa: el requerimiento nuevo heredaría la carpeta del borrado
   const conCarpeta = (n) => { const c = pqCarpetasDe(n); return c.f.length + c.g.length > 0; };
+  // Desde 2027, el N° del año: 27001, 27002… (js/anios.js; el Excel aplica la misma regla)
+  const delAnio = anSiguienteN(t, ((d.planillaInfo && d.planillaInfo.eliminados) || []).filter((n) => Number.isInteger(n) && !conCarpeta(n)));
+  if (delAnio !== null) return delAnio;
   const libre = ((d.planillaInfo && d.planillaInfo.eliminados) || []).filter((n) => Number.isInteger(n) && n > 0 && !t.has(n) && !conCarpeta(n)).sort((a, b) => a - b)[0];
   return libre || Math.max(0, ...t) + 1;
 }
@@ -958,7 +964,7 @@ function pqPintarSinc() {
 function pqPintarEstados() {
   const caja = $('#pqEstados');
   caja.textContent = '';
-  const filas = pqFilas();
+  const filas = pqDelAnio();
   const cuenta = (e) => filas.filter((r) => texto(r.estado) === e).length;
   [['', 'Todos', filas.length]].concat(PQ_ESTADOS.map((e) => [e, e === 'Evaluación' ? 'En evaluación' : e, cuenta(e)])).forEach(([id, nombre, n]) => {
     const b = crear('button', 'pl-vista');
@@ -993,8 +999,12 @@ function pqPintarTabla() {
     th.append(crear('span', 'sr', 'Opciones'));  // una cabecera no queda vacía (axe empty-table-header)
     cab.append(th);
   }
-  const todas = pqFilas().length;
+  const todas = pqDelAnio().length;
   const filas = pqFiltradas();
+  // Lo que calza con la búsqueda y el estado pero es de otro año
+  const q = norm(pq.q).trim().split(/\s+/).filter(Boolean);
+  anNota('pqAnios', pqFilas().filter((r) => !anFilaVale(r) && (!pq.estado || texto(r.estado) === pq.estado) && (!pq.conForm || pqForm(r))
+    && q.every((x) => pqBuscable(r).includes(x))).map(anDeFila));
   const tb = $('#pqFilas');
   tb.textContent = '';
   const hoy = new Date();
@@ -1002,7 +1012,7 @@ function pqPintarTabla() {
   $('#pqCuenta').textContent = filas.length === todas ? pl(todas, 'requerimiento', 'requerimientos') : filas.length + ' de ' + todas;
   const nada = $('#pqNada');
   nada.hidden = filas.length > 0;
-  nada.textContent = !todas ? 'Todavía no hay requerimientos.' : 'Ningún requerimiento calza' + (pq.q.trim() ? ' con «' + pq.q.trim() + '»' : '')
+  nada.textContent = !todas ? 'Todavía no hay requerimientos' + (anTodos() ? '' : ' de ' + anTexto()) + '.' : 'Ningún requerimiento calza' + (pq.q.trim() ? ' con «' + pq.q.trim() + '»' : '')
     + (pq.estado ? ' en «' + pq.estado + '»' : '') + '.';
   const resto = filas.length - pq.mostrar;
   const mas = $('#pqMas');

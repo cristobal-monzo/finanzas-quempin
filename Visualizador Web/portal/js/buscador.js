@@ -27,9 +27,11 @@ function indiceBusqueda() {
   // Los proyectos del Recorrido (si ya se leyó la carpeta del equipo): llevan a su detalle
   const porUid = new Map();
   rc.tarjetas.forEach((t) => {
+    // De un año que no está a la vista (js/anios.js): se encuentra igual, al final y con su año
+    const otroAnio = anTarjetaVale(t) ? null : anDeTarjeta(t);
     const it = {
-      titulo: nombreSinN(t.titulo, t.req), n: t.req, cod: !t.req && (t.tag || (t.formulacion && t.formulacion.codigo)),
-      sub: ['Recorrido', (RC_ETAPAS.find((e) => e.id === t.etapa) || {}).titulo, t.accion.corto, t.responsable && (rcMia(t) ? 'tuyo' : 'a cargo de ' + t.responsable)].filter(Boolean).join(' · '),
+      titulo: nombreSinN(t.titulo, t.req), n: t.req, cod: !t.req && (t.tag || (t.formulacion && t.formulacion.codigo)), otroAnio,
+      sub: [otroAnio ? String(otroAnio) : '', 'Recorrido', (RC_ETAPAS.find((e) => e.id === t.etapa) || {}).titulo, t.accion.corto, t.responsable && (rcMia(t) ? 'tuyo' : 'a cargo de ' + t.responsable)].filter(Boolean).join(' · '),
       tipo: 'Etapa', texto: t.buscar + ' recorrido etapa',
       ir: () => { abrir('recorrido'); rcVerDetalle(t.clave); },
       accesos: accesosDeTarjeta(t)
@@ -84,7 +86,7 @@ function buscar(q) {
       const peso = it.nCalza ? (nums.some((x) => String(it.n) === x) ? -2 : -1) : tit.startsWith(t[0]) ? 0 : tit.includes(t[0]) ? 1 : 2;
       return { it, peso };
     })
-    .sort((a, b) => a.peso - b.peso || (a.it.nCalza && b.it.nCalza ? Number(a.it.n) - Number(b.it.n) : 0))
+    .sort((a, b) => (!!a.it.otroAnio - !!b.it.otroAnio) || a.peso - b.peso || (a.it.nCalza && b.it.nCalza ? Number(a.it.n) - Number(b.it.n) : 0))
     .slice(0, 10)
     .map((x) => x.it);
 }
@@ -160,6 +162,7 @@ function enfocarBuscador() {
 function cerrarFlotantes() {
   cerrarUsuario(false);
   ntCerrar(false);
+  anCerrar(false);
   plCerrarPop(false);
   if (!$('#resultados').hidden && document.activeElement !== $('#buscar')) cerrarBusqueda();
 }

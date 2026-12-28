@@ -64,6 +64,18 @@
     </button>
     <!-- Un solo modo claro/oscuro para el portal y todas las herramientas abiertas en él -->
     <button class="cab-btn" id="btnTema" type="button" aria-label="Modo oscuro" title="Modo oscuro"></button>
+    <!-- Los años a la vista (2026-12-28, js/anios.js): uno o varios; al empezar un año nuevo vuelve solo al año en curso -->
+    <div class="anio">
+      <button class="cab-btn btn-anio" id="btnAnio" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="anPanel">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+        <span class="sr">Años a la vista: </span><span class="val" id="anioActual"></span>
+      </button>
+      <div class="pop-proyecto an-panel" id="anPanel" role="dialog" aria-labelledby="anTitulo" hidden>
+        <h2 class="an-tit" id="anTitulo">Años a la vista <span class="info" data-etiqueta="Qué filtra el año">Requerimientos, el Recorrido y Proyectos en ejecución muestran solo lo de los años marcados. El año de un requerimiento es el de su apertura (sin apertura, el de su cierre). Al empezar un año nuevo vuelve solo al año en curso. El buscador encuentra todo.</span></h2>
+        <ul class="an-lista" id="anLista" aria-label="Años"></ul>
+        <button class="pop-item an-todos" id="anTodos" type="button" aria-pressed="false"><span class="t">Todos los años</span></button>
+      </div>
+    </div>
     <!-- Notificaciones (2026-12-28, js/notificaciones.js): los avisos al equipo y lo de tus proyectos -->
     <div class="notif">
       <button class="cab-btn btn-notif" id="btnNotif" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ntPanel" aria-label="Notificaciones" title="Notificaciones">
@@ -210,6 +222,7 @@
                 <button class="rc-foco" id="rcFoco" type="button" hidden></button>
                 <span class="rc-cuenta" id="rcCuenta" aria-live="polite"></span>
               </div>
+              <p class="an-nota" id="rcAnios" role="status" hidden></p>
               <div class="rc-tablero" id="rcTablero"></div>
             </div>
           </div>
@@ -560,6 +573,7 @@
                 <div class="pq-estados" id="pqEstados" role="group" aria-label="Ver por estado"></div>
                 <span class="rc-cuenta" id="pqCuenta" aria-live="polite"></span>
               </div>
+              <p class="an-nota" id="pqAnios" role="status" hidden></p>
               <div class="pq-sinc" id="pqSinc">
                 <div class="pq-sinc-cuerpo" id="pqSincCuerpo" aria-live="polite"></div>
                 <a class="cx-enlace pq-excel" id="pqExcel" href="#" target="_blank" rel="noopener" title="El Excel de siempre, en SharePoint: queda de respaldo y se pone al día solo"><span>Excel de respaldo</span></a>
@@ -620,6 +634,7 @@
                 </div>
                 <span class="rc-cuenta" id="ejCuenta" aria-live="polite"></span>
               </div>
+              <p class="an-nota" id="ejAnios" role="status" hidden></p>
               <!-- Mapa de salud (2026-11-09): cada proyecto según su avance y lo que lleva gastado del presupuesto; lo arma ejMapaEl() -->
               <section class="ej-mapa" id="ejMapa" aria-labelledby="ejMapaTit" hidden></section>
               <!-- Lo que espera el equipo (2026-11-09): lo arma ejEsperaEl() -->
@@ -1461,6 +1476,7 @@ if (window.top !== window.self) {
 <script src="js/accesos.js"></script>
 <script src="js/graph.js"></script>
 <script src="js/recorrido.js"></script>
+<script src="js/anios.js"></script>
 <script src="js/inicio.js"></script>
 <script src="js/planificacion.js"></script>
 <script src="js/uso.js"></script>

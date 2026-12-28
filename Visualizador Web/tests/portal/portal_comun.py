@@ -241,13 +241,24 @@ CUENTA = {"nombre": "Persona de Prueba", "correo": "prueba@ejemplo.cl", "id": "x
 
 
 # Para las pruebas que arman su propio contexto: ctx.add_init_script(SEMBRAR_CUENTA)
+# Los datos de prueba llevan fechas relativas a hoy (hasta 200 días atrás) y cruzan de año: las pruebas parten con
+# «Todos los años» en el selector de la cabecera (js/anios.js). Las del selector usan anios=False (test_portal_anios.py).
+def _todos_los_anios():
+    from datetime import date
+    return json.dumps({"anios": [], "hecho": date.today().year})
+
+
 SEMBRAR_CUENTA = ("if (window === window.top && localStorage.getItem('quempin_cuenta') === null) "
-                  "localStorage.setItem('quempin_cuenta', %s);" % json.dumps(json.dumps(CUENTA)))
+                  "localStorage.setItem('quempin_cuenta', %s);" % json.dumps(json.dumps(CUENTA))
+                  + " if (window === window.top && localStorage.getItem('quempin_portal_anios') === null) "
+                  "localStorage.setItem('quempin_portal_anios', %s);" % json.dumps(_todos_los_anios()))
 
 
-def _abrir_portal(navegador, sitio, ancho=1280, alto=860, clave=True, proyectos=False, movil=False, cuenta=True):
+def _abrir_portal(navegador, sitio, ancho=1280, alto=860, clave=True, proyectos=False, movil=False, cuenta=True, anios=True):
     ctx = navegador.new_context(viewport={"width": ancho, "height": alto}, is_mobile=movil, has_touch=movil)
     semilla = {}
+    if anios:
+        semilla["quempin_portal_anios"] = _todos_los_anios()
     if cuenta:
         semilla["quempin_cuenta"] = json.dumps(CUENTA if cuenta is True else cuenta)
     if clave:

@@ -180,6 +180,8 @@ try {
                 }
                 # El N° lo pone la fórmula de la columna (protegida desde el 2026-11-03): no se escribe (2026-11-06)
                 Escribir-Valores $fila $o
+                # El N° del año (27001…, desde 2027): la fórmula FILA()-1 no lo da, va como valor
+                if ($o.fijaNumero) { $hoja.Cells.Item($fila, 1).Value2 = $numero }
                 try { $hoja.Calculate() } catch { }
                 $real = $hoja.Cells.Item($fila, 1).Value2
                 if (-not ($real -is [double])) { $real = $null }

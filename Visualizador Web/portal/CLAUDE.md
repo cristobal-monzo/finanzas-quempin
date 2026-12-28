@@ -48,6 +48,7 @@ Partido el 2026-11-18 (fase B de `docs/plans/2026-11-18-mejoras-portal.md`; ante
 | Uso del Portal (`uso-portal`, solo administradores): lo que hay que arreglar, diálogos, uso por herramienta y mapa de clics; lo que se anota de uso, anónimo | `#vistaUso`, `#upCapa` | `usoportal.js`, `uso.js` | `up*`, `up`, `uso*` | [docs/uso-portal.md](docs/uso-portal.md) |
 | Clic derecho (menú del portal) y reportar errores y observaciones (`observaciones`); los errores de JavaScript se envían solos | `#menuCtx`, `#dlgObs`, `#vistaObservaciones` | `observaciones.js` | `ctx*`, `obs*`, `obs`, `er*`, `er` | [docs/observaciones.md](docs/observaciones.md) |
 | Notificaciones: la campana de la cabecera (avisos al equipo de CM, NB y ES; lo de tus proyectos), la franja de lo importante y «Aviso al equipo» | `#btnNotif`, `#ntPanel`, `#ntFranja`, `#dlgNtAviso` | `notificaciones.js` | `nt*`, `nt` | [docs/interfaz.md](docs/interfaz.md) |
+| Los años a la vista: el selector de la cabecera (uno o varios; vuelve solo al año en curso) y el N° por año desde 2027 (27001…) | `#btnAnio`, `#anPanel` | `anios.js` | `an*`, `anios` | [docs/interfaz.md](docs/interfaz.md) |
 | Tema y lo que el Portal esconde de cada herramienta | `#btnTema` | `tema.js` | `ESTILO_INCRUSTADO` | [docs/interfaz.md](docs/interfaz.md) |
 | Arranque y «Qué buscamos» de Oportunidades | — | `arranque.js` | `opGuardarAjustes` | [docs/interfaz.md](docs/interfaz.md) |
 

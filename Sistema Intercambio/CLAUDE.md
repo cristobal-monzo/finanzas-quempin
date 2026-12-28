@@ -189,6 +189,12 @@ Solo abre Excel si hay un pedido o la planilla cambió y tiene un N° en fórmul
   escribe y deja todas las celdas bloqueadas (filtrar sí, ordenar no). Corre **cada minuto**: el N° provisorio de
   un requerimiento del Portal se confirma en un par de minutos más lo que tarde OneDrive.
 
+- **El N° por año desde 2027** (decisión del usuario, 2026-12-28): un requerimiento nuevo lleva el año y un correlativo de
+  3 cifras que vuelve a 001 cada año (27001, 27002…; 2028 → 28001; `ANIO_CORRELATIVO`, `siguiente_del_anio`). Sigue siendo
+  un entero, así que el TAG (27001-001), las carpetas («27001. Nombre») y las fichas no cambian. La fórmula FILA()-1 no da
+  ese N°: la operación `nueva` lleva `fijaNumero` y `planilla_excel.ps1` lo escribe como valor. Un pedido del Portal con un
+  N° que no es del año (un navegador con el Portal de antes) queda con el siguiente del año. Los N° de antes (3–353) no se
+  tocan. El Portal propone el mismo N° (`js/anios.js`).
 - **El N° no se mueve** aunque alguien ordene la tabla. Una vez, con el N° como fórmula
   `=SI(B<>"";FILA()-1;"")`, un orden cambió 55 N°. Toda fila con datos pasa a número fijo, con el N°
   de la última publicación si ya estaba (por título y referencia) o el que muestra la fórmula si

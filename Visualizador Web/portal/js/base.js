@@ -15,7 +15,8 @@ const LS = {
   // El usuario (2026-10-16): la misma clave del Formulador (js/usuario.js), con las iniciales tal cual
   // (texto, no JSON), así elegirlo aquí o allá vale para los dos.
   usuario: 'quempin_usuario',
-  pnTamano: 'quempin_portal_panol_tamano'   // el tamaño de la etiqueta QR del Pañol (2026-12-09)
+  pnTamano: 'quempin_portal_panol_tamano',  // el tamaño de la etiqueta QR del Pañol (2026-12-09)
+  anios: 'quempin_portal_anios'             // los años a la vista y en qué año se eligieron (2026-12-28, js/anios.js)
 };
 // Solo se leen: los escriben el Formulador (sus proyectos) y los tableros (la clave del candado).
 const LS_FORMULADOR = 'qpn.formulacion.proyectos.v1';

@@ -224,6 +224,30 @@ vuelven a pedir la contraseña. El usuario elegido y la carpeta conectada quedan
 sola por el evento `storage`, salvo que tenga algo sin guardar (`adPortalOcupado`): entonces avisa. Pruebas:
 `test_cerrar_sesion_*` en `tests/portal/test_portal_basico.py`.
 
+## Los años a la vista (2026-12-28)
+
+Pedido del usuario: «un selector de año en el que se pueda elegir más de uno» y «que para el 2027 el portal esté bien
+preparado para el cambio, con un inicio limpio». `js/anios.js` (`an*`, estado `anios`); botón `#btnAnio` en la cabecera,
+lista `#anPanel`. Decisiones del usuario del mismo día:
+
+- **Un selector, en la cabecera**, uno o varios años; cada navegador guarda lo suyo en `quempin_portal_anios`
+  (`{ anios, hecho }`). **Inicio limpio**: lo elegido vale para el año en que se eligió (`hecho`); al empezar un año
+  nuevo vuelve solo al año en curso. Desmarcar todos = «Todos los años» (nunca una vista vacía por no elegir nada).
+- **Estricto**: con solo 2027 se ve solo lo de 2027; lo de 2026 que sigue vivo aparece si se marca 2026. En cada vista,
+  una línea (`#rcAnios`, `#pqAnios`, `#ejAnios`, `anNota`) dice cuánto de otros años calza con los demás filtros y lo
+  muestra con un clic.
+- **El año de un requerimiento** (`anDeReq`): el de su N° si es un N° del año (27001 → 2027); si no, el de su apertura;
+  sin apertura, el de su cierre. Una tarjeta (`anDeTarjeta`): su requerimiento, su N°, el año de su «0 Proyectos
+  Entregados <año>» o la fecha de su formulación. Sin ninguna fecha: 2026 (`ANIO_SIN_FECHA`, lo de antes del selector).
+- **Qué filtra**: lo que se ve en Requerimientos (`pqDelAnio`: tabla, estados y cuentas), el Recorrido (`rcAlcance`) y
+  Proyectos en ejecución (sus dos pestañas). El buscador encuentra todo, con lo de otros años al final y su año
+  adelante. No filtra `rc.tarjetas` ni lo que leen la Planificación, las notificaciones, las Rendiciones o los diálogos.
+- **El N° por año** (desde 2027): `pqSiguienteN` usa `anSiguienteN`: año + correlativo de 3 cifras (27001, 27002…;
+  2028 → 28001); un N° eliminado se reusa solo si es del año. El Excel aplica la misma regla
+  (`Sistema Intercambio/planilla_escritura.py`, `siguiente_del_anio`; `test_portal_anios.py` compara los dos).
+- Pruebas: `tests/portal/test_portal_anios.py`. Las demás pruebas parten con «Todos los años» (`_todos_los_anios` de
+  `portal_comun.py`): sus datos llevan fechas relativas a hoy y cruzan de año.
+
 ## El N° del proyecto como ficha (2026-12-09)
 
 Pedido del usuario (eligió la maqueta A de 6, `Documentación/Planes y análisis/2026-12-09-numero-como-insignia-maquetas.html`):
