@@ -680,7 +680,13 @@ function rcCargar(forzar) {
       if (!vigente()) return;
       if (dir) mvSoltar();
     }
-    if (dir) { /* SharePoint */ } else if (typeof window.showDirectoryPicker !== 'function') {
+    // En la nube (Cloudflare, etapa 3; js/resumen.js): leer y guardar por el Worker, en cualquier navegador
+    if (!dir && nbActiva()) {
+      dir = await nbAbrirRW();
+      if (!vigente()) return;
+      if (dir) mvSoltar();
+    }
+    if (dir) { /* SharePoint o la nube */ } else if (typeof window.showDirectoryPicker !== 'function') {
       dir = await mvAbrir('navegador');
       if (!dir) { rcSinDatos('navegador'); return; }
     } else {

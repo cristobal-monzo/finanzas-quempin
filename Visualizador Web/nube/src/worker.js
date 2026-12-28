@@ -1,4 +1,4 @@
-// Portal QUEMPIN en Cloudflare (migración en paralelo, etapa 2).
+// Portal QUEMPIN en Cloudflare (migración en paralelo, etapa 3).
 // Plan: Documentación/Planes y análisis/2026-12-18-migracion-cloudflare-en-paralelo.md
 //
 // Cerrado por defecto: cada pedido debe traer el JWT de Cloudflare Access
@@ -8,14 +8,18 @@
 //
 // Rutas (etapa 1):
 //   GET /        → 302 al Portal (/finanzas-quempin/portal/)
-//   GET /salud   {"etapa": 2, "correo": ...}
+//   GET /salud   {"etapa": 3, "correo": ...}
 //   /api/datos/* los datos de la carpeta de Intercambio desde D1 (etapa 2, ver api())
+//   /api/archivo lo que el Portal escribe: en cola hasta que el PC lo deja en la carpeta (etapa 3, ver escribir())
 //   GET /<ruta>  la misma ruta de GitHub Pages (ORIGEN), tal cual: el Portal, los
 //                tableros, el Formulador y la Calculadora quedan en un solo origen,
 //                como hoy en cristobal-monzo.github.io. A GitHub no le llegan las
 //                cookies ni el JWT de Access; las redirecciones de GitHub vuelven aquí.
 
-const ETAPA = 2;
+import { escribible, borrable, esJson } from './rutas.js';
+import { marcar } from './sync.js';
+
+const ETAPA = 3;
 const ORIGEN = 'https://cristobal-monzo.github.io';
 const PORTAL = '/finanzas-quempin/portal/';
 // Lo único que se reenvía a GitHub del pedido del navegador.
@@ -139,7 +143,8 @@ async function desdeGitHub(request, url) {
 }
 
 // ---- Etapa 2: los datos de la carpeta de Intercambio, desde D1 (los sube el PC por portal-quempin-sync) ----
-// GET  /api/datos/indice    {"revisado": "...", "archivos": {ruta: {"sha", "m"}}}: el Portal ve qué cambió
+// GET  /api/datos/indice[?desde=<cambio>]  {"revisado", "cambio", "archivos": {ruta: {"sha", "m"}}}: el Portal ve qué
+//                           cambió. Con la marca que ya tiene y nada nuevo: {"igual": true, "cambio"} (lee una fila).
 // POST /api/datos/archivos  {"rutas": [...]} (hasta MAX_LOTE) → {ruta: {"sha", "m", "d"}}
 // El JSON de cada archivo ya viene como texto desde D1 y se pega tal cual en la respuesta: el Worker no lo
 // interpreta (el plan gratis da 10 ms de CPU por pedido y hay archivos de 650 KB).
@@ -149,14 +154,17 @@ const jsonApi = (texto, status = 200) => new Response(texto, {
   status, headers: { ...CABECERAS, 'Content-Type': 'application/json; charset=utf-8' },
 });
 
-async function api(request, url, env) {
+async function api(request, url, env, correo) {
   if (!env.DB) return jsonApi('{"error":"sin base de datos"}', 503);
   if (url.pathname === '/api/datos/indice' && request.method === 'GET') {
+    const cambio = await env.DB.prepare("SELECT valor FROM meta WHERE clave = 'cambio'").first();
+    const desde = url.searchParams.get('desde');
+    if (cambio && desde && desde === cambio.valor) return jsonApi(JSON.stringify({ igual: true, cambio: cambio.valor }));
     const { results } = await env.DB.prepare('SELECT ruta, sha, m FROM archivos').all();
     const meta = await env.DB.prepare("SELECT valor FROM meta WHERE clave = 'revisado'").first();
     const archivos = {};
     for (const r of results) archivos[r.ruta] = { sha: r.sha, m: r.m };
-    return jsonApi(JSON.stringify({ revisado: meta ? meta.valor : null, archivos }));
+    return jsonApi(JSON.stringify({ revisado: meta ? meta.valor : null, cambio: cambio ? cambio.valor : null, archivos }));
   }
   if (url.pathname === '/api/datos/archivos' && request.method === 'POST') {
     let rutas;
@@ -175,7 +183,57 @@ async function api(request, url, env) {
     const partes = results.map((r) => `${JSON.stringify(r.ruta)}:{"sha":${JSON.stringify(r.sha)},"m":${Number(r.m) || 0},"d":${r.d}}`);
     return jsonApi('{' + partes.join(',') + '}');
   }
+  if (url.pathname === '/api/archivo' && (request.method === 'PUT' || request.method === 'DELETE')) {
+    return escribir(request, url, env, correo);
+  }
   return jsonApi('{"error":"no existe"}', 404);
+}
+
+// ---- Etapa 3: lo que el Portal escribe ----
+// PUT    /api/archivo?ruta=…   cuerpo = el archivo (JSON como texto, o binario). Queda en la cola (escritos) y, si es
+//                              JSON, en archivos con sha 'nube-<id>': el Portal lo ve al tiro; el PC lo baja a la carpeta.
+// DELETE /api/archivo?ruta=…   retira un mensaje del buzón (o su carpeta de adjuntos). Solo BORRABLES.
+// Solo las rutas de src/rutas.js. Un JSON se revisa antes de guardarlo: /api/datos/archivos pega el texto tal cual.
+const MAX_ESCRITO = 1900 * 1024;      // D1: hasta 2 MB por fila
+
+async function escribir(request, url, env, correo) {
+  const ruta = url.searchParams.get('ruta') || '';
+  const ahora = Date.now();
+  if (request.method === 'DELETE') {
+    if (!borrable(ruta)) return jsonApi('{"error":"esa ruta no se borra desde la nube"}', 403);
+    const r = await env.DB.prepare(
+      "INSERT INTO escritos (ruta, op, tipo, quien, creado) VALUES (?1, 'borrar', ?2, ?3, ?4) RETURNING id"
+    ).bind(ruta, esJson(ruta) ? 'json' : 'carpeta', correo, ahora).first();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM archivos WHERE ruta = ?1 OR substr(ruta, 1, length(?2)) = ?2').bind(ruta, ruta + '/'),
+      marcar(env.DB)]);
+    return jsonApi(JSON.stringify({ ok: true, id: r.id }));
+  }
+  if (!escribible(ruta)) return jsonApi('{"error":"esa ruta no se escribe desde la nube"}', 403);
+  const bytes = await request.arrayBuffer();
+  if (!bytes.byteLength || bytes.byteLength > MAX_ESCRITO) return jsonApi('{"error":"archivo vacío o de más de 1,9 MB"}', 413);
+  if (esJson(ruta)) {
+    let texto;
+    try {
+      texto = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
+      JSON.parse(texto);
+    } catch {
+      return jsonApi('{"error":"no es un JSON válido"}', 400);
+    }
+    const r = await env.DB.prepare(
+      "INSERT INTO escritos (ruta, op, d, tipo, quien, creado) VALUES (?1, 'poner', ?2, 'json', ?3, ?4) RETURNING id"
+    ).bind(ruta, texto, correo, ahora).first();
+    const sha = 'nube-' + r.id;
+    await env.DB.batch([env.DB.prepare(
+      'INSERT INTO archivos (ruta, sha, m, d, subido) VALUES (?1, ?2, ?3, ?4, ?3) ' +
+      'ON CONFLICT(ruta) DO UPDATE SET sha = excluded.sha, m = excluded.m, d = excluded.d, subido = excluded.subido'
+    ).bind(ruta, sha, ahora, texto), marcar(env.DB)]);
+    return jsonApi(JSON.stringify({ ok: true, id: r.id, sha }));
+  }
+  const r = await env.DB.prepare(
+    "INSERT INTO escritos (ruta, op, d, tipo, quien, creado) VALUES (?1, 'poner', ?2, 'binario', ?3, ?4) RETURNING id"
+  ).bind(ruta, bytes, correo, ahora).first();
+  return jsonApi(JSON.stringify({ ok: true, id: r.id, sha: 'nube-' + r.id }));
 }
 
 export default {
@@ -188,7 +246,7 @@ export default {
     }
     if (!carga) return cerrado();
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/api/')) return api(request, url, env);
+    if (url.pathname.startsWith('/api/')) return api(request, url, env, carga.email || null);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Método no permitido.', { status: 405, headers: CABECERAS });
     }

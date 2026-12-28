@@ -1,0 +1,41 @@
+{
+  "escribible": {
+    "buzon/20261228-101500_portal_nuevo-requerimiento_ab12.json": true,
+    "buzon/adjuntos/rd-20261228-ab12/boleta 1.jpg": true,
+    "buzon/adjuntos/rd-20261228-ab12/factura.pdf": true,
+    "publicado/accesos.json": true,
+    "publicado/presencia/k3j4h5g6f7d8.json": true,
+    "publicado/uso-portal/k3j4h5g6f7d8.json": true,
+    "publicado/ejecucion/k3j4h5g6f7d8.json": true,
+    "publicado/planificacion/2026-W53/k3j4h5g6f7d8.json": true,
+    "publicado/planificacion/meses/k3j4h5g6f7d8.json": true,
+    "publicado/planificacion/lista/k3j4h5g6f7d8.json": true,
+    "publicado/requerimientos.json": false,
+    "publicado/analisis-financiero.json": false,
+    "publicado/formulador/f901.json": false,
+    "publicado/estado.json": false,
+    "esquemas.json": false,
+    "procesado/2026-12/x.json": false,
+    "buzon/../publicado/requerimientos.json": false,
+    "buzon/./x.json": false,
+    "buzon//x.json": false,
+    "buzon/x.txt": false,
+    "buzon/adjuntos/../../x.json": false,
+    "buzon/adjuntos/id/sub/x.jpg": false,
+    "buzon/adjuntos/id/.oculto": false,
+    "buzon/adjuntos/id/archivo.": false,
+    "publicado/planificacion/2026-W53/sub/x.json": false,
+    "publicado/presencia/x.json/": false,
+    "buzon\\x.json": false,
+    "": false
+  },
+  "borrable": {
+    "buzon/20261228-101500_portal_nuevo-requerimiento_ab12.json": true,
+    "buzon/adjuntos/rd-20261228-ab12": true,
+    "buzon/adjuntos/rd-20261228-ab12/boleta.jpg": false,
+    "buzon/adjuntos": false,
+    "publicado/accesos.json": false,
+    "publicado/ejecucion/k3j4h5g6f7d8.json": false,
+    "buzon/../x.json": false
+  }
+}
