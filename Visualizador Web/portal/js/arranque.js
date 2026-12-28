@@ -484,8 +484,22 @@ $('#btnBuscar').addEventListener('click', () => {
 });
 
 document.addEventListener('keydown', teclas);
+// ---- Notificaciones (js/notificaciones.js) ----
+$('#btnNotif').addEventListener('click', () => { if ($('#ntPanel').hidden) ntAbrir(); else ntCerrar(true); });
+$('#ntPanel').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); ntCerrar(true); } });
+$('#ntTodo').addEventListener('click', ntTodoLeido);
+$('#ntNuevo').addEventListener('click', () => ntAbrirAviso(null));
+$('#ntFranjaOk').addEventListener('click', ntFranjaOk);
+$('#ntFranjaMas').addEventListener('click', ntAbrir);
+$('#ntAvisoForm').addEventListener('submit', ntEnviarAviso);
+['#ntParaTodos', '#ntParaAlgunos'].forEach((id) => $(id).addEventListener('change', ntPintarPara));
+setInterval(ntVigilar, 15000);
+document.addEventListener('visibilitychange', ntVigilar);
+ntPintar();
 document.addEventListener('click', (e) => {
   const popU = $('#popUsuario');
+  const popN = $('#ntPanel');
+  if (!popN.hidden && !ntRecien && !popN.contains(e.target) && !$('#btnNotif').contains(e.target) && !e.composedPath().includes($('#aviso'))) ntCerrar(false);
   if (!popU.hidden && !usuarioRecien && !popU.contains(e.target) && !$('#btnUsuario').contains(e.target)) cerrarUsuario(false);
   // La ventanita de la Planificación: tocar fuera la cierra (otra casilla abre la suya). Se mira el camino del clic, no
   // su destino: al cambiar algo la ventanita se repinta y el botón tocado ya no está en ella.

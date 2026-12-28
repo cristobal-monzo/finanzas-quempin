@@ -1,0 +1,22 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "portal",
+  "tipo": "avisos-equipo",
+  "generado": "2026-12-28T13:00:00.000Z",
+  "autor": "CM",
+  "datos": {
+    "dispositivo": "k3j4h5q2x9",
+    "avisos": [
+      {
+        "id": "a1b2c3d4e5",
+        "texto": "",
+        "para": [],
+        "hasta": "2027-01-03",
+        "importante": true,
+        "activo": true,
+        "t": "2026-12-28T12:59:00.000Z",
+        "por": "nb"
+      }
+    ]
+  }
+}

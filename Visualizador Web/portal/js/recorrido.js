@@ -108,7 +108,7 @@ const RC_IR = {
 
 // ---- Lo que se sabe de cada proyecto → su etapa y lo que sigue (solo calcula) ---------------------
 function rcBase(clave) {
-  return { clave, req: null, tag: null, titulo: '', lugar: '', planilla: null, formulacion: null, af: null, lic: null, cierre: null,
+  return { clave, req: null, tag: null, titulo: '', lugar: '', planilla: null, formulacion: null, af: null, lic: null, cierre: null, visita: null, fin: null,
     carpetas: {}, cotizaciones: [], chips: [], avisos: [], responsable: '', respDe: '', antiguo: false, orden: MAXIMO };
 }
 // Con ficha en el Análisis Financiero: en ejecución hasta el 100 % de avance, y después cerrado.
@@ -116,6 +116,7 @@ function rcEtapaAF(t, af, hoy) {
   const tag = texto(af.tag).toUpperCase();
   const avance = Math.max(0, Math.min(1, Number(af.avance) || 0));
   const fin = rcFecha(af.cierre);
+  t.fin = fin;          // la campana avisa 2 días antes (js/notificaciones.js)
   t.avance = avance;
   if (Number(af.avance) >= 1) {
     t.etapa = 'cierre';
@@ -363,6 +364,7 @@ function rcTarjetaReq(n, x, hoy) {
     const desde = cierre || rcFecha(r && r.apertura);
     const dias = desde ? -rcDias(desde, hoy) : null;          // días desde que se entregó la oferta
     if (!enviada) {
+      t.porEnviar = true;      // la cotización está emitida pero la oferta no se entregó: su cierre sigue contando
       const folio = t.cotizaciones.map((x) => texto(x.folio)).filter(Boolean)[0];
       t.accion = { tipo: 'hacer', corto: 'Marcar como Enviada', nivel: rcNivel(cierre, hoy) || 'warn', ir: dondeMarca,
         texto: 'La cotización' + (folio ? ' ' + folio : '') + ' ya está emitida. Envíala al cliente y márcala como Enviada: el valor ofertado se avisa a la Planilla de Ingreso.' };
@@ -401,6 +403,7 @@ function rcTarjetaReq(n, x, hoy) {
   const nivel = vencida ? '' : rcNivel(cierre, hoy);
   if (cierre) t.chips.push(rcCierre(cierre, hoy));
   const visita = rcFecha(r && r.visita);
+  t.visita = visita;
   if (visita && rcDias(visita, hoy) >= 0) {
     const d = rcDias(visita, hoy);
     t.chips.push({ texto: 'Visita ' + (d === 0 ? 'hoy' : d === 1 ? 'mañana' : 'el ' + rcCorta(visita, hoy)), nivel: d <= 2 ? 'warn' : '' });
@@ -729,6 +732,7 @@ function rcCargar(forzar) {
     pqAlRecorrido();
     llAlRecorrido();
     obsAlRecorrido();
+    ntAlRecorrido();      // la campana (js/notificaciones.js)
   });
   rc.leyendo = lectura;
   return lectura;
