@@ -93,7 +93,10 @@ test('/api/datos/indice da huellas y horas, sin contenido', async () => {
   const r = await api(await sembrado(), '/api/datos/indice');
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await r.json(), {
+  const indice = await r.json();
+  assert.match(indice.cambio, /^[0-9a-z]+-[0-9a-f]{8}$/);
+  delete indice.cambio;
+  assert.deepEqual(indice, {
     revisado: '2026-12-18T10:00:00-03:00',
     archivos: {
       'publicado/requerimientos.json': { sha: '0123456789abcdef', m: 5 },
@@ -126,4 +129,20 @@ test('/api/datos/archivos: lote grande, cuerpo roto u otro método: 400/404', as
 test('/api sin base de datos: 503', async () => {
   _limpiarCache();
   assert.equal((await api({}, '/api/datos/indice')).status, 503);
+});
+
+test('/api/datos/indice con la marca que ya tiene: igual, sin recorrer la tabla; con un cambio, todo', async () => {
+  _limpiarCache();
+  const env = await sembrado();
+  const { cambio } = await (await api(env, '/api/datos/indice')).json();
+  let sql = [];
+  const prep = env.DB.prepare;
+  env.DB.prepare = (s) => { sql.push(s); return prep(s); };
+  assert.deepEqual(await (await api(env, '/api/datos/indice?desde=' + cambio)).json(), { igual: true, cambio });
+  assert.ok(!sql.some((s) => /FROM archivos/.test(s)));
+  env.DB.prepare = prep;
+  await pedir({ DB: env.DB, CLAVE_SYNC: CLAVE }, '/sync/archivo?ruta=publicado/x.json&sha=2222222222222222&m=7', { metodo: 'PUT', cuerpo: '{}' });
+  const otro = await (await api(env, '/api/datos/indice?desde=' + cambio)).json();
+  assert.notEqual(otro.cambio, cambio);
+  assert.ok(otro.archivos['publicado/x.json']);
 });

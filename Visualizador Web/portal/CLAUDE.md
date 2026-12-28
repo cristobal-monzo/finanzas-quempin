@@ -122,6 +122,11 @@ se agrega en su sección 3.
   IndexedDB `qpn-graph` (al abrir pinta con eso), y la consulta **delta** de Graph dice en un pedido qué carpetas cambiaron;
   las demás listas se reusan (hasta 10 min). Si delta falla, se lista como antes. Conexiones muestra lo medido
   (`gxTextoMedida()`: al abrir, última revisión, pedidos, «delta: sí/no»). Pruebas: `test_portal_graph_guardar.py`.
+- **En la nube** (Cloudflare, migración en paralelo, 2026-12-18; `Visualizador Web/nube/LEEME.md`): en `*.workers.dev`
+  (`nbActiva()`), `rcCargar` usa `nbAbrirRW()` de `js/resumen.js`: una carpeta que lee y guarda por el Worker
+  (`nbCarpetaRW`, la forma de `gxCarpetaRW`). Solo guarda las rutas de `nube/src/rutas.js`; una vista que escriba en otra
+  ruta falla con `NotAllowedError`: agrégala ahí, en `ESCRIBIBLES` de `Sistema Intercambio/nube.py` y en
+  `nube/pruebas/rutas-casos.json`. En GitHub Pages nada de esto corre.
 - **Escritura en la carpeta**: un archivo por navegador
   (`quempin_portal_dispositivo`), para que OneDrive nunca junte dos versiones; se
   une todo y en cada casilla manda el cambio más reciente (`t`), también si es

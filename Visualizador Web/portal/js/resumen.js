@@ -77,37 +77,161 @@ function mvArbol(archivos) {
    y solo los archivos que cambiaron desde la lectura anterior, en lotes. Con eso se arma la misma carpeta de mentira.
    En GitHub Pages esto no corre: nbActiva() mira la dirección (o quempin_portal_nube = '1', para las pruebas). */
 const NB_LOTE = 40;
-const nb = { archivos: new Map(), revisado: 0 };      // ruta → { sha, m, d }
+const nb = { archivos: new Map(), revisado: 0, cambio: null };      // ruta → { sha, m, d }; cambio: la marca del índice
 function nbActiva() {
   if (/\.workers\.dev$/i.test(location.hostname)) return true;
   try { return localStorage.getItem('quempin_portal_nube') === '1'; } catch (e) { return false; }
 }
-async function nbAbrir() {
+// Trae el índice y solo los archivos que cambiaron. true si pudo; false sin red o con la sesión de Access vencida
+// (el pedido termina en otra página). Lo que este navegador acaba de escribir ya está en nb.archivos.
+async function nbTraer() {
   try {
-    const r = await fetch('/api/datos/indice', { cache: 'no-store', credentials: 'same-origin' });
-    if (!r.ok) return null;
+    const desde = nb.cambio && nb.archivos.size ? '?desde=' + encodeURIComponent(nb.cambio) : '';
+    const r = await fetch('/api/datos/indice' + desde, { cache: 'no-store', credentials: 'same-origin' });
+    if (!r.ok) return false;
     const indice = await r.json();
+    // Nada cambió desde la última vez: el Worker lo dice leyendo una sola fila (D1 gratis cuenta filas leídas)
+    if (indice && indice.igual) { nb.leido = Date.now(); return true; }
     const hay = indice && indice.archivos && typeof indice.archivos === 'object' ? indice.archivos : null;
-    if (!hay || !Object.keys(hay).length) return null;
+    if (!hay || !Object.keys(hay).length) return false;
     const faltan = Object.keys(hay).filter((ruta) => (nb.archivos.get(ruta) || {}).sha !== hay[ruta].sha);
     for (let i = 0; i < faltan.length; i += NB_LOTE) {
       const l = await fetch('/api/datos/archivos', {
         method: 'POST', cache: 'no-store', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rutas: faltan.slice(i, i + NB_LOTE) })
       });
-      if (!l.ok) return null;
+      if (!l.ok) return false;
       for (const [ruta, e] of Object.entries(await l.json())) nb.archivos.set(ruta, e);
     }
     for (const ruta of [...nb.archivos.keys()]) if (!hay[ruta]) nb.archivos.delete(ruta);
     nb.revisado = Date.parse(indice.revisado) || 0;
-    const archivos = {};
-    nb.archivos.forEach((e, ruta) => { archivos[ruta] = { m: e.m, d: e.d }; });
-    return mvCarpeta('Intercambio', mvArbol(archivos));
+    nb.cambio = indice.cambio || null;
+    nb.leido = Date.now();
+    return true;
   } catch (e) {
-    // Sin red, o la sesión de Access venció (el pedido termina en otra página): se sigue como antes
     console.warn('Nube:', e);
-    return null;
+    return false;
   }
+}
+// Solo lectura (si no se puede guardar en la nube): la carpeta de mentira del teléfono
+async function nbAbrir() {
+  if (!await nbTraer()) return null;
+  const archivos = {};
+  nb.archivos.forEach((e, ruta) => { archivos[ruta] = { m: e.m, d: e.d }; });
+  return mvCarpeta('Intercambio', mvArbol(archivos));
+}
+
+/* Etapa 3: leer y guardar en la nube. Una carpeta con la forma de la del navegador (como gxCarpetaRW de graph.js),
+   armada desde nb.archivos: lo que se lee viene del índice (revisado como máximo cada NB_VIDA ms) y lo que se guarda
+   va a /api/archivo, que lo deja en la cola hasta que el PC lo pone en la carpeta del equipo (Sistema Intercambio/
+   nube.py) y lo muestra al tiro. Solo se guardan las rutas de Visualizador Web/nube/src/rutas.js (lo demás: 403). */
+const NB_VIDA = 10000;
+nb.leido = 0;
+nb.carpetas = new Set();      // carpetas creadas aquí que todavía no tienen archivos
+const nbError = (nombre, msg) => new DOMException(msg, nombre);
+async function nbFresco() { if (Date.now() - nb.leido > NB_VIDA) await nbTraer(); }
+function nbContenido(prefijo) {
+  const dirs = new Set(), archivos = new Set();
+  const mirar = (ruta, esArchivo) => {
+    if (!ruta.startsWith(prefijo)) return;
+    const resto = ruta.slice(prefijo.length);
+    const i = resto.indexOf('/');
+    if (i < 0) { if (resto) (esArchivo ? archivos : dirs).add(resto); } else dirs.add(resto.slice(0, i));
+  };
+  nb.archivos.forEach((e, ruta) => mirar(ruta, true));
+  nb.carpetas.forEach((c) => mirar(c, false));
+  return { dirs, archivos };
+}
+async function nbGuardar(ruta, blob) {
+  const json = /\.json$/i.test(ruta);
+  let datos = null;
+  let cuerpo = blob;
+  if (json) {
+    cuerpo = await blob.text();
+    try { datos = JSON.parse(rcSinBom(cuerpo)); } catch (e) { throw nbError('InvalidModificationError', 'No es un JSON válido: ' + ruta); }
+  }
+  const r = await fetch('/api/archivo?ruta=' + encodeURIComponent(ruta), {
+    method: 'PUT', cache: 'no-store', credentials: 'same-origin',
+    headers: { 'Content-Type': json ? 'application/json' : (blob.type || 'application/octet-stream') }, body: cuerpo
+  });
+  if (!r.ok) throw nbError('NotAllowedError', 'La nube no guardó ' + ruta + ' (' + r.status + ')');
+  const { sha } = await r.json();
+  if (json) nb.archivos.set(ruta, { sha, m: Date.now(), d: datos });
+}
+function nbArchivoRW(ruta, nombre) {
+  const h = {
+    kind: 'file', name: nombre, nbRuta: ruta,
+    async getFile() {
+      await nbFresco();
+      const e = nb.archivos.get(ruta);
+      if (!e) throw nbError('NotFoundError', nombre);
+      return new File([JSON.stringify(e.d)], nombre, { type: 'application/json', lastModified: e.m || 0 });
+    },
+    async createWritable() {
+      const partes = [];
+      return {
+        async write(d) {
+          if (d && typeof d === 'object' && !(d instanceof Blob) && !(d instanceof ArrayBuffer) && !ArrayBuffer.isView(d) && 'type' in d) {
+            if (d.type !== 'write') return;            // seek / truncate: no se usan
+            d = d.data;
+          }
+          partes.push(d);
+        },
+        async seek() {}, async truncate() {}, async abort() { partes.length = 0; },
+        async close() { await nbGuardar(ruta, new Blob(partes)); }
+      };
+    },
+    queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+    isSameEntry: async (o) => !!o && o.nbRuta === ruta
+  };
+  return h;
+}
+function nbCarpetaRW(prefijo, nombre) {
+  const h = {
+    kind: 'directory', name: nombre, nbPrefijo: prefijo,
+    async getDirectoryHandle(n, op) {
+      await nbFresco();
+      const c = nbContenido(prefijo);
+      if (c.archivos.has(n)) throw nbError('TypeMismatchError', n);
+      if (!c.dirs.has(n)) {
+        if (!(op && op.create)) throw nbError('NotFoundError', n);
+        nb.carpetas.add(prefijo + n + '/');
+      }
+      return nbCarpetaRW(prefijo + n + '/', n);
+    },
+    async getFileHandle(n, op) {
+      await nbFresco();
+      const c = nbContenido(prefijo);
+      if (c.dirs.has(n)) throw nbError('TypeMismatchError', n);
+      if (!c.archivos.has(n) && !(op && op.create)) throw nbError('NotFoundError', n);
+      return nbArchivoRW(prefijo + n, n);
+    },
+    async removeEntry(n) {
+      const ruta = prefijo + n;
+      const r = await fetch('/api/archivo?ruta=' + encodeURIComponent(ruta), { method: 'DELETE', cache: 'no-store', credentials: 'same-origin' });
+      if (!r.ok) throw nbError('NotAllowedError', 'La nube no borró ' + ruta + ' (' + r.status + ')');
+      nb.archivos.delete(ruta);
+      [...nb.archivos.keys()].forEach((k) => { if (k.startsWith(ruta + '/')) nb.archivos.delete(k); });
+      [...nb.carpetas].forEach((k) => { if (k.startsWith(ruta + '/')) nb.carpetas.delete(k); });
+    },
+    async *entries() {
+      await nbFresco();
+      const c = nbContenido(prefijo);
+      for (const d of c.dirs) yield [d, nbCarpetaRW(prefijo + d + '/', d)];
+      for (const a of c.archivos) yield [a, nbArchivoRW(prefijo + a, a)];
+    },
+    async *keys() { for await (const [n] of h.entries()) yield n; },
+    async *values() { for await (const [, x] of h.entries()) yield x; },
+    queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+    isSameEntry: async (o) => !!o && o.nbPrefijo === prefijo
+  };
+  h[Symbol.asyncIterator] = h.entries;
+  return h;
+}
+// La carpeta de la nube para leer y guardar, o null (sin red, sesión vencida): entonces se sigue como antes.
+async function nbAbrirRW() {
+  if (!await nbTraer()) return null;
+  return nbCarpetaRW('', 'Intercambio');
 }
 
 // ---- Bajar y abrir el resumen -----------------------------------------------------------------------------------
