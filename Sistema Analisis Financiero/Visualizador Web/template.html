@@ -587,6 +587,10 @@
 
   .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 12px; }
   .bar-label { width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Desde 2027 el N° tiene 5 cifras (27001): su ficha naranja dejaba al nombre unas 10 letras en 120 px. Con 160 px
+     (y nunca más del 45 % de la tarjeta, para que la barra no desaparezca en un teléfono) se lee «27001 Caldera
+     Valdivia» entero. Solo en las barras de una fila (.bar-row); el pareto y el sesgo usan su propia grilla. */
+  .bar-row > .bar-label { width: 160px; max-width: 45%; flex: none; }
   .bar-track { flex: 1; background: var(--surface-1); border-radius: 4px; height: 14px; overflow: hidden; position: relative; }
   .bar-fill { background: var(--brand-orange); height: 100%; }
   .bar-value { width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
