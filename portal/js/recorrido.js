@@ -78,7 +78,7 @@ function rcCarpeta(relativa, biblioteca) {
   const valida = (n) => !!n && !n.startsWith('.') && !/[\\/:*?"<>|]/.test(n);
   return ruta.length && ruta.length <= 6 && ruta.every(valida) ? { nombre: ruta[ruta.length - 1], ruta, biblioteca } : null;
 }
-const rcSinNumero = (nombre) => texto(nombre).replace(/^\s*\d{1,4}\s*[.\-_)]\s*/, '');
+const rcSinNumero = (nombre) => texto(nombre).replace(/^\s*\d{1,5}\s*[.\-_)]\s*/, '');
 /* Un título de la Planilla escrito todo en mayúsculas, legible en una tarjeta: cada palabra con mayúscula
    inicial, los artículos y preposiciones en minúscula y las siglas cortas (GLP, ACS, H2) como venían. */
 const RC_MENORES = new Set(['a', 'al', 'de', 'del', 'el', 'la', 'las', 'los', 'en', 'y', 'e', 'o', 'u', 'con', 'por', 'para', 'sin', 'sobre', 'un', 'una']);
@@ -841,7 +841,10 @@ const RC_FOCOS = {
 function rcAlcance() {
   const q = norm(rc.q).trim().split(/\s+/).filter(Boolean);
   const mios = rc.mios && !!estado.usuario;
-  return rc.tarjetas.filter((t) => (!mios || rcMia(t)) && q.every((x) => t.buscar.includes(x)));
+  const base = rc.tarjetas.filter((t) => (!mios || rcMia(t)) && q.every((x) => t.buscar.includes(x)));
+  // El año (js/anios.js): lo de otros años queda fuera y la línea de arriba del tablero lo cuenta
+  rc.fueraAnio = base.filter((t) => !anTarjetaVale(t)).map(anDeTarjeta);
+  return base.filter(anTarjetaVale);
 }
 const RC_PESO = { hacer: 2, curso: 3, espera: 4, listo: 5 };
 const rcPeso = (t) => (t.accion.nivel === 'bad' ? 0 : t.accion.nivel === 'warn' ? 1 : RC_PESO[t.accion.tipo] || 6);
@@ -858,6 +861,7 @@ function rcPintar() {
   if (!hay) { if (rc.sinDatos) rcPintarVacio(rc.sinDatos); return; }
   rcPintarFiltros();
   const alcance = rcAlcance();
+  anNota('rcAnios', rc.fueraAnio || []);
   rcPintarResumen(alcance);
   rcPintarTablero(alcance);
 }

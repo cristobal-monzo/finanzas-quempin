@@ -254,7 +254,7 @@ function scPintarProyecto() {
   }
   const libre = scLimpio(sc.q, 120);
   const existe = libre && carpetas.concat(nuevas).some((o) => norm(o.carpeta) === norm(libre));
-  if (libre && !existe) op({ carpeta: libre, req: (libre.match(/^(\d{1,4})\s*[.\-_)]/) || [])[1] || null, nueva: true }, '+ crear carpeta', 'nueva');
+  if (libre && !existe) op({ carpeta: libre, req: (libre.match(/^(\d{1,5})\s*[.\-_)]/) || [])[1] || null, nueva: true }, '+ crear carpeta', 'nueva');
   if (!lista.children.length) lista.append(crear('div', 'sc-grupo', q.length ? 'Ninguna carpeta coincide' : 'Escribe el nombre de la carpeta'));
   const nota = $('#scNotaLista');
   nota.hidden = !!sc.carpetas;
