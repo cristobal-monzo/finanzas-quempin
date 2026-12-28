@@ -569,12 +569,20 @@ function rdCabNueva() {
     valeMonto: null, valeFecha: '', ultimoProyecto: '', enviada: null, pdf: false
   };
 }
+async function rdCopiaEnMemoria(f) {
+  if (!f || !f.size || f.size > SC_MAX) return f;
+  try { return new File([await f.arrayBuffer()], f.name, { type: f.type, lastModified: f.lastModified }); } catch (e) { return f; }
+}
 async function rdAgregar(lista) {
   // Copia antes de esperar: borrar el valor del campo vacía su FileList (es la misma lista, viva).
   const archivos = Array.from(lista || []);
   if (!rd.recuperado) rd.recuperado = rdRecuperar();
   await rd.recuperado;
   if (!rd.cab) rd.cab = rdCabNueva();
+  // Una copia en memoria de cada archivo (rendición de LC, 2026-12-28): el File de un <input> lee el disco al enviar, y si la
+  // foto se movió o se borró entre medio (Descargas, OneDrive) el envío fallaba aunque el PDF ya tenía su imagen
+  const copias = await Promise.all(archivos.map((f) => rdCopiaEnMemoria(f)));
+  archivos.splice(0, archivos.length, ...copias);
   // El primer documento fija la fecha del N° (un borrador vacío pudo abrirse días antes), salvo uno escrito a mano o una corrección
   if (!rd.docs.length && !rd.cab.numeroAMano && !rd.cab.reemplaza && archivos.length) rdNumeroGenerar();
   const malos = [];
@@ -594,7 +602,7 @@ async function rdAgregar(lista) {
     rd.docs.push(d);
     rdEncolar(d);
   });
-  if (rd.cab.enviada) rd.cab.enviada = null;     // con documentos nuevos, la rendición se puede volver a enviar
+  if (rd.cab.enviada) rd.cab.enviada = null; if (rd.cab.parcial) rd.cab.parcial.carpetas = [];     // con documentos nuevos, la rendición se puede volver a enviar
   rdGuardar();
   rdPintar();
   if (malos.length) avisar('No se agregó: ' + malos.join('; ') + '.');
@@ -614,7 +622,7 @@ function rdOtra(d) {
   // Sin el foco en la tabla, rdPintar la rehace entera y la fila nueva queda en su lugar (no al final)
   if (document.activeElement && $('#rdFilas').contains(document.activeElement)) document.activeElement.blur();
   rd.docs.splice(rd.docs.indexOf(d) + 1, 0, n);
-  if (rd.cab.enviada) rd.cab.enviada = null;
+  if (rd.cab.enviada) rd.cab.enviada = null; if (rd.cab.parcial) rd.cab.parcial.carpetas = [];
   rd.confirmarEnvio = false;
   rdGuardar();
   rdPintar();
@@ -921,7 +929,12 @@ async function rdEscritor() {
 async function rdArchivoParaCC(d) {
   const m = d.nombre.match(/(\.[^.]+)$/);
   const ext = m ? m[1].toLowerCase() : '';
-  if (RD_EXT_CC.test(ext)) return { datos: await d.archivo.arrayBuffer(), ext: ext === '.jpeg' ? '.jpg' : ext };
+  if (RD_EXT_CC.test(ext)) {
+    try { return { datos: await d.archivo.arrayBuffer(), ext: ext === '.jpeg' ? '.jpg' : ext }; } catch (e) {
+      // El original ya no se puede leer (se movió o se borró del disco): viaja la imagen que ya tiene el Portal, si la tiene entera
+      if (!d.paginas.length || (d.esPdf && (d.paginasTotal || 1) > 1)) { e.doc = d; throw e; }
+    }
+  }
   // WebP, GIF…: el Centro de Costos no los abre; viaja la imagen que se ve en el PDF, en JPG
   const blob = await (await fetch(d.paginas[0])).blob();
   return { datos: await blob.arrayBuffer(), ext: '.jpg' };
@@ -1091,12 +1104,17 @@ async function rdEnviarConfirmado(informe) {
   });
   const cab = rd.cab;
   const total = rd.docs.reduce((s, d) => s + (d.campos.valor || 0), 0);
-  const rid = scId().slice(0, 16);
+  // Un envío que se cortó a medias (rendición de LC, 2026-12-28): el reintento usa el mismo id, que el procesador junta en un
+  // solo registro, y manda solo los proyectos que faltaron. Antes cada reintento era otra rendición y repetía lo ya enviado.
+  const parcial = cab.parcial && cab.parcial.id ? cab.parcial : null;
+  const rid = parcial ? parcial.id : scId().slice(0, 16);
   const pais = estado.pais === 'pe' ? 'PE' : 'CL';
-  const enviados = [];
+  const enviados = parcial ? parcial.carpetas.filter((c) => grupos.has(c)) : [];
+  let pdfEnviado = !!(parcial && parcial.pdf);
   try {
     const esc = await rdEscritor();
     for (const [carpeta, g] of grupos) {
+      if (enviados.includes(carpeta)) continue;
       const id = scId();
       const archivos = [], documentos = [], usados = new Set();
       for (const { d, n } of g.docs) {
@@ -1116,7 +1134,7 @@ async function rdEnviarConfirmado(informe) {
       const origen = { herramienta: 'portal', enviado };
       if (estado.usuario) origen.usuario = estado.usuario;
       const rendicion = { id: rid, numero: texto(cab.numero) || rid, tipo: cab.tipo, deudor: texto(cab.deudor), total, cantidad: rd.docs.length, documentos };
-      if (!enviados.length) {
+      if (!pdfEnviado) {
         // El PDF viaja con el primer mensaje, aparte de los documentos: no se copia a la carpeta del proyecto
         let nombrePdf = informe.nombre;
         while (usados.has(nombrePdf.toLowerCase())) nombrePdf = nombrePdf.replace(/\.pdf$/i, '_.pdf');
@@ -1135,8 +1153,11 @@ async function rdEnviarConfirmado(informe) {
       const nombreMsg = enviado.slice(0, 19).replace(/[-:]/g, '').replace('T', '-') + '_portal_documento-cc_' + id + '.json';
       await esc.mensaje(nombreMsg, JSON.stringify(msg, null, 1));
       enviados.push(carpeta);
+      pdfEnviado = true;
+      cab.parcial = { id: rid, carpetas: enviados.slice(), pdf: true };
       g.o.nueva = false;
     }
+    cab.parcial = null;
     cab.enviada = { fecha: scAhora(), id: rid, carpetas: enviados };
     rd.envios.unshift({ id: rid, numero: texto(cab.numero), deudor: texto(cab.deudor), total, cantidad: rd.docs.length, enviado: cab.enviada.fecha, usuario: estado.usuario || '', estados: [], carpetas: enviados, detalle: [], estado: 'camino',
       fechas: rd.docs.map((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.campos.fecha || '') ? d.campos.fecha.split('-').reverse().join('-') : '').filter(Boolean) });
@@ -1145,8 +1166,10 @@ async function rdEnviarConfirmado(informe) {
       : 'Rendición enviada: queda en el registro y el correo sale en la próxima vuelta del procesador (unos minutos).');
   } catch (err) {
     console.error(err);
-    avisar('No se pudo enviar' + (enviados.length ? ' todo (ya salió lo de ' + enviados.join(', ') + ')' : '') + ': ' +
-      (modo === 'sharepoint'
+    const dMal = err && err.doc ? err.doc : null;
+    avisar('No se pudo enviar' + (enviados.length ? ' todo (ya salió lo de ' + enviados.join(', ') + '; «Enviar lo que falta» manda solo el resto)' : '') + ': ' +
+      (dMal ? 'no se pudo leer el archivo del documento ' + (rd.docs.indexOf(dMal) + 1) + ' (' + dMal.nombre + '): quítalo y vuelve a agregarlo.'
+      : modo === 'sharepoint'
         ? (err && err.falta === 'permiso' ? 'tu cuenta no tiene permiso para escribir en la carpeta del equipo en SharePoint.' : 'revisa la conexión a internet y vuelve a intentarlo.')
         : err && err.name === 'NotAllowedError' ? 'falta el permiso para escribir en la carpeta del equipo.' : 'revisa que OneDrive esté funcionando y vuelve a intentarlo.'));
     if (modo === 'sharepoint' && err && err.falta === 'permiso') rd.permiso = 'falta';
@@ -1609,7 +1632,7 @@ function rdPintarResumen() {
   $('#rdPermiso').hidden = !faltaPermiso;
   bEnv.disabled = !docs.length || !!leyendo || rd.enviando || rd.haciendoPdf || !!rd.cab.enviada || !modo || faltaPermiso;
   bEnv.classList.toggle('ocupado', rd.enviando);
-  bEnv.textContent = rd.enviando ? 'Enviando…' : rd.cab.enviada ? 'Rendición enviada' : rd.confirmarEnvio ? 'Enviar igual, con ' + pl(dudas, 'dato', 'datos') + ' en naranjo' : 'Enviar rendición';
+  bEnv.textContent = rd.enviando ? 'Enviando…' : rd.cab.enviada ? 'Rendición enviada' : rd.cab.parcial && rd.cab.parcial.carpetas.length ? 'Enviar lo que falta' : rd.confirmarEnvio ? 'Enviar igual, con ' + pl(dudas, 'dato', 'datos') + ' en naranjo' : 'Enviar rendición';
   if (rd.cab.enviada) {
     const f = new Date(rd.cab.enviada.fecha);
     nota.textContent = 'Enviada el ' + (isNaN(f) ? '' : f.toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + ' a ' + rd.cab.enviada.carpetas.join(', ') + '. Queda en el registro; el correo sale cuando el procesador la recibe (unos minutos).';
@@ -2063,7 +2086,7 @@ async function rdRecortar() {
   d.editado = d.editado.filter((c) => c === 'proyecto');
   d.estado = 'pendiente';
   rd.confirmarEnvio = false;
-  if (rd.cab.enviada) rd.cab.enviada = null;
+  if (rd.cab.enviada) rd.cab.enviada = null; if (rd.cab.parcial) rd.cab.parcial.carpetas = [];
   rdEncolar(d);
   rdGuardar();
   rdPintarFila(d);
