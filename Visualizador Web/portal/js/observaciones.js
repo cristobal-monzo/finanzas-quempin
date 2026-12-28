@@ -658,6 +658,9 @@ function obsAgregarImagenes(lista) {
 }
 // Qué se puede hacer desde este navegador: enviar, pedir permiso al enviar, conectar la biblioteca o, sin carpetas, copiar el reporte.
 async function obsPreparar() {
+  // En la nube se guarda por el Worker, en cualquier navegador (también el teléfono): no hay carpeta ni permiso
+  const nube = await nbCarpetaParaGuardar();
+  if (nube) { obs.dir = nube; obs.acceso = 'listo'; obsPintarAcceso(); return; }
   if (typeof window.showDirectoryPicker !== 'function') { obs.acceso = 'navegador'; obs.dir = null; obsPintarAcceso(); return; }
   let c = {};
   try { c = await leerCarpetas(); } catch (e) { c = {}; }
@@ -785,8 +788,8 @@ async function obsEnviar(ev) {
     if (!$('#vistaObservaciones').hidden) obsPintar();
   } catch (err) {
     console.error(err);
-    const permiso = !!err && err.name === 'NotAllowedError';
-    obs.aviso = 'No se pudo enviar: ' + (permiso ? 'falta el permiso para escribir en la carpeta del equipo.' : 'revisa que OneDrive esté funcionando y vuelve a intentarlo. Lo que escribiste sigue aquí.');
+    const permiso = !!err && err.name === 'NotAllowedError' && !nbEsNube(obs.dir);
+    obs.aviso = 'No se pudo enviar: ' + (nbEsNube(obs.dir) ? 'la nube no lo guardó (¿una imagen muy grande, o se cortó la conexión?). Lo que escribiste sigue aquí.' : permiso ?'falta el permiso para escribir en la carpeta del equipo.' : 'revisa que OneDrive esté funcionando y vuelve a intentarlo. Lo que escribiste sigue aquí.');
     if (permiso) obs.acceso = 'permiso';
   } finally {
     obs.enviando = false;
@@ -876,7 +879,7 @@ async function obsLeer(dir) {
 }
 function obsAlMostrar() {
   if (!rc.leyendo && (!rc.dir || !rc.leido || Date.now() - rc.leido > RC_RELEER_SEG * 1000)) rcCargar();   // al terminar llama a obsAlRecorrido
-  else if (rc.dir) obsCargar();
+  else if (rc.dir) { if (nbEsNube(rc.dir)) nb.leido = 0; obsCargar(); }   // en la nube, el índice al día (una consulta)
   obsPintar();
 }
 function obsAlRecorrido() {
@@ -988,7 +991,8 @@ async function obsRetirar(o, b) {
     const buzon = await rc.dir.getDirectoryHandle('buzon');
     await buzon.removeEntry(o.archivo);
     const delArchivo = OBS_ARCHIVO.exec(o.archivo)[1];
-    try { await (await buzon.getDirectoryHandle('adjuntos')).removeEntry(delArchivo, { recursive: true }); } catch (e) { /* no llevaba imágenes */ }
+    // La nube no lista las imágenes (guarda solo JSON a la vista): ahí se pide borrar la carpeta igual
+    try { await (await buzon.getDirectoryHandle('adjuntos', { create: nbEsNube(buzon) })).removeEntry(delArchivo, { recursive: true }); } catch (e) { /* no llevaba imágenes */ }
     obs.lista = obs.lista.filter((x) => x.id !== o.id);
     avisar('Se retiró tu observación.');
   } catch (err) {
@@ -1103,7 +1107,7 @@ async function erEnviar() {
   er.enviando = true;
   let completo = false;
   try {
-    const dir = await intercambioLegible(await leerCarpetas());
+    const dir = (await nbCarpetaParaGuardar()) || await intercambioLegible(await leerCarpetas());
     if (!dir) return;
     const buzon = await dir.getDirectoryHandle('buzon', { create: true });
     for (const m of cola) {

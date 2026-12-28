@@ -205,3 +205,69 @@ def test_si_la_nube_no_responde_sigue_como_antes(navegador, sitio):
     assert not pagina.evaluate("mv.activo") and not pagina.evaluate("rcEscribe()")
     assert errores == []
     pagina.context.close()
+
+
+# ---- Etapa 4: lo que la revisión de paridad encontró (2026-12-28) ------------------------------------------------------
+
+def test_una_lectura_que_se_cruza_con_un_guardado_no_borra_lo_guardado(navegador, sitio):
+    """El índice que pidió una lectura antes de un guardado no sabe de él: antes borraba de nb.archivos lo recién
+    guardado (por 10 s un mensaje propio desaparecía y se podía mandar dos veces)."""
+    pagina, errores, worker = _portal_nube(navegador, sitio, _archivos())
+    pagina.wait_for_function(EN_LA_NUBE)
+    quedo = pagina.evaluate("""async () => {
+        let soltar; const espera = new Promise((r) => { soltar = r; });
+        const original = window.fetch;
+        window.fetch = async (u, op) => { const r = await original(u, op); if (String(u).includes('/api/datos/indice')) await espera; return r; };
+        nb.leido = 0; nb.cambio = null;
+        const lectura = nbTraer();
+        const otra = nbTraer();                                   // una sola lectura a la vez
+        await new Promise((r) => setTimeout(r, 200));             // el índice viejo ya llegó y espera
+        await nbGuardar('buzon/20261228-cruce_portal_x.json', new Blob(['{"tipo":"x"}']));
+        soltar();
+        await lectura;
+        window.fetch = original;
+        return { mismo: lectura === otra, esta: nb.archivos.has('buzon/20261228-cruce_portal_x.json'), leido: nb.leido };
+    }""")
+    assert quedo == {"mismo": True, "esta": True, "leido": 0}
+    assert errores == []
+    pagina.context.close()
+
+
+def test_en_la_nube_se_reporta_una_observacion_y_salen_los_errores(navegador, sitio):
+    """Antes el diálogo «Reportar» pedía conectar la carpeta y los errores automáticos nunca salían del navegador."""
+    pagina, errores, worker = _portal_nube(navegador, sitio, _archivos())
+    pagina.wait_for_function(EN_LA_NUBE)
+    assert pagina.evaluate("async () => { await obsPreparar(); return obs.acceso + ' ' + nbEsNube(obs.dir); }") == "listo true"
+    _lanzar(pagina, "Falla de prueba en la nube")
+    pagina.wait_for_function("() => er.tomados > 0 && !er.enviando")    # erTomar lo envía solo
+    rutas = [r for m, r, _ in worker.escritos if m == "PUT"]
+    assert any(re.match(r"^buzon/\d{8}-\d{6}_portal_observacion_[a-z0-9]+\.json$", r) for r in rutas), rutas
+    assert errores and all("Falla de prueba en la nube" in e for e in errores)
+    pagina.context.close()
+
+
+def test_conexiones_dice_que_lee_y_guarda_en_la_nube(navegador, sitio):
+    pagina, errores, worker = _portal_nube(navegador, sitio, _archivos())
+    pagina.wait_for_function(EN_LA_NUBE)
+    pagina.evaluate("abrir('conexiones')")
+    e = _estado_cx(pagina, {"biblioteca": "ok"})
+    assert "nube" in e["biblioteca"][1].lower()
+    assert pagina.evaluate("nbPorSharepoint()") is True          # con la cuenta, lo que la nube no guarda viene de SharePoint
+    assert errores == []
+    pagina.context.close()
+
+
+def test_un_adjunto_con_tildes_se_guarda_en_la_nube(navegador, sitio):
+    """El PDF de una rendición se llama «Rendición NB Diciembre 2026 1218-1530.pdf»: la regla de la nube lo acepta."""
+    pagina, errores, worker = _portal_nube(navegador, sitio, _archivos())
+    pagina.wait_for_function(EN_LA_NUBE)
+    pagina.evaluate("""async () => {
+        const c = await (await (await rc.dir.getDirectoryHandle('buzon', { create: true }))
+            .getDirectoryHandle('adjuntos', { create: true })).getDirectoryHandle('rd-2', { create: true });
+        const w = await (await c.getFileHandle('Rendición NB Diciembre 2026 1218-1530.pdf', { create: true })).createWritable();
+        await w.write(new Blob([new Uint8Array([37, 80, 68, 70])]));
+        await w.close();
+    }""")
+    assert worker.escritos[-1][:2] == ("PUT", "buzon/adjuntos/rd-2/Rendición NB Diciembre 2026 1218-1530.pdf")
+    assert errores == []
+    pagina.context.close()

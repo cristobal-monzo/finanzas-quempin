@@ -554,6 +554,7 @@ JS_ESCRIBIR_BYTES = """async ({ruta, datos}) => {
 }"""
 
 
+@pytest.mark.skipif(NUBE, reason="las copias no están en la nube: se bajan de SharePoint (sin SharePoint en las pruebas)")
 def test_rendiciones_editar_una_no_pagada_la_reenvia_como_version_nueva(navegador, sitio, tmp_path):
     import subprocess
     import sys
@@ -651,6 +652,7 @@ def test_rendiciones_ofrece_los_requerimientos_vivos_de_la_planilla(navegador, s
     _rd_librerias(pagina)
     _menu(pagina, "Rendiciones")
     pagina.wait_for_function("() => document.querySelectorAll('#rdProyectos option').length >= 1")
+    pagina.wait_for_function("() => !!rd.carpetas")      # las carpetas del Centro de Costos se leen aparte (más tarde en la nube)
     nombres = pagina.evaluate("""() => {
       rc.tarjetas = [
         { req: '351', titulo: 'Oferta viva', etapa: 'oferta', planilla: { estado: 'Ofertado' } },

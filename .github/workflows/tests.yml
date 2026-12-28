@@ -27,6 +27,10 @@ name: tests
 #   de Visualizador Web/portal/docs/plans/2026-11-18-mejoras-portal.md).
 # - publicar.py no publica el Portal ni el hub si el CI de ese commit no
 #   quedo verde (Visualizador Web/CLAUDE.md).
+# - Desde el 2026-12-28 (migracion a Cloudflare, etapa 4) una tercera parte,
+#   «portal-nube», corre la misma suite del Portal con QUEMPIN_PORTAL_NUBE=1:
+#   cada prueba que conecta la carpeta usa en cambio la carpeta de la nube
+#   (Visualizador Web/nube/LEEME.md, «Etapa 4»).
 
 on:
   push:
@@ -40,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [modulos, portal]
+        parte: [modulos, portal, portal-nube]
     steps:
       - uses: actions/checkout@v5
 
@@ -68,10 +72,17 @@ jobs:
           PORTAL_REINTENTOS: reintentos-portal.txt
         run: python -m pytest -q -rR "Visualizador Web/tests/portal" --reruns 2 --reruns-delay 2
 
+      - name: Portal en la nube (la misma suite sobre la carpeta de la nube)
+        if: matrix.parte == 'portal-nube'
+        env:
+          QUEMPIN_PORTAL_NUBE: "1"
+          PORTAL_REINTENTOS: reintentos-portal.txt
+        run: python -m pytest -q -rR "Visualizador Web/tests/portal" --reruns 2 --reruns-delay 2
+
       - name: Guardar el error de cada reintento del Portal
-        if: always() && matrix.parte == 'portal' && hashFiles('reintentos-portal.txt') != ''
+        if: always() && startsWith(matrix.parte, 'portal') && hashFiles('reintentos-portal.txt') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: reintentos-portal-${{ github.run_id }}
+          name: reintentos-${{ matrix.parte }}-${{ github.run_id }}
           path: reintentos-portal.txt
           retention-days: 30

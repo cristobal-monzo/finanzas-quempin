@@ -9,7 +9,12 @@
 //   publicado/(presencia|uso-portal|ejecucion|avisos|notificaciones)/<navegador>.json
 //   publicado/planificacion/<semana|lista|cierres|meses>/<navegador>.json
 
-const NOMBRE = '[A-Za-z0-9][A-Za-z0-9._\\- ]{0,150}';
+// Un nombre de archivo: lo que el Portal deja en un nombre (sus limpiadores solo quitan \ / : * ? " < > |), con tildes,
+// «N°» o paréntesis («Rendición NB Diciembre 2026 1218-1530.pdf»); sin separadores, sin lo que Windows no acepta, sin
+// caracteres de control (tampoco los invisibles que dan vuelta el texto: «x<U+202E>gpj.exe» se vería «xexe.jpg») y sin
+// empezar con punto. sinTrucos() quita además «.», «..» y el punto o espacio final. La misma clase va en RUTA_VALIDA de
+// sync.js y en nube.py.
+const NOMBRE = '[^\\\\/:*?"<>|\\x00-\\x1f\\x7f-\\x9f\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff.][^\\\\/:*?"<>|\\x00-\\x1f\\x7f-\\x9f\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff]{0,150}';
 export const ESCRIBIBLES = [
   new RegExp(`^buzon/${NOMBRE}\\.json$`),
   new RegExp(`^buzon/adjuntos/[A-Za-z0-9_\\-]{1,64}/${NOMBRE}$`),

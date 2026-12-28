@@ -128,7 +128,10 @@ se agrega en su sección 3.
   (`nbActiva()`), `rcCargar` usa `nbAbrirRW()` de `js/resumen.js`: una carpeta que lee y guarda por el Worker
   (`nbCarpetaRW`, la forma de `gxCarpetaRW`). Solo guarda las rutas de `nube/src/rutas.js`; una vista que escriba en otra
   ruta falla con `NotAllowedError`: agrégala ahí, en `ESCRIBIBLES` de `Sistema Intercambio/nube.py` y en
-  `nube/pruebas/rutas-casos.json`. En GitHub Pages nada de esto corre.
+  `nube/pruebas/rutas-casos.json`. En GitHub Pages nada de esto corre. Una vista que guarda sin pasar por `rc.dir` usa
+  `nbCarpetaParaGuardar()`; una que lee algo que no es JSON (fotos, PDF) lo baja de SharePoint con `nbPorSharepoint()`
+  y `gxBajarRuta`; una que lee un archivo nuevo de la carpeta lo agrega a lo que sube `nube.py`. **Probar en los dos**:
+  `QUEMPIN_PORTAL_NUBE=1 py -3.14 -m pytest "Visualizador Web/tests/portal"` (el CI lo corre como `portal-nube`).
 - **Escritura en la carpeta**: un archivo por navegador
   (`quempin_portal_dispositivo`), para que OneDrive nunca junte dos versiones; se
   une todo y en cada casilla manda el cambio más reciente (`t`), también si es

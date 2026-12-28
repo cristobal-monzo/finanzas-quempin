@@ -13,7 +13,9 @@
 // Una fila de archivos con sha 'nube-<id>' espera en la cola: PUT y DELETE de /sync/archivo no la tocan. Al marcarse
 // aplicada, su sha pasa a 'aplicado' y la próxima subida del PC la reemplaza por lo que quedó en la carpeta.
 
-const RUTA_VALIDA = /^((publicado|buzon)\/[A-Za-z0-9._\-\/ ]{1,200}\.json|esquemas\.json)$/;
+// El nombre del archivo, con la misma clase que NOMBRE de rutas.js: lo que el Portal en la nube guarda en el buzón (un
+// nombre con tilde) el PC lo puede subir y borrar después. Las carpetas, solo ASCII. nube.py lleva la copia (SUBIBLE).
+const RUTA_VALIDA = /^((publicado|buzon)\/([A-Za-z0-9._\- ]{1,64}\/)*[^\\\/:*?"<>|\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]{1,200}\.json|procesado\/\d{4}-\d{2}\/[^\\\/:*?"<>|\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]{1,200}\.json|esquemas\.json)$/;
 const SHA_VALIDO = /^[0-9a-f]{16,64}$/;
 const MAX_ARCHIVO = 1900 * 1024;      // D1: hasta 2 MB por fila
 

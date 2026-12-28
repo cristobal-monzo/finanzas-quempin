@@ -12,7 +12,8 @@ Lleva **lo mismo que el resumen del teléfono** (`resumen_movil.PARTES` y `armar
 caminos que eligen archivos terminarían eligiendo distinto), pero archivo por archivo y sin cifrar: el Worker del
 Portal está detrás de Cloudflare Access. Cada archivo va con la huella de su texto; solo se sube lo que cambió y se
 borra lo que ya no está. Cada vuelta deja además la hora de revisión («Solo lectura · nube, datos de las HH:MM»),
-como máximo cada LATIDO_SEG si nada cambió. Va también `esquemas.json`: el Portal valida con él antes de guardar.
+como máximo cada LATIDO_SEG si nada cambió. Va también `esquemas.json`: el Portal valida con él antes de guardar, y
+EXTRA: lo que el Portal lee y el teléfono no necesita (precios, uso, revisión, presencia).
 
 **Bajar** (etapa 3, antes de subir): lo que el Portal en la nube escribió espera en una cola (tabla `escritos`). Se
 baja en orden (los adjuntos antes que su mensaje) y se deja en la carpeta solo si la ruta está en ESCRIBIBLES (la
@@ -55,7 +56,7 @@ MAX_ARCHIVO = 1900 * 1024          # D1: hasta 2 MB por fila (el Worker rechaza 
 CARPETA_NUBE = RAIZ_REPO / "Visualizador Web" / "nube"
 
 # Qué puede escribir el Portal en la nube: copia de Visualizador Web/nube/src/rutas.js (los mismos casos prueban las dos).
-_NOMBRE = r"[A-Za-z0-9][A-Za-z0-9._\- ]{0,150}"
+_NOMBRE = r'[^\\/:*?"<>|\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff.][^\\/:*?"<>|\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]{0,150}'      # la misma que NOMBRE de rutas.js
 ESCRIBIBLES = [
     re.compile(rf"^buzon/{_NOMBRE}\.json$"),
     re.compile(rf"^buzon/adjuntos/[A-Za-z0-9_\-]{{1,64}}/{_NOMBRE}$"),
@@ -108,10 +109,68 @@ def huella(texto: str) -> str:
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:32]
 
 
-def archivos_locales(raiz: Path) -> dict[str, dict]:
-    """{ruta: {"m", "texto", "sha"}} de todo lo que lleva el resumen del teléfono, más esquemas.json."""
+# Lo que el Portal lee y el resumen del teléfono no lleva (etapa 4, revisión de paridad del 2026-12-28): en el teléfono
+# no se anota nada ni hay administradores, pero en la nube sí. Solo JSON: las fotos (cc-revision/, panol-fotos/) no van.
+EXTRA = ("publicado/precios-referencia.json",     # sugerir precios al anotar una compra (Proyectos en ejecución)
+         "publicado/uso-portal-resumen.json",     # «Uso del Portal», solo administradores
+         "publicado/cc-revision.json")            # la lista de «Revisar documentos»
+EXTRA_CARPETAS = ("publicado/presencia",)         # quién más está editando (Planificación y Ejecución)
+# Lo que el procesador ya atendió (procesado/AAAA-MM/): Requerimientos, Rendiciones y Observaciones lo leen para decir
+# «se guardó», «no se pudo» o la respuesta. Este mes y los 2 anteriores (Observaciones mira 3; las otras, 2), sin los
+# mensajes grandes (un borrador de cotización entero), como el buzón del resumen. ~500 archivos, ~550 KB (2026-12-28).
+PROCESADO_MESES = 3
+MAX_PROCESADO = 64 * 1024
+
+
+def _meses_procesado(hoy: datetime) -> list[str]:
+    a, m = hoy.year, hoy.month
+    meses = []
+    for _ in range(PROCESADO_MESES):
+        meses.append(f"{a:04d}-{m:02d}")
+        a, m = (a, m - 1) if m > 1 else (a - 1, 12)
+    return meses
+
+
+def _extra(raiz: Path, hoy: datetime | None = None):
+    for ruta in EXTRA:
+        yield ruta, Path(raiz) / ruta
+    for sub in EXTRA_CARPETAS:
+        carpeta = Path(raiz) / sub
+        if carpeta.is_dir():
+            for p in sorted(carpeta.glob("*.json")):
+                yield f"{sub}/{p.name}", p
+    for mes in _meses_procesado(hoy or datetime.now()):
+        carpeta = Path(raiz) / "procesado" / mes
+        if carpeta.is_dir():
+            for p in sorted(carpeta.glob("*.json")):
+                try:
+                    if p.stat().st_size <= MAX_PROCESADO:
+                        yield f"procesado/{mes}/{p.name}", p
+                except OSError:
+                    continue
+
+
+# Lo que acepta la puerta del PC (RUTA_VALIDA de Visualizador Web/nube/src/sync.js; test_nube.py compara las dos). Un
+# archivo con otro nombre (un carácter invisible que da vuelta el texto) se salta: la puerta lo rechazaría.
+SUBIBLE = re.compile(r'^((publicado|buzon)\/([A-Za-z0-9._\- ]{1,64}\/)*[^\\\/:*?"<>|\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]{1,200}\.json|procesado\/\d{4}-\d{2}\/[^\\\/:*?"<>|\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]{1,200}\.json|esquemas\.json)$')
+
+
+def archivos_locales(raiz: Path, hoy: datetime | None = None) -> dict[str, dict]:
+    """{ruta: {"m", "texto", "sha"}} de todo lo que lleva el resumen del teléfono, más esquemas.json y EXTRA, salvo lo
+    que la puerta del PC no acepta (SUBIBLE)."""
+    salida = _archivos_locales(raiz, hoy)
+    return {r: e for r, e in salida.items() if SUBIBLE.match(r) and ".." not in r.split("/")}
+
+
+def _archivos_locales(raiz: Path, hoy: datetime | None = None) -> dict[str, dict]:
     import resumen_movil
     salida = {}
+    for ruta, p in _extra(raiz, hoy):
+        try:
+            t = texto_de(json.loads(p.read_text(encoding="utf-8-sig")))
+        except (OSError, ValueError):
+            continue
+        salida[ruta] = {"m": int(p.stat().st_mtime * 1000), "texto": t, "sha": huella(t)}
     esquemas = Path(raiz) / "esquemas.json"
     try:
         t = texto_de(json.loads(esquemas.read_text(encoding="utf-8-sig")))
@@ -132,7 +191,8 @@ def plan(locales: dict[str, dict], remotos: dict[str, str], propias=()) -> tuple
     propias = set(propias)
     grandes = sorted(r for r, e in locales.items() if len(e["texto"].encode("utf-8")) > MAX_ARCHIVO)
     poner = sorted(r for r, e in locales.items() if remotos.get(r) != e["sha"] and r not in grandes and r not in espera)
-    quitar = sorted(r for r in remotos if r not in locales and r not in espera and r not in propias)
+    # Solo lo que la puerta acepta: un DELETE que respondiera 400 cortaría la vuelta en cada pasada
+    quitar = sorted(r for r in remotos if r not in locales and r not in espera and r not in propias and SUBIBLE.match(r))
     return poner, quitar, grandes
 
 
@@ -257,18 +317,26 @@ def sincronizar(raiz: Path, puerta, ahora: datetime | None = None, subir: bool =
     Devuelve {poner, quitar, grandes, latido, total, bajada}."""
     ahora = ahora or datetime.now().astimezone()
     bajada = bajar(raiz, puerta, aplicar=subir)
-    locales = archivos_locales(raiz)
+    locales = archivos_locales(raiz, ahora)
     remoto = puerta.indice()
     poner, quitar, grandes = plan(locales, remoto.get("archivos") or {}, bajada["propias"])
     latido = bool(poner or quitar) or latido_toca(remoto.get("revisado"), ahora)
+    saltados = []
     if subir:
-        for r in poner:
-            puerta.poner(r, locales[r])
-        for r in quitar:
-            puerta.quitar(r)
+        # Un archivo que la puerta rechaza (400: una regla que cambió de un lado y no del otro) se anota y se salta: el
+        # resto y el latido siguen. Sin conexión o con otra respuesta, la vuelta se corta como siempre.
+        for accion, rutas in ((puerta.poner, poner), (puerta.quitar, quitar)):
+            for r in rutas:
+                try:
+                    accion(r, locales[r]) if accion == puerta.poner else accion(r)
+                except RuntimeError as error:
+                    if " 400" not in str(error):
+                        raise
+                    saltados.append(f"{r} ({error})")
         if latido:
             puerta.revisado(ahora.isoformat(timespec="seconds"))
-    return {"poner": poner, "quitar": quitar, "grandes": grandes, "latido": latido, "total": len(locales), "bajada": bajada}
+    return {"poner": poner, "quitar": quitar, "grandes": grandes, "latido": latido, "total": len(locales), "bajada": bajada,
+            "saltados": saltados}
 
 
 def _anotar(ahora: datetime, texto: str, falla: bool = False) -> None:
@@ -337,6 +405,8 @@ def main(argv=None) -> int:
     resumen = f"{r['total']} archivos; subir {len(r['poner'])}, borrar {len(r['quitar'])}"
     if r["grandes"]:
         _anotar(ahora, f"[AVISO] no caben en D1 (más de {MAX_ARCHIVO // 1024} KB): {', '.join(r['grandes'])}", falla=True)
+    if r.get("saltados"):
+        _anotar(ahora, f"[AVISO] la puerta rechazó {len(r['saltados'])}: {'; '.join(r['saltados'][:5])}", falla=True)
     if args.accion != "subir":
         print(f"[OK] {resumen}; en la cola de la nube: {b['esperan']} (sin tocar nada)")
         return 0

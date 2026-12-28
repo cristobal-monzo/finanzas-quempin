@@ -57,10 +57,14 @@ def _revisar(navegador, sitio, **kw):
     pagina.evaluate(JS_IMAGENES, ["900-001-1.jpg", "900-001-2.jpg", "900-002-1.jpg", "900-003-1.jpg"])
     pagina.evaluate("() => abrir('revision-cc')")
     pagina.wait_for_function("() => document.querySelectorAll('#rvCuerpo .rv-doc').length === 3")
-    pagina.wait_for_function("() => { const i = document.querySelector('#rvImg'); return i && !i.hidden && i.naturalWidth > 0; }")
+    if NUBE:    # las imágenes no están en la nube (vienen de SharePoint con la cuenta): queda el aviso
+        pagina.wait_for_function("() => (document.querySelector('#rvMarco .rv-sin-img')?.textContent || '').trim().length > 0")
+    else:
+        pagina.wait_for_function("() => { const i = document.querySelector('#rvImg'); return i && !i.hidden && i.naturalWidth > 0; }")
     return pagina, errores
 
 
+@pytest.mark.skipif(NUBE, reason="las imágenes no están en la nube: se bajan de SharePoint (sin SharePoint en las pruebas)")
 def test_la_lista_dice_que_revisar_y_la_imagen_se_acerca(navegador, sitio):
     pagina, errores = _revisar(navegador, sitio)
     docs = pagina.evaluate("() => [...document.querySelectorAll('.rv-doc')].map((d) => d.innerText.replace(/\\s+/g, ' '))")

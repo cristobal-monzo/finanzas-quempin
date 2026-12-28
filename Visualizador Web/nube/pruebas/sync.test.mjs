@@ -51,6 +51,14 @@ test('rutaValida e igualSeguro', () => {
   assert.ok(rutaValida('publicado/planificacion/2026-W51/navegador-1.json'));
   assert.ok(rutaValida('buzon/20261218_portal_x.json'));
   assert.ok(!rutaValida('publicado/./x.json'));
+  // Lo procesado de un mes (etapa 4): solo AAAA-MM/<mensaje>.json, sin subcarpetas ni copias «(2)» de OneDrive
+  assert.ok(rutaValida('procesado/2026-12/20261228-101500_portal_observacion_ab12.json'));
+  assert.ok(!rutaValida('procesado/2026-12/sub/x.json'));
+  assert.ok(!rutaValida('procesado/diciembre/x.json'));
+  assert.ok(rutaValida('procesado/2026-12/x (2).json'));                     // una copia de OneDrive: se sube igual
+  assert.ok(rutaValida('buzon/Observación de Nicolás.json'));                // lo que la nube guardó con tilde, el PC lo sube
+  assert.ok(!rutaValida('buzon/x\u202egpj.json'));                           // sin los invisibles que dan vuelta el texto
+  assert.ok(!rutaValida('procesado/2026-12/../../x.json'));
   assert.ok(igualSeguro('abc', 'abc'));
   assert.ok(!igualSeguro('abc', 'abd'));
   assert.ok(!igualSeguro('abc', 'abcd'));

@@ -1,5 +1,6 @@
 """nube.py: lo que el PC sube al Portal en la nube (etapa 2). Carpeta de mentira en tmp_path y puerta de mentira."""
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -84,19 +85,51 @@ def _escribir(raiz: Path, ruta: str, datos):
 def carpeta(tmp_path):
     _escribir(tmp_path, "publicado/requerimientos.json", {"datos": {"requerimientos": [{"n": 1, "t": "Café"}]}})
     _escribir(tmp_path, "publicado/estado.json", {"datos": {"ok": True}})
-    _escribir(tmp_path, "publicado/precios-referencia.json", {"no": "va"})       # NUNCA
-    _escribir(tmp_path, "publicado/uso-portal/x.json", {"no": "va"})
+    _escribir(tmp_path, "publicado/uso-portal/x.json", {"no": "va"})            # lo crudo de cada navegador
+    _escribir(tmp_path, "procesado/x.json", {"no": "va"})
     return tmp_path
 
 
-def test_lleva_lo_mismo_que_el_resumen_del_telefono(carpeta):
+def test_lleva_lo_del_resumen_del_telefono_y_lo_extra(carpeta):
+    _escribir(carpeta, "publicado/precios-referencia.json", {"datos": {"p": 1}})
+    _escribir(carpeta, "publicado/uso-portal-resumen.json", {"datos": {}})
+    _escribir(carpeta, "publicado/presencia/abc.json", {"datos": {}})
+    (carpeta / "publicado" / "cc-revision").mkdir()
+    (carpeta / "publicado" / "cc-revision" / "foto.jpg").write_bytes(b"\xff\xd8")
     locales = nube.archivos_locales(carpeta)
-    esperado = set()
+    esperado = {"publicado/precios-referencia.json", "publicado/uso-portal-resumen.json", "publicado/presencia/abc.json"}
     for parte in resumen_movil.PARTES:
         esperado |= set(resumen_movil.armar_parte(carpeta, parte)["archivos"])
     assert set(locales) == esperado
     assert "publicado/requerimientos.json" in locales
-    assert not any(n in r for r in locales for n in resumen_movil.NUNCA)
+    assert not any(r.startswith(("procesado/", "publicado/uso-portal/", "publicado/cc-revision/")) for r in locales)
+
+
+def test_lo_extra_cabe_en_la_puerta_del_pc():
+    """sync.js acepta solo lo de RUTA_VALIDA (copia en nube.SUBIBLE): lo extra también tiene que cumplirlo."""
+    for ruta in nube.EXTRA + tuple(f"{c}/x.json" for c in nube.EXTRA_CARPETAS) + ("procesado/2026-12/x_y.json",):
+        assert nube.SUBIBLE.match(ruta), ruta
+
+
+def test_la_regla_de_subida_es_la_de_la_puerta_del_pc():
+    sync = (Path(nube.CARPETA_NUBE) / "src" / "sync.js").read_text(encoding="utf-8")
+    m = re.search(r"^const RUTA_VALIDA = /(.+)/;$", sync, re.M)
+    assert m and m.group(1) == nube.SUBIBLE.pattern
+
+
+def test_lleva_lo_procesado_de_tres_meses_sin_lo_grande_ni_los_nombres_raros(carpeta):
+    for mes in ("2026-12", "2026-11", "2026-10", "2026-09"):
+        _escribir(carpeta, f"procesado/{mes}/20261201-101500_portal_observacion_ab12.json", {"resultado": {"estado": "ok"}})
+    _escribir(carpeta, "procesado/2026-12/20261222-093852_sistema-quempin_pedir-vuelta_96db (2).json", {"x": 1})
+    _escribir(carpeta, "procesado/2026-12/x\u202egpj.json", {"x": 1})
+    _escribir(carpeta, "procesado/2026-12/grande_portal_borrador-cotizacion_x.json", {"x": "a" * (nube.MAX_PROCESADO + 10)})
+    locales = nube.archivos_locales(carpeta, datetime(2026, 12, 28, 10, 0))
+    procesado = sorted(r for r in locales if r.startswith("procesado/"))
+    assert procesado == [f"procesado/{m}/20261201-101500_portal_observacion_ab12.json" for m in ("2026-10", "2026-11", "2026-12")] + \
+        ["procesado/2026-12/20261222-093852_sistema-quempin_pedir-vuelta_96db (2).json"]
+    # En enero la ventana cruza el año
+    enero = nube.archivos_locales(carpeta, datetime(2027, 1, 5, 10, 0))
+    assert {r[10:17] for r in enero if r.startswith("procesado/")} == {"2026-11", "2026-12"}
 
 
 def test_el_texto_es_el_json_compacto_con_tildes_y_su_huella(carpeta):
@@ -311,3 +344,28 @@ def test_una_falla_repetida_se_anota_una_vez(monkeypatch, tmp_path):
     nube._anotar(AHORA, "[ERROR] sin red", falla=True)
     log = next((tmp_path / "logs").glob("nube_*.log")).read_text(encoding="utf-8").splitlines()
     assert [l.split(" ", 2)[2] for l in log] == ["[ERROR] sin red", "[OK] volvió", "[ERROR] sin red"]
+
+
+def test_no_pide_borrar_lo_que_la_puerta_no_acepta():
+    _, quitar, _ = nube.plan({}, {"buzon/x\u202egpj.json": "aplicado", "buzon/Observación.json": "aplicado"})
+    assert quitar == ["buzon/Observación.json"]
+
+
+def test_un_archivo_que_la_puerta_rechaza_se_salta_y_lo_demas_sigue(carpeta):
+    class Quisquillosa(PuertaDeMentira):
+        def poner(self, ruta, e):
+            if ruta == "publicado/estado.json":
+                raise RuntimeError("la nube respondió 400 ruta inválida")
+            super().poner(ruta, e)
+    p = Quisquillosa()
+    r = nube.sincronizar(carpeta, p, datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc))
+    assert len(r["saltados"]) == 1 and r["saltados"][0].startswith("publicado/estado.json")
+    assert "publicado/requerimientos.json" in p.archivos and p.revisado_          # lo demás y el latido, igual
+
+
+def test_sin_conexion_la_vuelta_se_corta_como_siempre(carpeta):
+    class Caida(PuertaDeMentira):
+        def poner(self, ruta, e):
+            raise RuntimeError("la nube respondió 503")
+    with pytest.raises(RuntimeError):
+        nube.sincronizar(carpeta, Caida(), datetime(2026, 12, 28, 10, 0, tzinfo=timezone.utc))

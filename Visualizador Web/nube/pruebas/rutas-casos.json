@@ -30,7 +30,25 @@
     "publicado/planificacion/2026-W53/sub/x.json": false,
     "publicado/presencia/x.json/": false,
     "buzon\\x.json": false,
-    "": false
+    "": false,
+    "buzon/adjuntos/rd-20261228-ab12/Rendición NB Diciembre 2026 1218-1530.pdf": true,
+    "buzon/adjuntos/rd-20261228-ab12/R-1 - 1 Guía N°12 (copia).png": true,
+    "buzon/adjuntos/rd-20261228-ab12/A&B O'Higgins 12,5.jpg": true,
+    "buzon/adjuntos/id/a:b.png": false,
+    "buzon/adjuntos/id/a?b.png": false,
+    "buzon/adjuntos/id/a*b.png": false,
+    "buzon/adjuntos/id/a\"b.png": false,
+    "buzon/adjuntos/id/a<b>.png": false,
+    "buzon/adjuntos/id/a|b.png": false,
+    "buzon/adjuntos/id/a\tb.png": false,
+    "buzon/adjuntos/id/nombre ": false,
+    "buzon/adjuntos/Rendición/x.png": false,
+    "buzon/adjuntos/id/x‮gpj.exe": false,
+    "buzon/adjuntos/id/x​foto.png": false,
+    "buzon/adjuntos/id/x⁦a.png": false,
+    "buzon/adjuntos/id/xa.png": false,
+    "buzon/adjuntos/id/x﻿a.png": false,
+    "buzon/Observación de Nicolás.json": true
   },
   "borrable": {
     "buzon/20261228-101500_portal_nuevo-requerimiento_ab12.json": true,

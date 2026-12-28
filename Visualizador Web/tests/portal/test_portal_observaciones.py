@@ -558,6 +558,8 @@ def test_sin_biblioteca_pide_conectarla(navegador, sitio):
 
 
 def test_sin_permiso_lo_pide_al_enviar(navegador, sitio):
+    if NUBE:
+        pytest.skip("en la nube no hay permiso de carpeta que pedir (lo prueba la carpeta)")
     pagina, errores = _portal_con_datos(navegador, sitio)
     pagina.evaluate("""() => {
         window.__permiso = 'prompt';
@@ -578,6 +580,8 @@ def test_sin_permiso_lo_pide_al_enviar(navegador, sitio):
 
 
 def test_si_niegan_el_permiso_lo_escrito_sigue_ahi(navegador, sitio):
+    if NUBE:
+        pytest.skip("en la nube no hay permiso de carpeta que pedir (lo prueba la carpeta)")
     pagina, errores = _portal_con_datos(navegador, sitio)
     pagina.evaluate("""() => {
         FileSystemDirectoryHandle.prototype.queryPermission = async () => 'prompt';
@@ -768,6 +772,8 @@ def test_el_ruido_conocido_no_se_envia(navegador, sitio):
 
 
 def test_sin_permiso_el_error_espera_y_sale_despues(navegador, sitio):
+    if NUBE:
+        pytest.skip("en la nube no hay permiso de carpeta que pedir (lo prueba la carpeta)")
     pagina, _ = _portal_con_datos(navegador, sitio)
     pagina.evaluate("""() => {
         window.__permiso = 'prompt';

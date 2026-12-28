@@ -1511,7 +1511,11 @@ def test_si_la_carpeta_no_responde_la_vista_lo_dice(navegador, sitio):
     """Un aviso que sigue en verde sin estar recibiendo nada es lo que ya pasó en el Formulador (2026-10-27)."""
     from datetime import datetime, timedelta
     pagina, errores = _plan_con_datos(navegador, sitio, usuario="LC", vista="personal")
-    pagina.evaluate("() => { FileSystemDirectoryHandle.prototype.getDirectoryHandle = () => new Promise(() => {}); }")
+    if NUBE:    # en la nube la carpeta es el Worker: lo que se cuelga es su pedido
+        pagina.evaluate("() => { const o = window.fetch; window.fetch = (u, op) => (String((u && u.url) || u).includes('/api/datos/') "
+                        "? new Promise(() => {}) : o(u, op)); nb.leido = 0; }")
+    else:
+        pagina.evaluate("() => { FileSystemDirectoryHandle.prototype.getDirectoryHandle = () => new Promise(() => {}); }")
     pagina.wait_for_timeout(4500)      # empezó una lectura que nunca termina
     pagina.clock.set_system_time(datetime.now() + timedelta(minutes=2))
     pagina.wait_for_function("document.getElementById('plFrescura').textContent.includes('no responde')", timeout=4000)

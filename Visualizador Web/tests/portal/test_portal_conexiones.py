@@ -79,7 +79,7 @@ def test_conexiones_revisa_este_navegador(navegador, sitio):
     # Solo mira: no crea la base del Formulador cuando no existe
     assert "qpn-intercambio" not in pagina.evaluate("indexedDB.databases().then((d) => d.map((x) => x.name))")
     # Con la biblioteca conectada (como la deja el Formulador) y el procesador al día
-    pagina.evaluate(JS_CONECTAR, 30)
+    pagina.evaluate(JS_CONECTAR_CARPETA, 30)     # la carpeta del computador, también con QUEMPIN_PORTAL_NUBE
     pagina.locator("#pestanas .ir", has_text="Inicio").click()
     pagina.locator("#pestanas .ir", has_text="Conexiones").click()
     e = _estado_cx(pagina, {"biblioteca": "ok", "procesador": "ok"})
@@ -117,7 +117,7 @@ def test_preparar_este_computador(navegador, sitio):
     pagina.wait_for_function("() => /no es la biblioteca/.test(document.getElementById('aviso').textContent)")
     assert _estado_cx(pagina)["biblioteca"][0] == "bad"
     # La biblioteca completa (con su intercambio y la Planilla): queda donde la guarda el Formulador
-    pagina.evaluate(JS_CONECTAR, 30)
+    pagina.evaluate(JS_CONECTAR_CARPETA, 30)     # la carpeta del computador, también con QUEMPIN_PORTAL_NUBE
     pagina.evaluate("""async () => {
         const raiz = await navigator.storage.getDirectory();
         const bib = await raiz.getDirectoryHandle('Formulación de proyectos - Documentos');
@@ -163,7 +163,7 @@ def test_elegir_otra_carpeta_si_la_guardada_no_responde(navegador, sitio):
     pagina, errores = _abrir_portal(navegador, sitio)
     if not pagina.evaluate("typeof showDirectoryPicker === 'function'"):
         pytest.skip("este Chromium no conecta carpetas")
-    pagina.evaluate(JS_CONECTAR, 30)
+    pagina.evaluate(JS_CONECTAR_CARPETA, 30)     # la carpeta del computador, también con QUEMPIN_PORTAL_NUBE
     # La carpeta guardada deja de contestar (como con OneDrive en pausa); la que se elige después, sí contesta
     pagina.evaluate("""async () => {
         const raiz = await navigator.storage.getDirectory();

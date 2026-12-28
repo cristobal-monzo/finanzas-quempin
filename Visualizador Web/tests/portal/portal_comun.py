@@ -18,6 +18,7 @@ import functools
 import http.server
 import importlib.util
 import json
+import os
 import re
 import shutil
 import threading
@@ -277,6 +278,8 @@ def _abrir_portal(navegador, sitio, ancho=1280, alto=860, clave=True, proyectos=
             if (a) { window.__lanzados.push(a.getAttribute('href')); e.preventDefault(); }
         }, true);
     })(%s)""" % json.dumps(semilla))
+    if NUBE:
+        ctx.add_init_script(JS_NUBE_EN_LA_CARPETA)
     pagina = ctx.new_page()
     errores = []
     pagina.on("pageerror", lambda e: errores.append(str(e)))
@@ -339,7 +342,101 @@ def _estilo(marco, selector, prop="display"):
 
 # ---- Configuración y conexiones (2026-10-16) -------------------------------------------------------
 
-JS_CONECTAR = """async (minutos) => {
+# ---- La suite contra la nube (migración a Cloudflare, etapa 4) ----------------------------------------------------
+# Con QUEMPIN_PORTAL_NUBE=1 las pruebas que conectan la carpeta (JS_CONECTAR) abren en cambio el Portal «en la nube»:
+# quempin_portal_nube = '1' y un Worker de mentira dentro de la página (fetch de /api/...) que lee y guarda en la misma
+# carpeta de prueba del navegador. Así cada prueba corre por nbCarpetaRW (js/resumen.js) sin cambiarla, y lo que la
+# prueba escribe o lee directo de la carpeta sigue sirviendo. El Worker de mentira imita al de verdad: solo entrega lo
+# que sube Sistema Intercambio/nube.py (los JSON de publicado/ salvo uso-portal/, el buzón, procesado/ y
+# esquemas.json) y solo guarda las rutas de nube/src/rutas.js (las mismas reglas, leídas de ese archivo).
+NUBE = os.environ.get("QUEMPIN_PORTAL_NUBE") == "1"
+_RUTAS_JS = re.sub(r"^export ", "", (VISUALIZADOR / "nube" / "src" / "rutas.js").read_text(encoding="utf-8"), flags=re.M)
+JS_NUBE_EN_LA_CARPETA = """(() => {
+    if (window !== window.top || localStorage.getItem('quempin_prueba_nube') !== '1') return;
+    %s
+    const original = window.fetch.bind(window);
+    const enc = new TextEncoder();
+    const resp = (datos, status = 200) => new Response(JSON.stringify(datos), { status, headers: { 'Content-Type': 'application/json' } });
+    async function inter() {
+        const raiz = await navigator.storage.getDirectory();
+        const bib = await raiz.getDirectoryHandle('Formulación de proyectos - Documentos', { create: true });
+        return (await bib.getDirectoryHandle('.HERRAMIENTAS FORMULACIÓN', { create: true })).getDirectoryHandle('Intercambio', { create: true });
+    }
+    const sube = (r) => r === 'esquemas.json' || /^buzon\\/[^/]+\\.json$/.test(r) || /^procesado\\/\\d{4}-\\d{2}\\/[^/]+\\.json$/.test(r) ||
+        (/^publicado\\/.+\\.json$/.test(r) && !/^publicado\\/(procesado|uso-portal)\\//.test(r));
+    async function listar(d, pre, salida) {
+        for await (const [n, h] of d.entries()) {
+            if (h.kind === 'directory') await listar(h, pre + n + '/', salida);
+            else if (sube(pre + n)) salida.push([pre + n, h]);
+        }
+        return salida;
+    }
+    async function huella(texto) {
+        const b = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(texto)));
+        return [...b].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
+    }
+    async function leerTodo() {
+        const salida = {};
+        for (const [ruta, h] of await listar(await inter(), '', [])) {
+            const f = await h.getFile();
+            const texto = await f.text();
+            salida[ruta] = { sha: await huella(texto), m: f.lastModified, texto };
+        }
+        return salida;
+    }
+    async function lugar(ruta, crear) {
+        const partes = ruta.split('/');
+        let d = await inter();
+        for (const p of partes.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: crear });
+        return [d, partes[partes.length - 1]];
+    }
+    window.__nubePedidos = [];
+    window.fetch = async function (u, op) {
+        const url = new URL(typeof u === 'string' ? u : u.url, location.href);
+        if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) return original(u, op);
+        const metodo = ((op && op.method) || 'GET').toUpperCase();
+        window.__nubePedidos.push(metodo + ' ' + url.pathname + url.search);
+        if (url.pathname === '/api/datos/indice') {
+            const todo = await leerTodo();
+            const cambio = await huella(Object.keys(todo).sort().map((r) => r + ':' + todo[r].sha).join('|'));
+            if (url.searchParams.get('desde') === cambio) return resp({ igual: true, cambio });
+            const archivos = {};
+            for (const [r, e] of Object.entries(todo)) archivos[r] = { sha: e.sha, m: e.m };
+            return resp({ revisado: new Date().toISOString(), cambio, archivos });
+        }
+        if (url.pathname === '/api/datos/archivos' && metodo === 'POST') {
+            const { rutas } = JSON.parse(op.body);
+            if (rutas.length > 40) return resp({ error: 'más de 40' }, 400);
+            const todo = await leerTodo(), salida = {};
+            for (const r of rutas) {
+                if (!todo[r]) continue;
+                try { salida[r] = { sha: todo[r].sha, m: todo[r].m, d: JSON.parse(todo[r].texto.replace(/^\\uFEFF/, '')) }; } catch (e) {}
+            }
+            return resp(salida);
+        }
+        if (url.pathname === '/api/archivo') {
+            const ruta = url.searchParams.get('ruta') || '';
+            if (metodo === 'PUT') {
+                if (!escribible(ruta)) return resp({ error: 'esa ruta no se escribe desde la nube' }, 403);
+                const cuerpo = op.body instanceof Blob ? op.body : new Blob([op.body]);
+                if (esJson(ruta)) { try { JSON.parse(await cuerpo.text()); } catch (e) { return resp({ error: 'JSON' }, 400); } }
+                const [d, n] = await lugar(ruta, true);
+                const w = await (await d.getFileHandle(n, { create: true })).createWritable();
+                await w.write(cuerpo);
+                await w.close();
+                return resp({ ok: true, sha: 'nube-' + window.__nubePedidos.length });
+            }
+            if (metodo === 'DELETE') {
+                if (!borrable(ruta)) return resp({ error: 'esa ruta no se borra desde la nube' }, 403);
+                try { const [d, n] = await lugar(ruta, false); await d.removeEntry(n, { recursive: true }); } catch (e) {}
+                return resp({ ok: true });
+            }
+        }
+        return resp({ error: 'no existe' }, 404);
+    };
+})()""" % _RUTAS_JS
+
+JS_CONECTAR_CARPETA = """async (minutos) => {
     // Lo que deja el Formulador al conectar la biblioteca (js/intercambio.js), con carpetas del almacenamiento
     // privado del navegador en vez de las de OneDrive: así el permiso ya está dado.
     const raiz = await navigator.storage.getDirectory();
@@ -364,6 +461,12 @@ JS_CONECTAR = """async (minutos) => {
         };
     });
 }"""
+
+# En la nube no se conecta la carpeta: se enciende la nube (lo lee JS_NUBE_EN_LA_CARPETA al recargar)
+JS_CONECTAR_NUBE = JS_CONECTAR_CARPETA.split("    await new Promise((ok, mal) => {")[0] + """    localStorage.setItem('quempin_portal_nube', '1');
+    localStorage.setItem('quempin_prueba_nube', '1');
+}"""
+JS_CONECTAR = JS_CONECTAR_NUBE if NUBE else JS_CONECTAR_CARPETA
 
 JS_ESTADO_CX = """() => Object.fromEntries([...document.querySelectorAll('#cxEstado li')].map(li =>
     [li.dataset.estado, [li.dataset.nivel, li.querySelector('.cx-est-det').textContent]]))"""
@@ -506,6 +609,8 @@ def _portal_con_datos(navegador, sitio, usuario=None, **kw):
         pagina.evaluate("u => localStorage.setItem('quempin_usuario', u)", usuario)
     pagina.reload()
     pagina.locator("#vistaInicio").wait_for()
+    if NUBE:    # la primera lectura de la nube termina después de que aparece el Inicio: se espera, y su repintado
+        pagina.wait_for_function("() => typeof rc !== 'undefined' && rc.leido > 0 && !rc.leyendo")
     return pagina, errores
 
 
@@ -785,7 +890,8 @@ JS_LEER_BUZON = """async () => {
     for await (const [n, h] of buzon.entries()) {
         if (h.kind === 'file' && (n.includes('_documento-cc_') || n.includes('_pago-rendicion_'))) salida.mensajes[n] = await (await h.getFile()).text();
     }
-    const adj = await buzon.getDirectoryHandle('adjuntos');
+    let adj;    // la nube no crea carpetas vacías: sin adjuntos no hay buzon/adjuntos
+    try { adj = await buzon.getDirectoryHandle('adjuntos'); } catch (e) { if (e.name === 'NotFoundError') return salida; throw e; }
     for await (const [id, d] of adj.entries()) {
         for await (const [n, h] of d.entries()) salida.adjuntos[id + '/' + n] = Array.from(new Uint8Array(await (await h.getFile()).arrayBuffer()));
     }
@@ -1301,6 +1407,16 @@ def texto_portal():
     pruebas que buscan un texto en el código; las que miran el HTML mismo leen PORTAL."""
     partes = [PORTAL, PORTAL.parent / "portal.css", *(PORTAL.parent / "js" / a for a in archivos_js())]
     return "\n".join(p.read_text(encoding="utf-8") for p in partes)
+
+
+# En la nube, lo que una prueba deja directo en la carpeta (como si fuera el PC o un colega) llega cuando el PC lo sube y
+# el Portal vuelve a leer el índice (hasta NB_VIDA = 10 s, js/resumen.js). Las pruebas miden lo que hace el Portal, no
+# esa espera: después de escribir, se espera la lectura en curso y se lee de nuevo.
+if NUBE:
+    for _k in ("JS_ESCRIBIR_INTERCAMBIO", "JS_ESCRIBIR_TEXTO", "JS_PROCESADOR_ATIENDE", "JS_ESCRIBIR_BUZON"):
+        globals()[_k] = ("async (a) => { const r = await (%s)(a); "
+                         "if (typeof nbActiva === 'function' && nbActiva() && typeof nb === 'object') { "
+                         "if (nb.trayendo) await nb.trayendo.catch(() => {}); nb.leido = 0; await nbTraer(); } return r; }") % globals()[_k]
 
 
 # Lo que importa «from portal_comun import *»: todo menos las fixtures (las engancha conftest.py)

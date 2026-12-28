@@ -12,7 +12,7 @@ usuario hasta el cambio. Plan completo: `Documentación/Planes y análisis/2026-
 | 1. Mismo sitio: cada ruta se trae de GitHub Pages tal cual | En línea 2026-12-18 (direcciones de vuelta en Entra agregadas) |
 | 2. Espejo de datos: el PC sube a D1, el Portal lee de ahí (solo lectura) | En línea 2026-12-18 |
 | 3. Escritura: el Portal en la nube guarda, el PC lo baja a la carpeta | En línea 2026-12-28 |
-| 4. Uso real (solo el usuario, 2–3 semanas) | Pendiente |
+| 4. Uso real (solo el usuario, 2–3 semanas) | En curso desde 2026-12-28: lista de paridad abajo |
 
 Dirección: <https://portal-quempin.panol-quempin.workers.dev> (`/` lleva a `/finanzas-quempin/portal/`).
 
@@ -68,10 +68,66 @@ PC: nube.py subir ──GET /sync/escritos, /sync/escrito──▶ la deja en la
   SharePoint (`gxCarpetaRW`): `rcEscribe()` es verdadero y no hay franja de solo lectura. Revisa el índice como máximo
   cada 10 s; con la marca de cambio (`meta.cambio`) el Worker contesta «igual» leyendo una sola fila (D1 gratis: 5
   millones de filas leídas al día; recorrer las ~155 cada 10 s con el equipo entero no alcanzaría).
-- **No llega aún**: lo que el resumen del teléfono no lleva (precios de referencia para sugerir al anotar una compra,
-  `procesado/`). Un adjunto binario se guarda, pero el Portal en la nube no lo vuelve a leer.
+- **Lo que no es JSON** (fotos del Pañol, imágenes de «Revisar documentos», copias y PDF de rendiciones): la nube no
+  lo guarda. En la nube el Portal lo baja de la carpeta en SharePoint con la cuenta Microsoft 365 (`nbPorSharepoint()`
+  y `gxBajarRuta`, `portal/js/resumen.js` y `graph.js`); sin la cuenta, lo dice. Un adjunto que el Portal sube sí va
+  a la cola y llega a la carpeta.
+- **Desde la etapa 4 también suben** (`EXTRA` y `procesado/` de `nube.py`): los precios de referencia, el resumen de uso,
+  la lista de revisión del CC, la presencia de todos y lo que el procesador atendió este mes y los 2 anteriores
+  (`procesado/AAAA-MM/`, sin los mensajes de más de 64 KB): Requerimientos, Rendiciones y Observaciones dicen con eso
+  «se guardó», «no se pudo» o la respuesta. 660 archivos en total (medido el 2026-12-28; el mayor, los precios, 710 KB).
+- **Nombres**: una sola clase para el nombre del archivo en `src/rutas.js` (lo que guarda la nube), `RUTA_VALIDA` de
+  `src/sync.js` (lo que sube el PC) y `nube.py` (`_NOMBRE`, `SUBIBLE`): tildes, «N°», paréntesis (el PDF «Rendición NB
+  Diciembre 2026 1218-1530.pdf», una copia «… (2).json» de OneDrive), sin `\ / : * ? " < > |`, sin caracteres de
+  control ni los invisibles que dan vuelta el texto (`x<U+202E>gpj.exe` se vería `xexe.jpg`), sin punto inicial. Lo que la
+  puerta rechaza (400) se anota y se salta: no corta la vuelta.
+- **Pendiente para la etapa 5 (capacidad)**: el índice pasó de ~155 a ~660 filas y se lee entero cada vez que algo cambia
+  (la presencia cambia seguido). Con una persona sobra; con el equipo entero en la nube, las filas leídas al día pasarían
+  los 5 millones gratis de D1. Antes del cambio: índice por partes (lo cambiado desde la marca, más lo borrado) o
+  `procesado/` aparte, a pedido de la vista.
 - Pruebas: `pruebas/escritos.test.mjs`, `tests/portal/test_portal_nube.py`, `Sistema Intercambio/tests/test_nube.py` y la
   de punta a punta `tests/test_nube_integracion.py` (los dos Workers en Node sobre `pruebas/d1.mjs` y `nube.py` por HTTP).
+
+## Etapa 4: uso real y paridad
+
+**La suite del Portal corre contra los dos**: `QUEMPIN_PORTAL_NUBE=1 py -3.14 -m pytest "Visualizador Web/tests/portal"`
+corre cada prueba que conecta la carpeta con el Portal «en la nube» (`JS_NUBE_EN_LA_CARPETA` en
+`tests/portal/portal_comun.py`: un Worker de mentira dentro de la página que imita al de verdad sobre la misma carpeta
+de prueba, con las reglas de `src/rutas.js`). Sin la variable, la suite corre como siempre. Lo que falla solo en la
+nube es una diferencia: se arregla o se anota abajo. El CI la corre en las dos formas (`portal` y `portal-nube`), y
+`tests/portal/test_portal_nube.py` (siempre) prueba lo que la revisión del 2026-12-28 arregló: Observaciones y los
+errores automáticos por la nube, Conexiones, nombres con tildes y una lectura que se cruza con un guardado
+(`nbTraer`: una sola lectura a la vez; la que se cruzó con un guardado de este navegador no se aplica).
+
+**Diferencias que se aceptan** (no son errores):
+
+| Qué | En GitHub (carpeta) | En la nube |
+|---|---|---|
+| Lo que cambia otra persona | Lo trae OneDrive (segundos a minutos) | Llega en la vuelta siguiente del PC (cada 5 min) |
+| Lo que guardas tú | En la carpeta al tiro | Se ve al tiro en la nube; en la carpeta, en la vuelta siguiente |
+| «Actualizar datos» del Recorrido | Espera la vuelta del procesador | Igual, más la vuelta de la nube (hasta ~5 min más) |
+| Fotos del Pañol, imágenes de «Revisar documentos», copias y PDF de rendiciones | De la carpeta | De SharePoint, con la cuenta Microsoft 365 |
+| Conexiones | «Conectada» (la carpeta) | «Nube»; la carpeta solo hace falta para abrir el Excel de cada oferta |
+| Permiso de la carpeta | El navegador lo pide | No hay: guarda el Worker (con Access) |
+| El PC apagado | Lo de los demás llega por OneDrive | La nube no se pone al día hasta que el PC vuelve |
+
+**Lista de paridad** (la marca el usuario usando solo la nube; cada fila, igual que en GitHub):
+
+- [ ] Inicio: las herramientas y la semana
+- [ ] Recorrido: tarjetas, filtros, «Actualizar datos»
+- [ ] Requerimientos: ver, ingresar uno nuevo (llega al Excel), editar, eliminar
+- [ ] Planificación semanal y Meses: asignar, mover, ausencias, vehículos; lo ve otra persona en GitHub
+- [ ] Proyectos en ejecución: página del proyecto, anotar una compra (sugiere precios), mano de obra, presupuesto
+- [ ] Rendiciones: armar una, enviar, pagar con comprobante
+- [ ] Notificaciones: la campana, un aviso al equipo
+- [ ] Observaciones: reportar una; llega a `/Observaciones_Portal`
+- [ ] Pañol (sin fotos), Oportunidades, Uso del Portal, Accesos del equipo
+- [ ] Los tableros, el Formulador y la Calculadora abren dentro
+- [ ] El teléfono: entrar y guardar algo
+
+Si algo no funciona: repórtalo con «Observaciones» del Portal en la nube (llega igual al buzón) o dile a Claude.
+Revisar: `logs/nube_AAAA-MM.log` y la cola (`npx wrangler d1 execute portal --remote --command "SELECT id, ruta,
+op, aplicado, resultado FROM escritos ORDER BY id DESC LIMIT 20"`).
 
 **Microsoft 365**: el Portal pide entrar con la cuenta (`cuenta.js`), que vuelve a
 `<origen>/finanzas-quempin/portal/`. Esa dirección tiene que estar en la app «Portal QUEMPIN» de Entra, plataforma
@@ -114,7 +170,11 @@ a todo. Dos candados: Access en el borde y la revisión del JWT en el código
 npm install          # una vez
 npm run pruebas      # node --test; también corre en pytest (tests/test_nube_worker.py)
 npm run publicar     # pruebas + wrangler deploy
+npx wrangler deploy --config wrangler.sync.toml      # la puerta del PC
 ```
+
+**Orden** cuando cambia una regla compartida (`rutas.js`, `RUTA_VALIDA`): primero los dos Workers, después el merge a
+`master`. `nube.py` corre desde la carpeta principal cada 5 minutos y sube con la regla nueva apenas entra.
 
 ## Lo que vive solo en el navegador (inventario 2026-12-18, para la etapa 5)
 

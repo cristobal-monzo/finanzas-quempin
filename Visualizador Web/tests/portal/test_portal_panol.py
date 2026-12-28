@@ -138,6 +138,7 @@ def test_el_panol_cabe_en_el_telefono_sin_desplazarse_de_lado(navegador, sitio):
     pagina.context.close()
 
 
+@pytest.mark.skipif(NUBE, reason="las fotos no están en la nube: se bajan de SharePoint (sin SharePoint en las pruebas)")
 def test_cada_item_muestra_su_foto_y_abre_su_desglose(navegador, sitio):
     pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
     pagina.evaluate(JS_FOTOS, ["H-0001-1-aaaaaaaaaa.jpg", "H-0001-2-bbbbbbbbbb.jpg"])
