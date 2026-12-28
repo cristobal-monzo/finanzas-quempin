@@ -10,7 +10,11 @@ administrador** (`"soloAdmin": true` en el registro; hoy `administradores: ["CM"
 ## Qué se anota (`js/uso.js`)
 
 Anónimo: el archivo es del navegador (`publicado/uso-portal/<dispositivo>.json`, esquema `uso-portal`), sin usuario.
-Las etiquetas van sin dígitos (`#`): no salen montos ni N°. Una fila de una lista de más de 6 es «una fila de la lista».
+Las etiquetas van sin dígitos (`#`): no salen montos ni N°. Una fila de una lista de más de 6 es «una fila de la lista»;
+también un ítem con cifras entre 4 o más hermanos iguales de textos distintos (los menús del Formulador), mientras que
+una acción igual en cada fila («Marcar P# para dividir») conserva su nombre. Un campo (`select`, `input`) se nombra por
+su etiqueta, nunca por su contenido. Una recarga (F5 o el Portal que se pone al día solo) no cuenta como abrir la
+pestaña que vuelve a quedar a la vista (2026-12-28).
 
 | Tipo | Qué es |
 |---|---|
@@ -32,8 +36,10 @@ El paso `uso-portal` del procesador (una vez por hora; firma = la hora) escribe 
 (esquema `uso-portal-resumen`): uso por vista en 7 y 28 días, minutos activos, carga promedio, diálogos, los 200
 elementos con más clics, los errores automáticos del buzón por firma y **`problemas`**: frases listas, la más grave
 primero (máx. 12). Umbrales (arriba del archivo): diálogo abierto ≥ 5 veces y terminado ≤ 60 %; rabia ≥ 3; sin
-respuesta ≥ 5; Conexiones ≥ 10 aperturas y ≥ 3 % del total; carga ≥ 5 s con ≥ 3 medidas; herramientas usadas en
-90 días y no en 28. A mano: `py -3.14 "Sistema Intercambio/uso_portal.py" --problemas`.
+respuesta ≥ 5; Conexiones abierta en ≥ 8 días distintos por navegador (2026-12-28: se cuentan días, no aperturas; los
+picos de noviembre y diciembre eran días de instalación: 25-11 «elegir otra carpeta», 04-12 SharePoint fase 2); carga
+≥ 5 s con ≥ 3 medidas; herramientas usadas en 90 días y no en 28, solo las que hoy están en el registro con acceso
+propio (sin ids viejos ni alias). A mano: `py -3.14 "Sistema Intercambio/uso_portal.py" --problemas`.
 
 Lo lee también la **revisión semanal** ([revision-semanal.md](revision-semanal.md), sección 1) desde SharePoint.
 

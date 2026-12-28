@@ -165,3 +165,46 @@ def test_clic_sin_respuesta_y_dialogo_terminado(navegador, sitio):
     assert ("abre", f"dlgPrueba{SEP}Prueba") in tipos and ("termina", f"dlgPrueba{SEP}Prueba") in tipos
     assert not errores
     pagina.context.close()
+
+
+def test_menus_y_filas_con_datos_se_nombran_sin_su_contenido(navegador, sitio):
+    """2026-12-28, con los datos reales: un menú desplegable juntaba el texto de todas sus opciones
+    («EvaluaciónOfertadoAdjudicado…») y los ítems de una lista con datos que no es tr ni li salían con su texto
+    («P# Mtto Preventiva…»). Una acción igual en cada fila («Marcar P# …») conserva su nombre."""
+    pagina, errores = _portal_con_datos(navegador, sitio)
+    r = pagina.evaluate("""() => {
+        const d = document.createElement('div'); d.id = 'pruebaUso';
+        d.innerHTML = '<label for="pruebaSel">Estado</label><select id="pruebaSel"><option>Evaluación</option><option>Ofertado</option></select>' +
+          '<select name="tipo"><option>Uno</option></select>' +
+          '<div class="pop">' + ['Mtto calderas', 'Visita técnica', 'Emisiones', 'Pintura'].map((n, i) => '<button class="op">P' + (i + 1) + ' ' + n + '</button>').join('') + '</div>' +
+          '<div class="pop2">' + [1, 2, 3, 4].map((i) => '<button class="op">Marcar P' + i + ' para dividir</button>').join('') + '</div>' +
+          '<div class="pop3">' + ['Eliminar', 'Duplicar', 'Subir', 'Bajar'].map((t) => '<button class="op">' + t + '</button>').join('') + '</div>';
+        document.body.append(d);
+        const c = (s) => usoElemento(d.querySelector(s)).clave.split('\\u241f')[1];
+        const r = [c('#pruebaSel'), c('select[name]'), c('.pop .op'), c('.pop2 .op'), c('.pop3 .op')];
+        d.remove();
+        return r;
+    }""")
+    assert r == ["Estado", "tipo", "una fila de la lista", "Marcar P# para dividir", "Eliminar"]
+    assert not errores
+    pagina.context.close()
+
+
+def test_una_recarga_no_cuenta_como_abrir_la_pestana(navegador, sitio):
+    """2026-12-28: al recargar (F5 o el Portal que se pone al día solo) se vuelve a abrir la pestaña que estaba a la
+    vista; eso no es abrirla. Conexiones sumaba así una apertura en cada recarga."""
+    from datetime import date
+    pagina, errores = _portal_con_datos(navegador, sitio)
+    _menu(pagina, "Configuración y conexiones")
+    hoy = date.today().isoformat()
+    cuenta = lambda: (json.loads(pagina.evaluate("localStorage.getItem('quempin_portal_uso')") or "{}").get(hoy) or {}).get("conexiones", 0)
+    assert cuenta() == 1
+    pagina.reload()
+    pagina.locator("#vistaConexiones").wait_for()
+    assert pagina.evaluate("USO_RECARGA") is True and pagina.evaluate("uso.ultima") == "conexiones"
+    assert cuenta() == 1, "la recarga no suma"
+    _menu(pagina, "Recorrido de proyectos")
+    _menu(pagina, "Configuración y conexiones")
+    assert cuenta() == 2, "volver a abrirla después de la recarga sí suma"
+    assert not errores
+    pagina.context.close()
