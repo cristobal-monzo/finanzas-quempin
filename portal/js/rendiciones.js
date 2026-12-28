@@ -1729,12 +1729,13 @@ function rdPintarEnvios() {
 // ---- Editar una rendición que aún no se paga (2026-12-09, pedido del usuario): se abre con sus documentos y datos, se corrige
 //      y se envía como versión nueva que reemplaza a la anterior (`rendicion.reemplaza`; el procesador marca la anterior)
 function rdPuedeEditar(e) {
-  return !!(e.publicada && rdModo() && !e.pago && !e.pagoEnCamino && !e.reemplazada && Array.isArray(e.documentos) && e.documentos.length &&
+  // En la nube las copias se bajan de SharePoint: sin la cuenta no se pueden traer
+  return !!(e.publicada && rdModo() && (!nbEsNube(rc.dir) || nbPorSharepoint()) && !e.pago && !e.pagoEnCamino && !e.reemplazada && Array.isArray(e.documentos) && e.documentos.length &&
     e.documentos.every((d) => d && /^rendiciones\/[^/]+\/[^/]+$/.test(texto(d.copia))));
 }
 // Un archivo de publicado/ (relativo): de la carpeta del equipo o, sin ella, de SharePoint
 async function rdBajarPublicado(ruta) {
-  if (mv.activo && rdModo() === 'sharepoint') return new Blob([await gxBajarRuta('publicado/' + ruta)]);
+  if ((mv.activo && rdModo() === 'sharepoint') || nbPorSharepoint()) return new Blob([await gxBajarRuta('publicado/' + ruta)]);
   let d = await rcSub(rc.dir, 'publicado');
   const partes = ruta.split('/');
   for (const p of partes.slice(0, -1)) d = await d.getDirectoryHandle(p);
@@ -2005,7 +2006,7 @@ function rdPgSinAviso() {
 async function rdAbrirPdfRegistro(ruta, boton) {
   const ventana = window.open('', '_blank');
   try {
-    if (mv.activo && rdModo() === 'sharepoint') {      // en el celular el resumen no lleva los PDF
+    if ((mv.activo && rdModo() === 'sharepoint') || nbPorSharepoint()) {      // el resumen del celular y la nube no llevan los PDF
       const url = URL.createObjectURL(new Blob([await gxBajarRuta('publicado/' + ruta)], { type: /\.png$/i.test(ruta) ? 'image/png' : /\.jpe?g$/i.test(ruta) ? 'image/jpeg' : 'application/pdf' }));
       if (ventana) ventana.location.href = url; else window.open(url, '_blank');
       setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -2021,7 +2022,8 @@ async function rdAbrirPdfRegistro(ruta, boton) {
   } catch (e) {
     if (ventana) ventana.close();
     boton.disabled = true;
-    avisar('Ese PDF todavía no llega a este computador (OneDrive). Prueba en unos minutos.');
+    avisar(nbEsNube(rc.dir) ? 'En la nube, el PDF se abre con tu cuenta Microsoft 365 (entra con ella) o en un computador con la carpeta conectada.'
+      : 'Ese PDF todavía no llega a este computador (OneDrive). Prueba en unos minutos.');
   }
 }
 

@@ -476,6 +476,13 @@ async function revisarConexiones(r) {
       acciones: r.biblioteca.acciones ? r.biblioteca.acciones.map((a) => Object.assign({}, a, { pri: false })) : [] };
     dir = rc.dir;
   }
+  // En la nube (Cloudflare, js/resumen.js) el Portal lee y guarda por el Worker, en cualquier navegador
+  if (r.biblioteca.nivel !== 'ok' && nbEsNube(rc.dir)) {
+    r.biblioteca = { nivel: 'ok', corto: 'Nube', texto: 'Lee y guarda en la nube de QUEMPIN. La carpeta del computador solo hace falta para abrir el Excel de cada oferta.',
+      acciones: r.biblioteca.acciones ? r.biblioteca.acciones.map((a) => Object.assign({}, a, { pri: false })) : [] };
+    if (!puede) r.navegador = { nivel: 'ok', corto: 'Nube', texto: 'En la nube funciona en cualquier navegador; conectar carpetas pide Chrome o Edge de escritorio.' };
+    dir = rc.dir;
+  }
   cxMarcadosAMano(r, m);
   if (dir) {
     await cargarPulso();

@@ -92,6 +92,7 @@ function pnFoto(archivo) {
   if (!archivo || !rc.dir) return Promise.resolve(null);
   if (!pn.fotos.has(archivo)) {
     pn.fotos.set(archivo, (async () => {
+      if (nbPorSharepoint()) return URL.createObjectURL(await gxBajarRuta('publicado/panol-fotos/' + archivo));
       const dir = await (await rcSub(rc.dir, 'publicado')).getDirectoryHandle('panol-fotos');
       const f = await (await dir.getFileHandle(archivo)).getFile();
       return URL.createObjectURL(f);

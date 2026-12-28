@@ -155,6 +155,7 @@ async function rvUrlImagen(nombre) {
   if (!nombre || !rc.dir) return null;
   if (!rv.imagenes.has(nombre)) {
     rv.imagenes.set(nombre, (async () => {
+      if (nbPorSharepoint()) return URL.createObjectURL(await gxBajarRuta('publicado/cc-revision/' + nombre));
       const dir = await (await rcSub(rc.dir, 'publicado')).getDirectoryHandle('cc-revision');
       return URL.createObjectURL(await (await dir.getFileHandle(nombre)).getFile());
     })().catch(() => { rv.imagenes.delete(nombre); return null; }));
@@ -169,7 +170,8 @@ async function rvMostrarImagen(p) {
   if ($('#rvImg') !== img) return;      // se pintó otro mientras tanto
   if (!url) {
     img.hidden = true;
-    aviso.textContent = nombre ? 'La imagen todavía no llega a este computador (OneDrive la está bajando).'
+    aviso.textContent = nombre ? (nbEsNube(rc.dir) ? 'En la nube, la imagen se ve con tu cuenta Microsoft 365 (entra con ella) o en un computador con la carpeta conectada.'
+      : 'La imagen todavía no llega a este computador (OneDrive la está bajando).')
       : 'No se encontró el archivo del documento' + (p.archivo ? ' (' + p.archivo + ')' : '') + '.';
     return;
   }

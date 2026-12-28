@@ -84,25 +84,38 @@ function nbActiva() {
 }
 // Trae el índice y solo los archivos que cambiaron. true si pudo; false sin red o con la sesión de Access vencida
 // (el pedido termina en otra página). Lo que este navegador acaba de escribir ya está en nb.archivos.
-async function nbTraer() {
+// Una sola lectura a la vez (las vistas que revisan solas llaman juntas), y una lectura que se cruzó con un guardado
+// de este navegador (nb.gen) no se aplica: su índice es de antes y borraría de nb.archivos lo recién guardado.
+nb.gen = 0;
+nb.trayendo = null;
+function nbTraer() {
+  if (!nb.trayendo) nb.trayendo = nbTraerUna().finally(() => { nb.trayendo = null; });
+  return nb.trayendo;
+}
+const NB_ESPERA_MS = 15000;     // una conexión colgada (cambio de red en el teléfono) no detiene todo: se corta y se reintenta
+async function nbTraerUna() {
+  const gen = nb.gen;
   try {
     const desde = nb.cambio && nb.archivos.size ? '?desde=' + encodeURIComponent(nb.cambio) : '';
-    const r = await fetch('/api/datos/indice' + desde, { cache: 'no-store', credentials: 'same-origin' });
+    const r = await fetch('/api/datos/indice' + desde, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(NB_ESPERA_MS) });
     if (!r.ok) return false;
     const indice = await r.json();
     // Nada cambió desde la última vez: el Worker lo dice leyendo una sola fila (D1 gratis cuenta filas leídas)
-    if (indice && indice.igual) { nb.leido = Date.now(); return true; }
+    if (indice && indice.igual) { if (nb.gen === gen) nb.leido = Date.now(); return true; }
     const hay = indice && indice.archivos && typeof indice.archivos === 'object' ? indice.archivos : null;
     if (!hay || !Object.keys(hay).length) return false;
     const faltan = Object.keys(hay).filter((ruta) => (nb.archivos.get(ruta) || {}).sha !== hay[ruta].sha);
     for (let i = 0; i < faltan.length; i += NB_LOTE) {
       const l = await fetch('/api/datos/archivos', {
-        method: 'POST', cache: 'no-store', credentials: 'same-origin',
+        method: 'POST', cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(NB_ESPERA_MS),
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rutas: faltan.slice(i, i + NB_LOTE) })
       });
       if (!l.ok) return false;
-      for (const [ruta, e] of Object.entries(await l.json())) nb.archivos.set(ruta, e);
+      const lote = await l.json();
+      if (nb.gen !== gen) { nb.leido = 0; return true; }      // se guardó algo mientras tanto: la próxima vez se relee
+      for (const [ruta, e] of Object.entries(lote)) nb.archivos.set(ruta, e);
     }
+    if (nb.gen !== gen) { nb.leido = 0; return true; }
     for (const ruta of [...nb.archivos.keys()]) if (!hay[ruta]) nb.archivos.delete(ruta);
     nb.revisado = Date.parse(indice.revisado) || 0;
     nb.cambio = indice.cambio || null;
@@ -156,6 +169,7 @@ async function nbGuardar(ruta, blob) {
   });
   if (!r.ok) throw nbError('NotAllowedError', 'La nube no guardó ' + ruta + ' (' + r.status + ')');
   const { sha } = await r.json();
+  nb.gen++;
   if (json) nb.archivos.set(ruta, { sha, m: Date.now(), d: datos });
 }
 function nbArchivoRW(ruta, nombre) {
@@ -210,6 +224,7 @@ function nbCarpetaRW(prefijo, nombre) {
       const ruta = prefijo + n;
       const r = await fetch('/api/archivo?ruta=' + encodeURIComponent(ruta), { method: 'DELETE', cache: 'no-store', credentials: 'same-origin' });
       if (!r.ok) throw nbError('NotAllowedError', 'La nube no borró ' + ruta + ' (' + r.status + ')');
+      nb.gen++;
       nb.archivos.delete(ruta);
       [...nb.archivos.keys()].forEach((k) => { if (k.startsWith(ruta + '/')) nb.archivos.delete(k); });
       [...nb.carpetas].forEach((k) => { if (k.startsWith(ruta + '/')) nb.carpetas.delete(k); });
@@ -227,6 +242,20 @@ function nbCarpetaRW(prefijo, nombre) {
   };
   h[Symbol.asyncIterator] = h.entries;
   return h;
+}
+// ¿Esta carpeta es la de la nube? (lo que lee imágenes o pide permiso de carpeta se porta distinto ahí)
+const nbEsNube = (dir) => !!dir && typeof dir.nbPrefijo === 'string';
+// Lo que la nube no guarda (fotos, copias y PDF): con la cuenta Microsoft 365 se baja de la carpeta en SharePoint
+// (gxBajarRuta, graph.js). Lo usan el Pañol, Revisar documentos y Rendiciones.
+const nbPorSharepoint = () => nbEsNube(rc.dir) && typeof gxHayCuenta === 'function' && gxHayCuenta();
+// La carpeta de la nube para guardar desde otra vista: la del Recorrido si ya está abierta, si no una nueva; null si
+// no está en la nube, no responde o el Portal está usando otra carpeta en la que puede guardar (SharePoint, la del
+// computador): ahí se sigue guardando, para no leer de un lado y guardar en otro.
+async function nbCarpetaParaGuardar() {
+  if (!nbActiva()) return null;
+  if (nbEsNube(rc.dir)) return rc.dir;
+  if (rc.dir && rcEscribe()) return null;
+  return nbAbrirRW();
 }
 // La carpeta de la nube para leer y guardar, o null (sin red, sesión vencida): entonces se sigue como antes.
 async function nbAbrirRW() {
