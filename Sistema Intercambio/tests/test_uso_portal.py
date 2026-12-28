@@ -66,7 +66,8 @@ def test_el_resumen_semanal_suma_y_escribe_los_problemas():
     assert d["sinUso"] == ["flujo-caja"] and d["navegadores"] == 2
     tipos = [p["tipo"] for p in d["problemas"]]
     assert tipos[0] == "error", "un error de JavaScript va primero"
-    assert set(tipos) == {"error", "dialogo", "rabia", "muerto", "conexiones", "carga", "sin-uso"}
+    # Conexiones: 12 aperturas en un solo día (instalación o pruebas) no es un problema: se cuentan días
+    assert set(tipos) == {"error", "dialogo", "rabia", "muerto", "carga", "sin-uso"}
     titulos = {p["tipo"]: p["titulo"] for p in d["problemas"]}
     assert titulos["dialogo"] == "70 % deja «Nuevo requerimiento» sin terminar"
     assert titulos["rabia"] == "4 clics de rabia en «Guardar»"
@@ -96,3 +97,23 @@ def test_publicar_cumple_el_esquema_y_no_lleva_usuario(tmp_path):
 def test_los_nombres_salen_del_registro_del_portal():
     nombres = uso_portal.nombres_del_registro()
     assert nombres.get("planilla") and nombres.get("uso-portal") == "Uso del Portal"
+
+
+def test_conexiones_cuenta_dias_distintos_y_no_aperturas():
+    """2026-12-28: Conexiones salía como problema por días de instalación (25-11: 37 aperturas, 04-12: 38). Ahora
+    pesa en cuántos días distintos (por navegador) se abre."""
+    hoy = date(2026, 12, 18)
+    un_dia = {"dias": [{"fecha": "2026-12-04", "herramienta": "conexiones", "aperturas": 38}]}
+    assert not [p for p in uso_portal.resumen_semanal([un_dia], hoy)["problemas"] if p["tipo"] == "conexiones"]
+    seguido = {"dias": [{"fecha": f"2026-12-{d:02d}", "herramienta": "conexiones", "aperturas": 1} for d in range(1, 9)]}
+    p = [p for p in uso_portal.resumen_semanal([seguido], hoy)["problemas"] if p["tipo"] == "conexiones"]
+    assert p and p[0]["titulo"] == "Conexiones se abrió en 8 días distintos"
+
+
+def test_sin_uso_solo_lo_que_hoy_es_una_herramienta():
+    """2026-12-28: «sin uso» traía un id viejo («proyectos») e «Ingresar avance», que vive dentro del Análisis
+    Financiero (alias). Con el registro, quedan fuera."""
+    nav = {"dias": [{"fecha": "2026-10-01", "herramienta": h, "aperturas": 1} for h in ("proyectos", "ingresar", "gas")]}
+    registro = {"ingresar": {"alias": True}, "gas": {"nombre": "Gas natural / GLP"}}
+    assert uso_portal.resumen_semanal([nav], date(2026, 12, 18), registro=registro)["sinUso"] == ["gas"]
+    assert uso_portal.resumen_semanal([nav], date(2026, 12, 18))["sinUso"] == ["gas", "ingresar", "proyectos"]

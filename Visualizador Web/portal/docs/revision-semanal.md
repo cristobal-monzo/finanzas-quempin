@@ -29,7 +29,7 @@ Cada semana se revisa **a fondo un solo área**. Elige el área por puntos, en e
 **Analítica de uso** (desde el 2026-12-18; opción B del usuario, contador propio; [uso-portal.md](uso-portal.md)):
 `publicado/uso-portal-resumen.json` en el Intercambio, sumado una vez por hora por el procesador. **Léelo primero**:
 su lista `problemas` ya viene ordenada (errores JS, diálogos que no se terminan, clics de rabia, clics sin respuesta,
-Conexiones abierta muchas veces, herramientas lentas, sin uso), y trae `vistas` (7 y 28 días, minutos activos, carga),
+Conexiones abierta en muchos días distintos, herramientas lentas, sin uso), y trae `vistas` (7 y 28 días, minutos activos, carga),
 `dialogos`, `elementos` y `errores`. Si no existe, usa las señales 1 a 5.
 
 Las señales vienen de la carpeta del Intercambio en SharePoint (sitio Licitaciones-Enproceso,
