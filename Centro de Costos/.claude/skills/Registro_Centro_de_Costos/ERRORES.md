@@ -381,6 +381,8 @@ el valor — ver
 | 2026-12-28 | Detalle | 314-003 | Ítems agrupados (desglose) | Materiales varios (Saldo contra el neto impreso: ítems no visibles en el escaneo (¿falta una hoja?)) | Prensaestopa; Conector; Gabinete; Canaleta; Riel DIN | Aplicado (2026-12-28) |  |
 | 2026-12-28 | Master | CFLI-003 | N° Documento | S/N (Enex Limache 28-10-2026 16:48) | 64352 | Aplicado (2026-12-28) | Folio cortado en el escaneo; confirmado por el usuario |
 | 2026-12-30 | Master | 320-016 | Fecha | 29-10-2026 | 22-10-2026 | Aplicado (2026-12-30) | Fecha corregida a pedido del usuario el 30-12-2026: decia 29-10-2026; la copia mas legible de la factura (rendicion R-20261228-1241-ES) dice 22-10-2026. |
+| 2026-12-30 | Detalle | 40-011 | Ítems agrupados (desglose) | Materiales varios (Compra sin detalle impreso (Kaudat SpA, Décima Avenida 2450)) | Despacho | Aplicado (2026-12-30) |  |
+| 2026-12-30 | Master | 40-011 | Categoría | Materiales | Despachos | Aplicado (2026-12-30) | Es un despacho por Starken, confirmado por el usuario el 30-12-2026; el voucher no trae detalle y la rendicion decia Materiales. |
 
 ## Historial de errores detectados
 
