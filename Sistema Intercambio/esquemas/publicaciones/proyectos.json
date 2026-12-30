@@ -28,6 +28,11 @@
               "null"
             ]
           },
+          "apodo": {
+            "type": "string",
+            "minLength": 1,
+            "description": "El «Apodo» de su ficha del Análisis Financiero: el nombre visible en el Portal. Falta si no tiene. Lo lee la app Pauta de terreno para que una pauta se llame igual (2026-12-30)."
+          },
           "estado": {
             "type": [
               "string",

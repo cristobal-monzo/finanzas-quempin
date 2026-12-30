@@ -257,6 +257,7 @@ def cruzar(requerimientos: list[dict], proyectos_af: list[dict], repositorio: li
     vínculo de quien venga; va a ``conflictos`` y a ``fichaAjena`` del N°."""
     en_cc = en_cc or {}
     nombre_af = {_tag(p.get("tag")): p.get("nombre") for p in proyectos_af if _tag(p.get("tag"))}
+    apodo_af = {_tag(p.get("tag")): str(p.get("apodo") or "").strip() for p in proyectos_af if _tag(p.get("tag"))}
     conflictos = []
     entradas: dict[str, dict] = {}
 
@@ -337,6 +338,8 @@ def cruzar(requerimientos: list[dict], proyectos_af: list[dict], repositorio: li
         e = entrada(req)
         if len(tags) == 1:
             e["tag"] = next(iter(tags))
+            if apodo_af.get(e["tag"]):       # el nombre con que lo muestra el Portal (lo lee la Pauta de terreno)
+                e["apodo"] = apodo_af[e["tag"]]
         else:
             conflictos.append({"req": req, "tags": sorted(tags),
                                "detalle": f"El requerimiento {req} aparece con {len(tags)} TAG distintos."})
