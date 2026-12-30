@@ -569,6 +569,7 @@ if (/^#\/?llevar-cotizacion\b/.test(location.hash)) {
 }
 // Una dirección como …/portal/#/centro-costos abre esa herramienta.
 let pedida = null;
+terPedir(location.hash);      // …/portal/#/terreno/p/<clave>: además, esa pauta en la oficina
 try { pedida = HERR.get(decodeURIComponent(location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || '')); } catch (e) { pedida = null; }
 // …/portal/#/planilla?nuevo=<JSON>: «Ingresar en Requerimientos» del Formulador abierto fuera del portal
 const nuevoPedido = /^#\/?planilla\?nuevo=(.*)$/.exec(location.hash);

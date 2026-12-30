@@ -21,6 +21,9 @@ Pedido del usuario (2026-12-30), con el documento de Enzo Saavedra que está en 
 - **(+) «Nuevo proyecto»** (`#terNuevo`, pedido del usuario, 2026-12-30): abre la oficina en `#/nuevo`. El proyecto lo crea la
   app, no el Portal. Mientras la app de Enzo no reconozca `#/nuevo` (parche en `Pauta de Terreno QUEMPIN/`), queda en su
   lista de proyectos, donde está su botón «Nuevo proyecto».
+- **Compartir una pauta** (pedido del usuario, 2026-12-30): `…/portal/#/terreno/p/<clave>` abre esa pauta en la oficina (`terPedir`,
+  `terPedida`). El enlace lo arma la app, en el ⋯ de cada proyecto (`enlacePortal` en su `app/config.js`): si cambia la
+  dirección del Portal o esta ruta, se le avisa a Enzo.
 - **«Avances» solo se mira.** El procesador (`Sistema Intercambio/terreno.py`) copia sus avances a `publicado/terreno.json`. También
   por SharePoint (`GX.publicados`), en el teléfono (`PARTES` de `resumen_movil.py`) y en la nube.
 - **La clave es `clave`, no el N°**: los ciclos de un contrato comparten `req`. Se agrupan por `contrato`.

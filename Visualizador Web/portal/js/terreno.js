@@ -25,8 +25,32 @@ function terAlMostrar() {
   if (!rc.leyendo && (!rc.dir || !rc.leido || Date.now() - rc.leido > RC_RELEER_SEG * 1000)) rcCargar();   // al terminar llama a terAlRecorrido
   else if (rc.dir) terCargar();
   const ida = ter.marco ? null : terIda();              // la vuelta de Microsoft: a la oficina, en la misma pauta
+  const pedida = ter.marco ? '' : terPedida();
   if (ida && Date.now() - ida.t < 120000 && texto(ida.url).startsWith(terMarcoUrl(terUrl()))) terModo('oficina', texto(ida.url));
+  else if (pedida) terModo('oficina', terEnlace({ clave: pedida }));
   else terModo(ter.modo);
+}
+/* …/portal/#/terreno/p/<clave>: el enlace que entrega «Compartir» en la oficina (pedido del usuario, 2026-12-30). Se guarda
+   hasta que haya una cuenta, porque la vuelta de Microsoft no conserva el «#». */
+const TER_PEDIDA = 'quempin_portal_terreno_pedida';   // sessionStorage: { t, clave }
+function terPedir(hash) {
+  const m = /^#\/?terreno\/p\/([^/]+)$/.exec(hash);
+  if (!m) return;
+  try {
+    const clave = decodeURIComponent(m[1]);
+    if (!/^(req|tag|pau):[^\s/\\]{1,80}$/.test(clave)) return;
+    sessionStorage.setItem(TER_PEDIDA, JSON.stringify({ t: Date.now(), clave }));
+    history.replaceState(null, '', '#/terreno');      // recargar no la vuelve a abrir
+  } catch (e) { /* una dirección mal copiada: se abre la vista */ }
+}
+function terPedida() {
+  try {
+    const p = JSON.parse(sessionStorage.getItem(TER_PEDIDA) || 'null');
+    if (!p) return '';
+    const vigente = Date.now() - p.t < 600000;
+    if (!vigente || !accHayCuenta() || QuempinCuenta.actual()) sessionStorage.removeItem(TER_PEDIDA);
+    return vigente ? texto(p.clave) : '';
+  } catch (e) { return ''; }
 }
 // ---- La oficina de la app, dentro del Portal (pedido del usuario, 2026-12-30) ----
 /* Es de otro sitio (enlafase.github.io): el Portal no ve lo que pasa adentro. El marco se crea la primera vez y no se quita,

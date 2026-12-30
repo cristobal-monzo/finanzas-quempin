@@ -115,6 +115,24 @@ def test_la_oficina_se_trabaja_dentro_y_no_se_pierde_al_cambiar(navegador, sitio
     pagina.context.close()
 
 
+def test_un_enlace_compartido_abre_esa_pauta_una_vez(navegador, sitio):
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    _oficina_de_mentira(pagina)
+    ir = "(h) => { history.replaceState(null, '', h); location.reload(); }"
+    with pagina.expect_navigation():
+        pagina.evaluate(ir, "#/terreno/p/pau%3A9010-2027-03-c3d4")
+    assert _marco(pagina).url == OFICINA + "#/p/pau%3A9010-2027-03-c3d4"
+    assert pagina.url.endswith("#/terreno")
+    # Al recargar no se vuelve a abrir, y una clave rara no llega a la oficina
+    for hash_ in ("#/terreno", "#/terreno/p/javascript%3Ax", "#/terreno/p/%E0%A4%A"):
+        with pagina.expect_navigation():
+            pagina.evaluate(ir, hash_)
+        pagina.wait_for_function("() => !document.querySelector('#vistaTerreno').hidden")
+        assert pagina.locator("#terOficina iframe").count() == 0, hash_
+    assert not errores
+    pagina.context.close()
+
+
 def test_el_boton_mas_abre_nuevo_proyecto_en_la_oficina(navegador, sitio):
     pagina, errores = _terreno(navegador, sitio)
     _oficina_de_mentira(pagina)
