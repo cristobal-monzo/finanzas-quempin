@@ -188,6 +188,40 @@ def test_sin_comprobante_va_a_microsoft_una_vez_y_vuelve_a_la_oficina(navegador,
     pagina.context.close()
 
 
+def test_en_la_nube_el_puente_pasa_la_cuenta_solo_entre_la_nube_y_la_oficina(navegador):
+    puente = (PORTAL.parent / "terreno-puente.html").read_text(encoding="utf-8")
+    js = (PORTAL.parent / "js" / "terreno.js").read_text(encoding="utf-8")
+    nube = re.search(r"TER_NUBE = '([^']+)'", js).group(1)
+    url = re.search(r"TER_PUENTE = '([^']+)'", js).group(1)
+    assert f"NUBE = '{nube}'" in puente and f"OFICINA = '{OFICINA}'" in puente
+    contexto = navegador.new_context()
+    contexto.route(url + "*", lambda r: r.fulfill(content_type="text/html", body=puente))
+    contexto.route(OFICINA + "**", lambda r: r.fulfill(content_type="text/html", body="<h1 id='x'>Oficina</h1>"))
+    portal = "<iframe id='f' src='%s#/p/req%%3A1'></iframe><script>window.dicho=[];addEventListener('message',(e)=>dicho.push([e.origin,e.data]))</script>" % url
+    for sitio_, llega in ((nube, True), ("https://ajeno.ejemplo.cl", False)):
+        contexto.route(sitio_ + "/**", lambda r: r.fulfill(content_type="text/html", body=portal))
+        pagina = contexto.new_page()
+        pagina.goto(sitio_ + "/")
+        oficina = pagina.frame_locator("#f").frame_locator("#oficina")
+        oficina.locator("#x").wait_for()
+        marco = next(f for f in pagina.frames if f.url.startswith(OFICINA))
+        assert marco.url == OFICINA + "#/p/req%3A1"
+        marco.evaluate("() => { window.dicho = []; addEventListener('message', (e) => dicho.push(e.data)); parent.postMessage({ tipo: 'quempin-identidad', correo: '' }, '*'); }")
+        pagina.evaluate("() => document.getElementById('f').contentWindow.postMessage({ tipo: 'quempin-identidad', estado: 'ok', token: 't' }, '*')")
+        if llega:
+            marco.wait_for_function("() => dicho.length === 1")
+            pagina.wait_for_function("() => dicho.length === 1")
+            assert pagina.evaluate("() => dicho[0][0]") == url.split("/finanzas")[0] and marco.evaluate("() => dicho[0].token") == "t"
+            marco.evaluate("() => { window.viva = true; }")
+            pagina.evaluate("(u) => { document.getElementById('f').src = u; }", url + "#/nuevo")
+            marco.wait_for_function("() => location.hash === '#/nuevo'")
+            assert marco.evaluate("() => viva")                    # no se recargó
+        else:
+            pagina.wait_for_timeout(400)
+            assert pagina.evaluate("() => dicho") == [] and marco.evaluate("() => dicho") == []
+    contexto.close()
+
+
 def test_los_textos_se_pintan_como_texto_y_una_direccion_rara_no_se_enlaza(navegador, sitio):
     datos = copy.deepcopy(EJEMPLO)
     datos["url"] = "http://otro.ejemplo/"

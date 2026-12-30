@@ -13,6 +13,9 @@ Pedido del usuario (2026-12-30), con el documento de Enzo Saavedra que está en 
     a ese sitio. Su servicio verifica la firma y abre la sesión. Sin comprobante vigente se va y vuelve de Microsoft
     (`TER_IDA`). Funciona desde que Enzo aplica `2026-12-30-oficina-sin-otra-clave.patch`; antes, la oficina no pregunta y
     muestra su ingreso. Fuera del Portal y en el celular siguen el usuario y la clave de la app;
+  - **en la nube** (`*.workers.dev`) la oficina no reconoce la dirección del Portal: se abre dentro de `terreno-puente.html`, que
+    se publica en GitHub y solo pasa la pregunta y la respuesta (`terMarcoUrl`). Si se cambia la dirección de la nube, va en
+    `TER_NUBE` y en el puente. Cuando la app reconozca la nube (parche para Enzo), el puente sobra;
   - su tema sigue al del computador, no al del Portal;
   - una pauta se abre cambiando el «#» de la dirección: la oficina no se recarga y pregunta si hay cambios sin guardar;
 - **(+) «Nuevo proyecto»** (`#terNuevo`, pedido del usuario, 2026-12-30): abre la oficina en `#/nuevo`. El proyecto lo crea la

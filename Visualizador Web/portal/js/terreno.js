@@ -25,7 +25,7 @@ function terAlMostrar() {
   if (!rc.leyendo && (!rc.dir || !rc.leido || Date.now() - rc.leido > RC_RELEER_SEG * 1000)) rcCargar();   // al terminar llama a terAlRecorrido
   else if (rc.dir) terCargar();
   const ida = ter.marco ? null : terIda();              // la vuelta de Microsoft: a la oficina, en la misma pauta
-  if (ida && Date.now() - ida.t < 120000 && texto(ida.url).startsWith(terUrl())) terModo('oficina', texto(ida.url));
+  if (ida && Date.now() - ida.t < 120000 && texto(ida.url).startsWith(terMarcoUrl(terUrl()))) terModo('oficina', texto(ida.url));
   else terModo(ter.modo);
 }
 // ---- La oficina de la app, dentro del Portal (pedido del usuario, 2026-12-30) ----
@@ -39,10 +39,10 @@ function terModo(modo, p) {
   if (oficina && !ter.marco) {
     const f = crear('iframe');
     f.title = 'Oficina de la Pauta de terreno';
-    f.src = ir || terUrl();
+    f.src = terMarcoUrl(ir || terUrl());
     ter.marco = f;
     $('#terOficina').append(f);
-  } else if (oficina && ir) ter.marco.src = ir;
+  } else if (oficina && ir) ter.marco.src = terMarcoUrl(ir);
   $('#vistaTerreno').classList.toggle('con-oficina', oficina);
   $('#terOficina').hidden = !oficina;
   $('#terCuerpo').hidden = oficina;
@@ -54,7 +54,11 @@ function terModo(modo, p) {
 /* La oficina no pide otra clave (pedido del usuario, 2026-12-30): pregunta quién es la persona y el Portal le entrega el
    comprobante firmado por Microsoft, que su servicio verifica. Solo a esa página y a ese marco. Si el comprobante venció,
    se va y vuelve de Microsoft (casi siempre sin escribir nada) y la oficina se abre donde estaba (TER_IDA). */
-const TER_SITIO = new URL(TER_OFICINA).origin;
+// En la nube la oficina no reconoce al Portal: se abre dentro de una página nuestra en GitHub, que sí (terreno-puente.html)
+const TER_NUBE = 'https://portal-quempin.panol-quempin.workers.dev';
+const TER_PUENTE = 'https://cristobal-monzo.github.io/finanzas-quempin/portal/terreno-puente.html';
+const terMarcoUrl = (u) => (location.origin === TER_NUBE ? TER_PUENTE + new URL(u).hash : u);
+const TER_SITIO = new URL(terMarcoUrl(TER_OFICINA)).origin;
 const TER_IDA = 'quempin_portal_terreno_ida';       // sessionStorage: { t, url }
 const terIda = () => { try { return JSON.parse(sessionStorage.getItem(TER_IDA) || 'null'); } catch (e) { return null; } };
 async function terIdentidad(correo) {

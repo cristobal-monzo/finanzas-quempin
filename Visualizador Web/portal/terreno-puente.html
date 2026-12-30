@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Oficina de la Pauta de terreno</title>
+<style>html, body { margin: 0; height: 100%; } iframe { display: block; width: 100%; height: 100%; border: 0; }</style>
+</head>
+<body>
+<!-- El Portal de la nube abre la oficina de terreno a través de esta página (2026-12-30). La oficina solo le acepta la cuenta
+     a esta dirección (GitHub): aquí se pasa la pregunta al Portal de la nube y su respuesta a la oficina, y nada más.
+     Abierta desde cualquier otra página no entrega nada. Detalle: docs/terreno.md -->
+<iframe id="oficina" title="Oficina de la Pauta de terreno"></iframe>
+<script>
+'use strict';
+(function () {
+  var NUBE = 'https://portal-quempin.panol-quempin.workers.dev';
+  var OFICINA = 'https://enlafase.github.io/pauta-terreno-quempin/oficina/';
+  var marco = document.getElementById('oficina');
+  // Al cambiar el «#» cambia solo el de la oficina: no se recarga y ella pregunta si hay algo sin guardar
+  function ir() { marco.src = OFICINA + location.hash; }
+  window.addEventListener('hashchange', ir);
+  window.addEventListener('message', function (e) {
+    if (!e.data || e.data.tipo !== 'quempin-identidad' || window.parent === window) return;
+    if (e.source === marco.contentWindow && e.origin === new URL(OFICINA).origin) window.parent.postMessage(e.data, NUBE);
+    else if (e.source === window.parent && e.origin === NUBE) marco.contentWindow.postMessage(e.data, new URL(OFICINA).origin);
+  });
+  ir();
+})();
+</script>
+</body>
+</html>

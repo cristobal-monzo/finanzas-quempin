@@ -67,7 +67,7 @@ ESTATICOS = {
 # Lo que una página sin datos enlaza junto a ella, en su misma carpeta (2026-11-18, fase B del plan del Portal: el Portal
 # se partió en portal.css y js/<vista>.js). Se copia con ella; un .js que ya no está en el origen se borra de gh-pages.
 PARTES = {
-    "portal": ("portal.css", "js"),
+    "portal": ("portal.css", "js", "terreno-puente.html"),
 }
 CARPETA_MARCA = "Visualizador Web/marca"
 # logo.png (2026-11-18): el PDF de «Rendiciones» del Portal lo pone en su cabecera (../marca/logo.png)
