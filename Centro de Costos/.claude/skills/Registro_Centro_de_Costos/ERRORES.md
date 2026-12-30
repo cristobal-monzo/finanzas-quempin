@@ -380,6 +380,7 @@ el valor — ver
 | 2026-12-28 | Master | 289-020 | N° Documento | S/N (Documento (1)_1.pdf) | 164851 | Aplicado (2026-12-28) | Dígito central leído por el usuario en el PDF (franja sin tinta) |
 | 2026-12-28 | Detalle | 314-003 | Ítems agrupados (desglose) | Materiales varios (Saldo contra el neto impreso: ítems no visibles en el escaneo (¿falta una hoja?)) | Prensaestopa; Conector; Gabinete; Canaleta; Riel DIN | Aplicado (2026-12-28) |  |
 | 2026-12-28 | Master | CFLI-003 | N° Documento | S/N (Enex Limache 28-10-2026 16:48) | 64352 | Aplicado (2026-12-28) | Folio cortado en el escaneo; confirmado por el usuario |
+| 2026-12-30 | Master | 320-016 | Fecha | 29-10-2026 | 22-10-2026 | Aplicado (2026-12-30) | Fecha corregida a pedido del usuario el 30-12-2026: decia 29-10-2026; la copia mas legible de la factura (rendicion R-20261228-1241-ES) dice 22-10-2026. |
 
 ## Historial de errores detectados
 
