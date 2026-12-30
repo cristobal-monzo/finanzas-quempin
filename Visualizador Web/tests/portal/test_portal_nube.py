@@ -25,6 +25,8 @@ class WorkerDeMentira:
         self.sha = {r: self._huella(c) for r, c in self.archivos.items()}
         self.revisado = revisado
         self.cambio = 1
+        self.partes = []           # los índices por partes que respondió
+        self.conocidas = {1: dict(self.sha)}      # n → lo que había entonces
         self.indices = []          # el ?desde= de cada pedido del índice
         self.lotes = []
         self.escritos = []         # (método, ruta, contenido)
@@ -48,7 +50,16 @@ class WorkerDeMentira:
             self.indices.append(desde)
             if desde == str(self.cambio):
                 return self._json(route, {"igual": True, "cambio": str(self.cambio)})
-            return self._json(route, {"revisado": self.revisado, "cambio": str(self.cambio),
+            ahora = {r: self.sha[r] for r in self.archivos}
+            self.conocidas[self.cambio] = ahora
+            antes = self.conocidas.get(int((q.get("n") or ["0"])[0]))
+            if antes is not None:
+                parte = {"parcial": True, "revisado": self.revisado, "cambio": str(self.cambio), "n": self.cambio,
+                         "archivos": {r: {"sha": s, "m": 1700000000000} for r, s in ahora.items() if antes.get(r) != s},
+                         "quitados": [r for r in antes if r not in ahora]}
+                self.partes.append(parte)
+                return self._json(route, parte)
+            return self._json(route, {"revisado": self.revisado, "cambio": str(self.cambio), "n": self.cambio,
                                       "archivos": {r: {"sha": self.sha[r], "m": 1700000000000} for r in self.archivos}})
         if u.path == "/api/datos/archivos" and route.request.method == "POST":
             rutas = json.loads(route.request.post_data)["rutas"]
@@ -112,6 +123,31 @@ def test_en_la_nube_lee_y_puede_guardar_sin_la_carpeta_ni_la_contrasena(navegado
     pagina.evaluate("nb.leido = 0; rcCargar(true)")
     pagina.wait_for_function("() => !rc.leyendo")
     assert worker.indices[-1] == str(worker.cambio) and len(worker.lotes) == lotes
+    assert errores == []
+    pagina.context.close()
+
+
+def test_el_indice_por_partes_trae_lo_nuevo_y_suelta_lo_quitado(navegador, sitio):
+    archivos = _archivos()
+    pagina, errores, worker = _portal_nube(navegador, sitio, archivos)
+    pagina.wait_for_function("() => rc.datos && rc.dir && rc.dir.nbPrefijo === '' && !rc.leyendo")
+    total = pagina.evaluate("nb.archivos.size")
+    lotes = len(worker.lotes)
+    # Otra persona deja un archivo y quita otro
+    worker.archivos["publicado/avisos/otro.json"] = {"datos": {"v": 7}}
+    worker.sha["publicado/avisos/otro.json"] = "a" * 32
+    quitada = next(r for r in archivos if r.startswith("publicado/") and r != "publicado/requerimientos.json")
+    del worker.archivos[quitada]
+    worker.cambio += 1
+    assert pagina.evaluate("nbTraer()") is True
+    assert set(worker.partes[-1]["archivos"]) >= {"publicado/avisos/otro.json"} and quitada in worker.partes[-1]["quitados"]
+    assert all(set(l) <= set(worker.partes[-1]["archivos"]) for l in worker.lotes[lotes:])      # no baja lo demás
+    assert pagina.evaluate("nb.archivos.get('publicado/avisos/otro.json').d.datos.v") == 7
+    assert pagina.evaluate("(r) => nb.archivos.has(r)", quitada) is False
+    assert pagina.evaluate("nb.archivos.size") >= total      # lo que no cambió sigue ahí
+    # Nada más que la hora de revisión: parcial y vacío, no es una falla
+    worker.cambio += 1
+    assert pagina.evaluate("nbTraer()") is True
     assert errores == []
     pagina.context.close()
 

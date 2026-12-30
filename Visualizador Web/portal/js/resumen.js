@@ -77,7 +77,7 @@ function mvArbol(archivos) {
    y solo los archivos que cambiaron desde la lectura anterior, en lotes. Con eso se arma la misma carpeta de mentira.
    En GitHub Pages esto no corre: nbActiva() mira la dirección (o quempin_portal_nube = '1', para las pruebas). */
 const NB_LOTE = 40;
-const nb = { archivos: new Map(), revisado: 0, cambio: null };      // ruta → { sha, m, d }; cambio: la marca del índice
+const nb = { archivos: new Map(), revisado: 0, cambio: null, n: 0 };      // ruta → { sha, m, d }; cambio y n: hasta dónde se leyó el índice
 function nbActiva() {
   if (/\.workers\.dev$/i.test(location.hostname)) return true;
   try { return localStorage.getItem('quempin_portal_nube') === '1'; } catch (e) { return false; }
@@ -96,14 +96,16 @@ const NB_ESPERA_MS = 15000;     // una conexión colgada (cambio de red en el te
 async function nbTraerUna() {
   const gen = nb.gen;
   try {
-    const desde = nb.cambio && nb.archivos.size ? '?desde=' + encodeURIComponent(nb.cambio) : '';
+    const desde = nb.cambio && nb.archivos.size ? '?desde=' + encodeURIComponent(nb.cambio) + (nb.n ? '&n=' + nb.n : '') : '';
     const r = await fetch('/api/datos/indice' + desde, { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(NB_ESPERA_MS) });
     if (!r.ok) return false;
     const indice = await r.json();
     // Nada cambió desde la última vez: el Worker lo dice leyendo una sola fila (D1 gratis cuenta filas leídas)
     if (indice && indice.igual) { if (nb.gen === gen) nb.leido = Date.now(); return true; }
     const hay = indice && indice.archivos && typeof indice.archivos === 'object' ? indice.archivos : null;
-    if (!hay || !Object.keys(hay).length) return false;
+    // Parcial: solo lo que cambió desde nb.n, y lo que se quitó. Completo: lo que no viene ya no está.
+    const parcial = !!(indice && indice.parcial);
+    if (!hay || (!parcial && !Object.keys(hay).length)) return false;
     const faltan = Object.keys(hay).filter((ruta) => (nb.archivos.get(ruta) || {}).sha !== hay[ruta].sha);
     for (let i = 0; i < faltan.length; i += NB_LOTE) {
       const l = await fetch('/api/datos/archivos', {
@@ -116,9 +118,11 @@ async function nbTraerUna() {
       for (const [ruta, e] of Object.entries(lote)) nb.archivos.set(ruta, e);
     }
     if (nb.gen !== gen) { nb.leido = 0; return true; }
-    for (const ruta of [...nb.archivos.keys()]) if (!hay[ruta]) nb.archivos.delete(ruta);
+    if (parcial) for (const ruta of indice.quitados || []) nb.archivos.delete(ruta);
+    else for (const ruta of [...nb.archivos.keys()]) if (!hay[ruta]) nb.archivos.delete(ruta);
     nb.revisado = Date.parse(indice.revisado) || 0;
     nb.cambio = indice.cambio || null;
+    nb.n = indice.n || 0;
     nb.leido = Date.now();
     return true;
   } catch (e) {
