@@ -89,10 +89,11 @@ Oportunidades.
 - **El año elegido en el Portal** (`filtro-anio.js`, pedido del usuario 2026-12-30): dentro del Portal cada herramienta
   muestra solo lo del año (o los años) de su selector y una línea con lo que queda fuera (`QuempinAnio.nota`). Abierta
   aparte, muestra todo. Va incrustado junto a `fichas.js`; el Portal lo enlaza y el Formulador lleva copia idéntica en
-  `js/`. El año de cada cosa: CC, la fecha del documento; Cotizador, la de la compra; Flujo de Caja, la del movimiento (el
+  `js/`. El año de cada cosa: CC, la fecha del documento; Flujo de Caja, la del movimiento (el
   saldo arrastra los meses que no se ven); AF, el del proyecto (`anio_proyecto` del build: N°, apertura, cierre, inicio,
   primer documento), con sus costos completos; Formulador, el N° o el ingreso; Carta Gantt, los años de su programa. Los
-  totales del AF por años los calcula Python (`por_anio`), no el JS. No se filtran Oportunidades, el Pañol, la Pauta de terreno, la
+  totales del AF por años los calcula Python (`por_anio`), no el JS. No se filtran el Cotizador (sus precios
+  salen de compras de años anteriores; ignora el aviso para no perder el carrito), Oportunidades, el Pañol, la Pauta de terreno, la
   Planificación, las Rendiciones ni las calculadoras: muestran lo vigente. `tests/test_filtro_anio.py`.
 - **Menús desplegables**: bloque CSS idéntico en todos, tras `.viz-modnav-pais option`
   (flecha propia y, con `@supports (appearance: base-select)`, lista con la paleta; Chrome
