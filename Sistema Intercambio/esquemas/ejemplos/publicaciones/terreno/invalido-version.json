@@ -1,0 +1,121 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "herramienta": "procesador",
+  "generado": "2026-12-04T15:05:00-03:00",
+  "datos": {
+    "version": 2,
+    "url": "https://enlafase.github.io/pauta-terreno-quempin/oficina/",
+    "proyectos": [
+      {
+        "clave": "pau:9010-2026-12-a1b2",
+        "req": "9010",
+        "titulo": "Mantención de marmitas, Casino Ejemplo",
+        "lugar": "Comuna Inventada",
+        "contrato": "req:9010",
+        "ciclo": "Diciembre 2026",
+        "mes": "2026-12",
+        "etapa": "facturada",
+        "avance": 100,
+        "tareas": {
+          "total": 12,
+          "realizadas": 12,
+          "noAplican": 0,
+          "porRevisar": 0,
+          "porCorregir": 0,
+          "aprobadas": 12
+        },
+        "fotos": 31,
+        "jornadas": [
+          {
+            "fecha": "2026-12-14",
+            "personas": [
+              "EV",
+              "RL"
+            ],
+            "reportaron": [
+              "EV",
+              "RL"
+            ]
+          }
+        ],
+        "informe": {
+          "numero": "EJ-9010-12",
+          "entregado": "2026-12-16T14:05:00.000Z",
+          "factura": "F-EJEMPLO-1"
+        }
+      },
+      {
+        "clave": "pau:9010-2027-03-c3d4",
+        "req": "9010",
+        "titulo": "Mantención de marmitas, Casino Ejemplo",
+        "lugar": "Comuna Inventada",
+        "contrato": "req:9010",
+        "ciclo": "Marzo 2027",
+        "mes": "2027-03",
+        "etapa": "terreno",
+        "avance": 0,
+        "tareas": {
+          "total": 8,
+          "realizadas": 0,
+          "noAplican": 0,
+          "porRevisar": 0,
+          "porCorregir": 0,
+          "aprobadas": 0
+        },
+        "fotos": 0,
+        "jornadas": [],
+        "informe": {
+          "numero": "",
+          "entregado": "",
+          "factura": ""
+        }
+      },
+      {
+        "clave": "req:9003",
+        "req": "9003",
+        "titulo": "Reparación de caldera, Liceo Ejemplo",
+        "lugar": "Ciudad Inventada",
+        "contrato": "",
+        "ciclo": "",
+        "mes": "",
+        "etapa": "por-revisar",
+        "avance": 60,
+        "tareas": {
+          "total": 5,
+          "realizadas": 3,
+          "noAplican": 1,
+          "porRevisar": 2,
+          "porCorregir": 1,
+          "aprobadas": 1
+        },
+        "fotos": 14,
+        "jornadas": [
+          {
+            "fecha": "2026-12-28",
+            "personas": [
+              "EV"
+            ],
+            "reportaron": [
+              "EV"
+            ]
+          },
+          {
+            "fecha": "2026-12-29",
+            "personas": [
+              "EV",
+              "x-ejemplo"
+            ],
+            "reportaron": [
+              "EV"
+            ]
+          }
+        ],
+        "informe": {
+          "numero": "EJ-9003",
+          "entregado": "",
+          "factura": ""
+        }
+      }
+    ]
+  }
+}

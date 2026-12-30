@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "terreno.json (avances de la app Pauta de terreno)",
+  "description": "Lo que responde GET /api/export del servicio de terreno (Cloudflare). El procesador lo publica tal cual como «datos». Sin montos, sin datos del cliente y sin fotos. Un elemento por informe: un trabajo único tiene uno; un contrato, uno por ciclo. Los proyectos en borrador no vienen.",
+  "dueno": "procesador",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https?://",
+      "description": "La web de oficina. Un proyecto se abre en <url>#/p/<clave codificada con encodeURIComponent>"
+    },
+    "proyectos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": "string",
+            "pattern": "^(req|tag|pau):[^\\s/\\\\]{1,80}$",
+            "description": "Identificador fijo del informe"
+          },
+          "req": {
+            "type": "string",
+            "description": "N° de la Planilla; vacío = todavía no lo tiene. Los ciclos traen el de su contrato, así que se repite"
+          },
+          "titulo": {
+            "type": "string",
+            "minLength": 1
+          },
+          "lugar": {
+            "type": "string"
+          },
+          "contrato": {
+            "type": "string",
+            "description": "Clave del contrato, si es un ciclo; vacío = trabajo único"
+          },
+          "ciclo": {
+            "type": "string",
+            "description": "Nombre del ciclo: «Marzo 2027»"
+          },
+          "mes": {
+            "type": "string",
+            "pattern": "^(\\d{4}-\\d{2})?$"
+          },
+          "etapa": {
+            "enum": [
+              "terreno",
+              "por-revisar",
+              "lista",
+              "entregada",
+              "facturada",
+              "borrador",
+              "cerrada"
+            ]
+          },
+          "avance": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Tareas realizadas sobre las que aplican, en %"
+          },
+          "tareas": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Sin contar las que no aplican"
+              },
+              "realizadas": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "noAplican": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "porRevisar": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Esperan a la oficina"
+              },
+              "porCorregir": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Rechazadas: esperan al técnico"
+              },
+              "aprobadas": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "total",
+              "realizadas",
+              "noAplican",
+              "porRevisar",
+              "porCorregir",
+              "aprobadas"
+            ]
+          },
+          "fotos": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "jornadas": {
+            "type": "array",
+            "description": "Un elemento por día trabajado, en orden",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fecha": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "personas": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Iniciales de quienes subieron fotos o reportaron. Un contratista empieza con «x-»"
+                },
+                "reportaron": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Quienes ya enviaron su reporte de ese día"
+                }
+              },
+              "required": [
+                "fecha",
+                "personas",
+                "reportaron"
+              ]
+            }
+          },
+          "informe": {
+            "type": "object",
+            "properties": {
+              "numero": {
+                "type": "string",
+                "description": "N° Doc.; vacío = sin asignar"
+              },
+              "entregado": {
+                "type": "string",
+                "description": "Fecha y hora UTC (ISO); vacío = sin entregar"
+              },
+              "factura": {
+                "type": "string",
+                "description": "N° de factura; vacío = sin facturar"
+              }
+            },
+            "required": [
+              "numero",
+              "entregado",
+              "factura"
+            ]
+          }
+        },
+        "required": [
+          "clave",
+          "req",
+          "titulo",
+          "lugar",
+          "contrato",
+          "ciclo",
+          "mes",
+          "etapa",
+          "avance",
+          "tareas",
+          "fotos",
+          "jornadas",
+          "informe"
+        ]
+      }
+    }
+  },
+  "required": [
+    "version",
+    "url",
+    "proyectos"
+  ]
+}

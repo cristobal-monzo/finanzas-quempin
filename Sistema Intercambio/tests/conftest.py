@@ -12,6 +12,7 @@ import mercado_publico  # noqa: E402
 import oportunidades  # noqa: E402
 import correo_rendiciones  # noqa: E402
 import panol  # noqa: E402
+import terreno  # noqa: E402
 import procesar  # noqa: E402
 
 
@@ -49,6 +50,11 @@ def _sin_mercado_publico_real(tmp_path, monkeypatch):
         raise AssertionError("una prueba intentó llamar al Pañol de verdad")
     monkeypatch.setattr(panol, "clave", lambda: None)
     monkeypatch.setattr(panol, "_pedir", _sin_panol)
+    # La app de terreno (2026-12-30): lo mismo.
+    def _sin_terreno(*args, **kwargs):
+        raise AssertionError("una prueba intentó llamar a la app de terreno de verdad")
+    monkeypatch.setattr(terreno, "token", lambda: None)
+    monkeypatch.setattr(terreno, "_pedir", _sin_terreno)
     # El respaldo diario nunca escribe en %LOCALAPPDATA% real (2026-11-09).
     monkeypatch.setenv("QUEMPIN_RESPALDO_DESTINO", str(tmp_path / "respaldos"))
     # Lo atrasado de gh-pages (2026-12-09): ninguna prueba sube la carpeta de gh-pages de verdad.

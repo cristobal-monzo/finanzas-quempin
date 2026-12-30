@@ -94,7 +94,7 @@ y `tests/test_esquemas.py` exige el mismo resultado en ambos.
   de los proyectos (`carpetas_oferta.py`); `ajustes-oportunidades` → oportunidades («Qué buscamos» del tablero).
 - **Publicaciones**: `analisis-financiero`, `formulador-proyecto`, `requerimientos`,
   `precios-referencia`, `documentos-comerciales`, `contrapartes`, `folios`, `licitaciones`,
-  `oportunidades`, `oportunidades-ajustes`, `proyectos`, `centro-costos-carpetas`, `cc-revision` (celdas rojas del CC con su imagen, para «Revisar documentos»), `rendiciones`, `panol` (espejo del Pañol del taller, `panol.py`), `documentos-proyecto`, `estado`, `planificacion-semana`,
+  `oportunidades`, `oportunidades-ajustes`, `proyectos`, `centro-costos-carpetas`, `cc-revision` (celdas rojas del CC con su imagen, para «Revisar documentos»), `rendiciones`, `panol` (espejo del Pañol del taller, `panol.py`), `terreno` (los avances de la app Pauta de terreno, `terreno.py`), `documentos-proyecto`, `estado`, `planificacion-semana`,
   `planificacion-lista`, `planificacion-cierres`, `planificacion-meses`, `ejecucion-proyectos`, `calculos-proyecto` (cálculos de la Calculadora por N°, `publicado/calculos/<id>.json`), `accesos` (qué ve y edita cada persona en el
   Portal y el Formulador; lo cambia un administrador), `presencia` (quién tiene abierta qué
   semana o proyecto en el Portal, para trabajar a la vez) y `uso-portal` (qué abre el
@@ -135,7 +135,9 @@ app.integraciones.ecosistema procesar`, con su Python 3.11) → Mercado Público
 vuelta) → proyectos entregados (`cierre_entregados.py`, cada vuelta) →
 carpetas de facturas → documentos del Portal (`documentos_cc.py`) → «Revisar documentos» (`Centro de Costos/Sistema/revision_portal.py`: aplica los `correccion-cc` y publica `cc-revision`; abre el Excel solo si cambió) → correo de las rendiciones (`correo_rendiciones.py`,
 por Outlook de ese PC) → el Pañol (`panol.py`: lee el Pañol de Cloudflare, publica `panol.json`, baja las fotos nuevas a
-`publicado/panol-fotos/` (40 por vuelta) y le sube los N° adjudicados; sin red no falla) → `gh-pages` (2026-12-09: sube los
+`publicado/panol-fotos/` (40 por vuelta) y le sube los N° adjudicados; sin red no falla) → la Pauta de terreno (`terreno.py`, 2026-12-30: copia los avances de la
+app de Enzo a `terreno.json` y pide al AF el avance de los trabajos únicos, sin pisar lo escrito a mano; con cualquier error
+conserva lo publicado y el paso falla; sin token, «sin configurar») → `gh-pages` (2026-12-09: sube los
 commits de `.worktrees/gh-pages` que quedaron sin subir, p. ej. un push de los tableros que chocó con el resumen del
 teléfono; sin nada pendiente no usa la red; si no puede, queda con error en `estado.json`) → `proyectos.json` → `estado.json`.
 
@@ -218,6 +220,9 @@ Solo abre Excel si hay un pedido o la planilla cambió y tiene un N° en fórmul
 - **Columnas por su encabezado, nunca por su letra**: alguien insertó «Cliente» en G el 2026-10-27. Python
   calcula cada letra y Excel revisa que siga teniendo ese encabezado antes de escribir. Antes de cambiar una
   fila se confirma su título.
+- **Datos para el informe de terreno** (2026-12-30, `requerimientos.DE_TERRENO`): RUT, dirección y contacto del cliente, tipo de
+  informe, N° Doc. y alcance. Van a la derecha de la tabla (operación `columnas`, una vez). El contacto es un dato personal:
+  `resumen_movil.sin_contacto` lo quita de lo que sube a GitHub.
 - **Con ese computador apagado**, lo del Portal espera en el buzón y el Portal lo avisa pasada media hora.
 - **PowerShell**: texto y número se escriben en líneas distintas (el binder de COM recuerda el tipo de
   la primera escritura de cada línea), y el `.ps1` va con BOM (PowerShell 5.1 lo lee como ANSI sin él).

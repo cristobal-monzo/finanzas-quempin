@@ -86,6 +86,48 @@
               "number",
               "null"
             ]
+          },
+          "rutCliente": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "RUT del cliente (2026-12-30, opcional; la usa la app Pauta de terreno)"
+          },
+          "direccionCliente": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dirección del cliente (2026-12-30, opcional; la usa la app Pauta de terreno)"
+          },
+          "contactoCliente": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nombre, cargo y teléfono. Dato personal: no va al resumen del teléfono (2026-12-30, opcional; la usa la app Pauta de terreno)"
+          },
+          "tipoInforme": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ej.: Informe técnico de mantenimiento preventivo (2026-12-30, opcional; la usa la app Pauta de terreno)"
+          },
+          "numeroDocumento": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "N° Doc. del informe, solo en trabajos únicos: en un contrato cada ciclo lleva el suyo (2026-12-30, opcional; la usa la app Pauta de terreno)"
+          },
+          "alcance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Alcance contratado; puede tener varias líneas (2026-12-30, opcional; la usa la app Pauta de terreno)"
           }
         },
         "required": [

@@ -52,6 +52,11 @@ módulo es el puente, en los dos sentidos:
   Valor adjudicado (91 %), Entrega (96 %) y Plazo Oferta (un contador con `HOY()`,
   0 en el 97 %). Siguen publicándose para las demás herramientas. «Ubicación» se
   quedó porque el 79 % que se leía como #VALUE! son datos geográficos con nombre.
+- **Datos para el informe de terreno** (`DE_TERRENO`, decisión del usuario, 2026-12-30): seis columnas opcionales que lee la app
+  Pauta de terreno. El Portal las ingresa en el formulario (sección plegada), no en la tabla. La operación `columnas` las agrega
+  una vez a la derecha de la tabla, sola en su pasada, y no escribe si ahí ya hay algo; a la tercera falla deja de intentar
+  (`columnasTerreno`, `intentosColumnas` en el estado). Un pedido con esos datos espera hasta que estén. Vacías no se publican.
+  Probada con Excel sobre una copia de la Planilla real: las 354 filas, la tabla, la protección y `xl/richData` siguen iguales.
 - **Columnas por su encabezado, nunca por su letra.** El 2026-10-27 alguien
   insertó «Cliente» en G: con las letras fijas, una fila nueva habría escrito la
   ubicación en «Cliente» y el ID en «Ubicación». Python calcula cada letra y Excel

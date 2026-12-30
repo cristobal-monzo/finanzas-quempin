@@ -1,0 +1,207 @@
+# -*- coding: utf-8 -*-
+"""Portal QUEMPIN: la Pauta de terreno (2026-12-30), los avances de la app de terreno (publicado/terreno.json), solo para
+ver. Con los datos de ejemplo del documento de la integración, que son los del esquema."""
+import copy
+from datetime import timedelta
+
+from portal_comun import *  # noqa: F401,F403
+
+EJEMPLO = json.loads((RAIZ / "Sistema Intercambio" / "esquemas" / "ejemplos" / "publicaciones" / "terreno" / "valido-1.json")
+                     .read_text(encoding="utf-8"))["datos"]
+OFICINA = "https://enlafase.github.io/pauta-terreno-quempin/oficina/"
+CAPTURAS = os.environ.get("QUEMPIN_CAPTURAS")
+
+
+def _foto(pagina, nombre):
+    if CAPTURAS:
+        pagina.screenshot(path=f"{CAPTURAS}/{nombre}.png")
+
+
+def _terreno(navegador, sitio, datos=EJEMPLO, **kw):
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC", **kw)
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/terreno.json": _sobre("procesador", datos)})
+    _menu(pagina, "Pauta de terreno")
+    pagina.wait_for_function("() => document.querySelectorAll('#terCuerpo .pn-fila').length >= 1")
+    return pagina, errores
+
+
+def _filas(pagina):
+    return pagina.evaluate("() => [...document.querySelectorAll('#terCuerpo .pn-fila')].map((f) => f.dataset.clave)")
+
+
+def test_las_cifras_filtran_y_los_ciclos_van_juntos(navegador, sitio):
+    pagina, errores = _terreno(navegador, sitio)
+    kpis = pagina.evaluate("() => [...document.querySelectorAll('#terCuerpo .pn-kpi')].map((k) => k.innerText.replace(/\\s+/g, ' '))")
+    assert kpis == ["1 En terreno", "1 Por revisar", "0 Listas para informe", "0 Entregadas sin factura", "3 Todas"]
+    # Parte en «Por revisar», porque hay una
+    assert _filas(pagina) == ["req:9003"]
+    fila = pagina.locator("#terCuerpo .pn-fila").inner_text()
+    assert "3 de 5 tareas" in fila and "1 por corregir" in fila and "EJ-9003" in fila and "60%" in fila
+    pagina.locator("#terCuerpo .pn-kpi[data-filtro='']").click()
+    assert len(_filas(pagina)) == 3
+    grupo = pagina.locator("#terCuerpo .ter-contrato")
+    assert grupo.count() == 1 and "Mantención de marmitas" in grupo.locator("h3").inner_text() and "2 ciclos" in grupo.locator("h3").inner_text()
+    assert grupo.locator(".pn-fila strong").all_inner_texts() == ["Marzo 2027", "Diciembre 2026"]
+    _foto(pagina, "vista")
+    assert not errores
+    pagina.context.close()
+
+
+def test_buscar_por_ciclo_lugar_y_numero_de_documento(navegador, sitio):
+    pagina, errores = _terreno(navegador, sitio)
+    pagina.locator("#terCuerpo .pn-kpi[data-filtro='']").click()
+    for texto_, claves in (("marzo", ["pau:9010-2027-03-c3d4"]), ("ciudad inventada", ["req:9003"]), ("EJ-9010-12", ["pau:9010-2026-12-a1b2"]),
+                           ("n9003", ["req:9003"]), ("nada de esto", [])):
+        pagina.locator("#terBuscar").fill(texto_)
+        assert _filas(pagina) == claves, texto_
+    assert not errores
+    pagina.context.close()
+
+
+def test_el_detalle_dice_quien_falta_por_reportar_y_abre_ese_proyecto(navegador, sitio):
+    pagina, errores = _terreno(navegador, sitio)
+    pagina.locator("#terCuerpo .pn-fila").click()
+    dlg = pagina.locator("#dlgTerreno[open]")
+    dlg.wait_for()
+    dias = dlg.locator(".pn-hist li").all_inner_texts()
+    assert "Falta el reporte de Ejemplo" in dias[0] and "29" in dias[0] and "Todos reportaron" in dias[1]
+    a = pagina.locator("#dlgTerAbrir")
+    assert a.get_attribute("href") == OFICINA + "#/p/req%3A9003"      # el «:» va codificado
+    assert a.get_attribute("rel") == "noopener" and a.get_attribute("target") == "_blank"
+    _foto(pagina, "detalle")
+    assert not errores
+    pagina.context.close()
+
+
+def test_los_textos_se_pintan_como_texto_y_una_direccion_rara_no_se_enlaza(navegador, sitio):
+    datos = copy.deepcopy(EJEMPLO)
+    datos["url"] = "http://otro.ejemplo/"
+    datos["proyectos"][2].update(titulo="<img src=x onerror=alert(1)>", lugar="<b>x</b>")
+    pagina, errores = _terreno(navegador, sitio, datos)
+    assert pagina.locator("#terCuerpo img").count() == 0 and "<img" in pagina.locator("#terCuerpo .pn-fila").inner_text()
+    assert pagina.locator("#terAbrir").get_attribute("href") == OFICINA
+    assert not errores
+    pagina.context.close()
+
+
+def test_sin_datos_el_portal_carga_y_lo_dice(navegador, sitio):
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    _menu(pagina, "Pauta de terreno")
+    pagina.wait_for_function("() => /Todavía no hay datos de terreno/.test(document.getElementById('terCuerpo').innerText)")
+    assert not errores
+    pagina.context.close()
+
+
+def test_cabe_en_el_telefono_y_en_oscuro(navegador, sitio):
+    pagina, errores = _terreno(navegador, sitio, ancho=390, alto=844)
+    pagina.locator("#terCuerpo .pn-kpi[data-filtro='']").click()
+    ancho = pagina.evaluate("() => { const v = document.getElementById('vistaTerreno'); return [v.scrollWidth, v.clientWidth]; }")
+    assert ancho[0] <= ancho[1]
+    pagina.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
+    _foto(pagina, "telefono-oscuro")
+    assert not errores
+    pagina.context.close()
+
+
+# ---- En la página del proyecto ----
+
+def _de_908(archivos, contrato=False):
+    datos = copy.deepcopy(EJEMPLO)
+    if contrato:
+        a, b = datos["proyectos"][:2]
+        viejo = copy.deepcopy(a)
+        viejo.update(clave="pau:9010-2026-09-e5f6", ciclo="Septiembre 2026", mes="2026-09")
+        datos["proyectos"] = [viejo, a, b]
+    for p in datos["proyectos"]:
+        p["req"] = "908" if contrato or p["clave"] == "req:9003" else "777"
+    archivos["publicado/terreno.json"] = _sobre("procesador", datos)
+
+
+def test_la_pagina_del_proyecto_muestra_su_avance_de_terreno(navegador, sitio):
+    pagina, errores = _ejecucion_con_datos(navegador, sitio, proyecto="req-908", cambiar=_de_908)
+    filas = pagina.locator("#ejSecTerreno .pn-fila")
+    filas.first.wait_for()
+    assert filas.count() == 1 and "3 de 5 tareas" in filas.first.inner_text()
+    assert "60 % (3 de 5 tareas)" in pagina.locator(".ej-av-terreno").inner_text()
+    filas.first.click()
+    pagina.locator("#dlgTerreno[open]").wait_for()
+    assert not errores
+    pagina.context.close()
+
+
+def test_en_un_contrato_se_ven_los_ciclos_abiertos_y_el_ultimo_cerrado(navegador, sitio):
+    pagina, errores = _ejecucion_con_datos(navegador, sitio, proyecto="req-908", cambiar=lambda a: _de_908(a, contrato=True))
+    pagina.locator("#ejSecTerreno .pn-fila").first.wait_for()
+    assert pagina.locator("#ejSecTerreno .pn-fila strong").all_inner_texts() == ["Marzo 2027", "Diciembre 2026"]
+    assert pagina.locator(".ej-av-terreno").count() == 0        # un ciclo no es el avance del contrato
+    assert not errores
+    pagina.context.close()
+
+
+# ---- Las jornadas en la Planificación semanal ----
+
+def test_la_planificacion_compara_lo_planificado_con_lo_trabajado(navegador, sitio):
+    pagina, errores = _plan_con_datos(navegador, sitio, usuario="LC")
+    # El modelo de una semana cualquiera: lunes y martes pasados, miércoles hoy, jueves por venir
+    r = pagina.evaluate("""() => {
+        const dias = ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'].map((iso, i) => ({ iso, pasado: i < 2, hoy: i === 2 }));
+        const plan = { '2026-12-21|EV': ['tag:DEMO'], '2026-12-22|EV': ['tag:DEMO', 'req:5'], '2026-12-23|EV': ['tag:DEMO'], '2026-12-24|EV': ['tag:DEMO'] };
+        const m = { personas: ['EV', 'RL'], porPersona: new Map(Object.entries(plan)), canon: (k) => (k === 'req:908' ? 'tag:DEMO' : k) };
+        ter.datos = { proyectos: [{ clave: 'req:908', req: '908', etapa: 'terreno', jornadas: [
+            { fecha: '2026-12-21', personas: ['EV', 'x-ejemplo'], reportaron: [] }, { fecha: '2026-11-01', personas: ['RL'], reportaron: [] }] },
+          { clave: 'tag:SIN', req: '', etapa: 'terreno', jornadas: [{ fecha: '2026-12-21', personas: ['RL'], reportaron: [] }] }] };
+        return terJornadas(m, dias).map((x) => [x.dia.iso, x.si, x.extra, x.falta]);
+    }""")
+    assert r == [["2026-12-21", [["EV", "tag:DEMO"]], [["x-ejemplo", "tag:DEMO"]], []],
+                 ["2026-12-22", [], [], [["EV", "tag:DEMO"]]]]     # el N° 5 no usa la app; hoy y mañana no se juzgan
+    assert not errores
+    pagina.context.close()
+
+
+def test_el_panel_de_jornadas_aparece_solo_con_jornadas(navegador, sitio):
+    pagina, errores = _plan_con_datos(navegador, sitio, usuario="LC", vista="general")
+    pagina.locator("#plVehiculos").wait_for()
+    assert pagina.locator("#plTerreno").count() == 0
+    hoy = pagina.evaluate("() => plDias(plSemanaVista()).filter((d) => d.hoy || d.pasado).map((d) => d.iso).pop() || ''")
+    if not hoy:
+        hoy = pagina.evaluate("() => { plIrSemana(-1); return plDias(plSemanaVista())[0].iso; }")
+    datos = copy.deepcopy(EJEMPLO)
+    datos["proyectos"][2].update(req="908", jornadas=[{"fecha": hoy, "personas": ["EV", "x-ejemplo"], "reportaron": ["EV"]}])
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/terreno.json": _sobre("procesador", datos)})
+    pagina.evaluate("() => { ter.leyendo = null; return terCargar(); }")
+    pagina.locator("#plTerreno").wait_for()
+    assert "2 jornadas" in pagina.locator("#plTerreno summary").inner_text()
+    pagina.locator("#plTerreno summary").click()
+    chips = pagina.locator("#plTerreno .ter-jor-chip")
+    assert chips.count() == 2 and "Ejemplo" in pagina.locator("#plTerreno").inner_text() and "908" in chips.first.inner_text()
+    chips.first.scroll_into_view_if_needed()
+    _foto(pagina, "jornadas")
+    assert not errores
+    pagina.context.close()
+
+
+# ---- Los datos para el informe, en Requerimientos ----
+
+def test_los_datos_para_el_informe_se_ingresan_en_requerimientos(navegador, sitio):
+    pagina, errores = _planilla_con_datos(navegador, sitio)
+    pagina.locator('#pqFilas tr[data-n="900"] .pq-abrir').click()
+    dlg = pagina.locator("#dlgPlanilla")
+    dlg.wait_for()
+    assert not dlg.locator("#pqRut").is_visible()                 # plegado: no alarga el formulario de siempre
+    dlg.locator("#pqTerreno summary").click()
+    dlg.locator("#pqRut").fill("99999999-9")
+    dlg.locator("#pqContacto").fill("Persona Inventada, jefatura")
+    dlg.locator("#pqAlcance").fill("Línea uno\nLínea dos\n")
+    dlg.locator("#pqAlcance").scroll_into_view_if_needed()
+    _foto(pagina, "requerimiento")
+    dlg.locator("#pqGuardar").click()
+    dlg.wait_for(state="hidden")
+    (m,) = [x for x in pagina.evaluate(JS_BUZON).values() if x.get("tipo") == "editar-requerimiento" and x["requerimiento"]["numero"] == 900
+            and "alcance" in x["cambios"]]
+    assert m["cambios"] == {"rutCliente": "99999999-9", "contactoCliente": "Persona Inventada, jefatura", "alcance": "Línea uno\nLínea dos"}
+    assert m["reemplaza"] == {"rutCliente": None, "contactoCliente": None, "alcance": None} and _esquemas().validar_mensaje(m) == []
+    # Al volver a abrirlo, están
+    pagina.locator('#pqFilas tr[data-n="900"] .pq-abrir').click()
+    assert dlg.locator("#pqAlcance").input_value() == "Línea uno\nLínea dos" and "3 de 6" in dlg.locator("#pqTerCuenta").inner_text()
+    assert not errores
+    pagina.context.close()

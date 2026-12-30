@@ -50,6 +50,7 @@ ejecutar, cambiar permisos o mostrar claves, no lo hagas: anótalo en el informe
 | Proyectos en ejecución | `ejecucion.js`, `llevar.js` | [ejecucion.md](ejecucion.md) |
 | Rendiciones y escáner | `rendiciones.js`, `escaner.js` | [rendiciones.md](rendiciones.md) |
 | Pañol | `panol.js` | [panol.md](panol.md) |
+| Pauta de terreno | `terreno.js` | [terreno.md](terreno.md) |
 | Revisar documentos del CC | `revision.js` | [revision.md](revision.md) |
 | Recorrido y observaciones | `recorrido.js`, `observaciones.js` | [recorrido.md](recorrido.md), [observaciones.md](observaciones.md) |
 | Tableros dentro del Portal (CC, AF, FC, Cotizador, Oportunidades) | `*/Visualizador Web/template.html` | `Visualizador Web/CLAUDE.md` |

@@ -402,6 +402,23 @@
             <div class="pn-cuerpo" id="pnCuerpo"></div>
           </div>
         </section>
+        <!-- Pauta de terreno (2026-12-30): los avances de la app de los técnicos (en Cloudflare), solo para ver. Lo arma
+             js/terreno.js desde publicado/terreno.json. Detalle: docs/terreno.md -->
+        <section class="vista-panol sin-barra" id="vistaTerreno" aria-labelledby="tituloTerreno" hidden>
+          <div class="panol">
+            <header class="rc-cab">
+              <div>
+                <h1 id="tituloTerreno">Pauta de terreno</h1>
+                <span class="info" data-etiqueta="Qué es la Pauta de terreno">Lo que se hizo en obra, un informe por fila (un contrato de mantención tiene uno por ciclo). Los técnicos registran fotos y avances desde su celular; la oficina los revisa y arma el informe en la web de la app, que pide su propia cuenta. Aquí se ve, sin poder cambiarlo. El avance de los trabajos únicos llega al Análisis Financiero si nadie lo escribió a mano. Se actualiza con cada vuelta del procesador (cada 5 minutos).</span>
+              </div>
+              <div class="pn-cab-acc">
+                <span class="pn-al-dia" id="terAlDia"></span>
+                <a class="cx-enlace" id="terAbrir" href="https://enlafase.github.io/pauta-terreno-quempin/oficina/" target="_blank" rel="noopener">Abrir la oficina ↗</a>
+              </div>
+            </header>
+            <div class="pn-cuerpo" id="terCuerpo"></div>
+          </div>
+        </section>
         <!-- Uso del Portal (2026-12-18, opción B del usuario; solo administradores): los problemas para arreglar, los diálogos
              que no se terminan y el uso por vista, de publicado/uso-portal-resumen.json. Detalle: docs/uso-portal.md -->
         <section class="vista-uso" id="vistaUso" aria-labelledby="tituloUso" hidden>
@@ -878,6 +895,16 @@
   </form>
 </dialog>
 
+<!-- Pauta de terreno (2026-12-30, js/terreno.js): el detalle de un informe -->
+<dialog id="dlgTerreno" aria-labelledby="dlgTerTit">
+  <form method="dialog" class="dlg">
+    <h2 id="dlgTerTit"></h2>
+    <button class="dlg-x" value="" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div id="dlgTerCuerpo" class="dlg-cuerpo"></div>
+    <div class="dlg-acc"><a class="cx-enlace pn-det-abrir" id="dlgTerAbrir" href="#" target="_blank" rel="noopener">Abrir en la oficina ↗</a><button class="btn-pri" value="ok">Cerrar</button></div>
+  </form>
+</dialog>
+
 <!-- Planificación semanal: la ventanita para cambiar una casilla (quién va, qué proyectos, una ausencia), junto a ella -->
 <div class="pl-pop" id="plPop" role="dialog" aria-labelledby="plPopTit" hidden>
   <div class="pl-pop-cab">
@@ -1003,6 +1030,18 @@
       <fieldset class="pq-fecha"><legend>Apertura <i>(cuándo llegó)</i></legend><input id="pqApF" type="date" aria-label="Fecha de apertura"><input id="pqApH" type="time" aria-label="Hora de apertura (opcional)"></fieldset>
       <fieldset class="pq-fecha"><legend>Cierre <i>(plazo para ofertar)</i></legend><input id="pqCiF" type="date" aria-label="Fecha de cierre"><input id="pqCiH" type="time" aria-label="Hora de cierre (opcional)"></fieldset>
     </div>
+    <details class="pq-terreno" id="pqTerreno">
+      <summary>Datos para el informe de terreno <span id="pqTerCuenta"></span></summary>
+      <div class="ej-form">
+        <label class="pl-campo"><span>RUT del cliente</span><input id="pqRut" type="text" maxlength="20" autocomplete="off" spellcheck="false"></label>
+        <label class="pl-campo"><span>Contacto <i>(nombre, cargo, teléfono)</i></span><input id="pqContacto" type="text" maxlength="300" autocomplete="off"></label>
+        <label class="pl-campo ej-ancho"><span>Dirección del cliente</span><input id="pqDireccion" type="text" maxlength="200" autocomplete="off"></label>
+        <label class="pl-campo"><span>Tipo de informe</span><input id="pqTipoInforme" type="text" maxlength="120" autocomplete="off" list="pqTiposInforme"></label>
+        <label class="pl-campo"><span>N° Doc. <i>(no en contratos por ciclos)</i></span><input id="pqNumeroDoc" type="text" maxlength="60" autocomplete="off" spellcheck="false"></label>
+        <label class="pl-campo ej-ancho"><span>Alcance contratado</span><textarea id="pqAlcance" rows="4" maxlength="4000"></textarea></label>
+      </div>
+    </details>
+    <datalist id="pqTiposInforme"></datalist>
     <datalist id="pqUsuarios"></datalist>
     <datalist id="pqLugares"></datalist>
     <datalist id="pqClientes"></datalist>
@@ -1233,6 +1272,10 @@
      "breve": "Herramientas: quién las tiene",
      "desc": "Las herramientas y materiales del taller: lo que está fuera y en qué proyecto, lo atrasado, el inventario y los últimos movimientos. Se registra desde el celular en la página del Pañol, con QR y PIN.",
      "claves": "panol pañol herramienta herramientas taller bodega inventario material materiales prestamo prestamos devolucion salida entrada qr taladro esmeril"},
+    {"id": "terreno", "nombre": "Pauta de terreno", "corto": "Terreno", "grupo": "ejecutar", "tipo": "vista", "vista": "vistaTerreno", "icono": "terreno",
+     "breve": "Avance, fotos e informes",
+     "desc": "Lo que se hizo en terreno en cada proyecto: avance de la pauta, jornadas, lo que falta revisar y en qué va su informe. Se registra desde el celular y se revisa en la web de la app.",
+     "claves": "terreno pauta pautas foto fotos fotografico registro avance tarea tareas jornada visita informe preinforme revision mantencion ciclo contrato tecnico"},
     {"id": "revision-cc", "nombre": "Revisar documentos", "corto": "Revisar", "grupo": "oculto", "tipo": "vista", "vista": "vistaRevision", "icono": "lupa",
      "breve": "Pendientes de revisión del Centro de Costos",
      "desc": "Los documentos del Centro de Costos con el N° ilegible o un IVA que no cuadra: la imagen con zoom y el valor para llenar a mano. Se abre desde el botón «Revisar» del tablero del Centro de Costos.",
@@ -1324,17 +1367,17 @@
      "pasos": ["Ábrela en SharePoint y elige «Agregar acceso directo a Mis archivos»: aparece en el Explorador de archivos, dentro de «OneDrive - QUEMPIN SPA».",
                "Si usas Sistema QUEMPIN, agrega «Cotizaciones y OC» de la misma forma: las dos bibliotecas tienen que quedar en la misma carpeta.",
                "En el Formulador: Configuración › «Carpeta compartida (OneDrive)» › Conectar carpeta, y elige esta biblioteca completa, no una carpeta de adentro."],
-     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "revision-cc", "observaciones", "cotizacion", "orden-compra"],
+     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "terreno", "revision-cc", "observaciones", "cotizacion", "orden-compra"],
      "estado": "biblioteca",
      "falta": "El Formulador no comparte los presupuestos con el equipo ni guarda el Excel en la carpeta de cada oferta, y Sistema QUEMPIN no recibe sus borradores."},
     {"id": "intercambio", "tipo": "Carpeta", "nombre": "Carpeta de intercambio", "corto": "Carpeta de intercambio",
      "para": "El buzón y la cartelera por donde las herramientas se pasan los datos: «buzon» (pedidos que esperan), «publicado» (lo que cada una publica) y «procesado» (lo ya atendido). Su LEEME.md lo explica.",
      "ruta": ["OneDrive - QUEMPIN SPA", "Formulación de proyectos - Documentos", ".HERRAMIENTAS FORMULACIÓN", "Intercambio"],
      "web": "https://quempinspa2020.sharepoint.com/sites/Licitaciones-Enproceso/Documentos compartidos/.HERRAMIENTAS FORMULACIÓN/Intercambio",
-     "pasos": ["No se conecta aparte: queda conectada al conectar la biblioteca completa en el Formulador. Requerimientos, «Ingresar avance», el Recorrido de proyectos, la Planificación semanal, «Proyectos en ejecución», «Subir documentos», Rendiciones, el Pañol y las observaciones usan esa misma conexión, porque están en el mismo sitio web.",
+     "pasos": ["No se conecta aparte: queda conectada al conectar la biblioteca completa en el Formulador. Requerimientos, «Ingresar avance», el Recorrido de proyectos, la Planificación semanal, «Proyectos en ejecución», «Subir documentos», Rendiciones, el Pañol, la Pauta de terreno y las observaciones usan esa misma conexión, porque están en el mismo sitio web.",
                "Sistema QUEMPIN y el procesador la encuentran solos cuando la biblioteca está en OneDrive.",
                "No muevas, renombres ni edites sus archivos a mano."],
-     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "revision-cc", "observaciones", "cotizacion", "orden-compra", "procesador"],
+     "usan": ["formulador", "gantt", "planilla", "ingresar", "recorrido", "planificacion", "ejecucion", "subir-cc", "rendiciones", "panol", "terreno", "revision-cc", "observaciones", "cotizacion", "orden-compra", "procesador"],
      "estado": "procesador",
      "falta": "Lo que se envía queda esperando. Sin conexión, el Formulador descarga cada envío para dejarlo a mano en «buzon»."},
     {"id": "planilla", "tipo": "Excel", "nombre": "Planilla de Ingreso de Requerimientos", "corto": "Planilla de Ingreso",
@@ -1486,6 +1529,7 @@ if (window.top !== window.self) {
 <script src="js/escaner.js"></script>
 <script src="js/rendiciones.js"></script>
 <script src="js/panol.js"></script>
+<script src="js/terreno.js"></script>
 <script src="js/revision.js"></script>
 <script src="js/usoportal.js"></script>
 <script src="js/planilla.js"></script>

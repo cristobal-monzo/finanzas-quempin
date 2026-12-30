@@ -71,7 +71,7 @@ def _semana_vale(nombre: str, hoy: date) -> bool:
 def _base(raiz: Path, hoy: date):
     pub = raiz / "publicado"
     for n in ("requerimientos", "proyectos", "analisis-financiero", "licitaciones", "accesos",
-              "centro-costos-carpetas", "rendiciones", "panol"):
+              "centro-costos-carpetas", "rendiciones", "panol", "terreno"):
         yield pub / f"{n}.json"
     # La campana del Portal (2026-12-28): los avisos al equipo y lo que cada persona leyó; en el teléfono solo se ven
     for sub in ("avisos", "notificaciones"):
@@ -120,6 +120,21 @@ CAMBIAN = ("base", "planificacion", "ejecucion", "formulador")
 NUNCA = ("precios-referencia", "uso-portal", "presencia", "flujo-de-caja", "procesado")
 
 
+def sin_contacto(ruta: str, datos):
+    """El contacto del cliente (nombre y teléfono, 2026-12-30) no sale del Intercambio: el resumen del teléfono vive en un
+    repositorio, aunque vaya cifrado. Se quita de la Planilla publicada y de los pedidos del buzón."""
+    if ruta == "publicado/requerimientos.json":
+        partes = ((datos.get("datos") or {}).get("requerimientos") or []) if isinstance(datos, dict) else []
+    elif ruta.startswith("buzon/") and isinstance(datos, dict):
+        partes = [datos.get(k) for k in ("requerimiento", "cambios", "reemplaza")]
+    else:
+        return datos
+    for p in partes:
+        if isinstance(p, dict):
+            p.pop("contactoCliente", None)
+    return datos
+
+
 def armar_parte(raiz: Path, parte: str, hoy: date | None = None) -> dict:
     """{"archivos": {"publicado/x.json": {"m": mtime en ms, "d": su contenido}}}. Un archivo que no se lee como JSON
     (OneDrive a medio sincronizar) se salta, como hace el Portal."""
@@ -159,7 +174,10 @@ def armar(raiz: Path, salida: Path = SALIDA, ahora: datetime | None = None, cont
     salida.mkdir(parents=True, exist_ok=True)
     partes, cambiadas, pesos = {}, [], {}
     for nombre in PARTES:
-        plano = _plano(armar_parte(raiz, nombre, ahora.date()))
+        parte = armar_parte(raiz, nombre, ahora.date())
+        for ruta_archivo, x in parte["archivos"].items():
+            sin_contacto(ruta_archivo, x["d"])
+        plano = _plano(parte)
         huella = _huella(plano)
         ruta = salida / f"{nombre}.json"
         if anterior.get(nombre) != huella or not ruta.is_file():

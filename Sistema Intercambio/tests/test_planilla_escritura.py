@@ -21,15 +21,17 @@ import requerimientos as rq
 ENCABEZADOS = ["N°", "Estado", "Canal", "Capt.", "Eval.", "Título", "Cliente", "Ubicación", "ID o Referencia", "Apertura",
                "Cierre", "Visita", "Eº visita", "Visitador", "Presupuesto (IVA inc.)", "Valor ofertado (IVA inc)",
                "Valor adjudicado (IVA inc)", "Entrega (días)", "Plazo Oferta (días)"]
+SIN_TERRENO = list(ENCABEZADOS)                    # la planilla hasta el 2026-12-30
+ENCABEZADOS += list(rq.DE_TERRENO.values())        # los datos para el informe de terreno, a la derecha
 COLUMNAS = pe.columnas_de(ENCABEZADOS)
 
 
-def _planilla(tmp_path, filas, vacias=3):
+def _planilla(tmp_path, filas, vacias=3, encabezados=None):
     """filas: (N° fijo o None = fórmula, título). La fórmula guarda su valor como lo haría Excel."""
     libro = openpyxl.Workbook()
     hoja = libro.active
     hoja.title = rq.HOJA
-    hoja.append(ENCABEZADOS)
+    hoja.append(encabezados or ENCABEZADOS)
     for i, (numero, titulo) in enumerate(filas, start=2):
         hoja.append([numero if numero is not None else f'=IF(B{i}<>"",ROW()-1, "")', "Evaluación", "Otro", "NB", "NB",
                      titulo, None, "Valdivia", "-", datetime(2026, 10, 20)])
@@ -824,3 +826,79 @@ def test_el_excel_escribe_el_n_del_anio_como_valor():
     ps1 = pe.SCRIPT_EXCEL.read_text(encoding="utf-8-sig")
     assert "if ($o.fijaNumero) { $hoja.Cells.Item($fila, 1).Value2 = $numero }" in ps1
     assert ps1.index("$o.fijaNumero") < ps1.index("$real = $hoja.Cells.Item($fila, 1).Value2")
+
+
+# ── Las columnas de los datos para el informe de terreno (2026-12-30) ────────
+
+def _con_excel(monkeypatch, tmp_path, falla=False):
+    """«escribir» con openpyxl, solo con lo que estas pruebas usan; guarda las operaciones que recibió."""
+    pasadas = []
+
+    def escribir(ruta, operaciones, columnas=None, limite=600):
+        pasadas.append([o["op"] for o in operaciones])
+        libro = openpyxl.load_workbook(ruta)
+        hoja = libro[rq.HOJA]
+        res = []
+        for i, o in enumerate(operaciones):
+            if o["op"] == "columnas":
+                if not falla:
+                    for n in o["nombres"]:
+                        hoja.cell(row=1, column=hoja.max_column + 1, value=n)
+                res.append({"i": i, "ok": not falla, "fila": 0})
+                continue
+            if o["op"] == "editar":
+                for letra, v in o["valores"].items():
+                    assert hoja[f"{letra}1"].value == o["encabezados"][letra]
+                    hoja[f"{letra}{o['numero'] + 1}"] = v.lstrip("'") if isinstance(v, str) else v
+            res.append({"i": i, "ok": True, "fila": 2})
+        libro.save(ruta)
+        return {"estado": "ok", "resultados": res}
+    monkeypatch.setattr(pe, "escribir", escribir)
+    monkeypatch.setattr(pe, "ESTADO", tmp_path / "estado.json")
+    return pasadas
+
+
+def _raiz_i(tmp_path):
+    raiz = tmp_path / "inter"
+    for c in ("buzon", "publicado", "procesado"):
+        (raiz / c).mkdir(parents=True)
+    return raiz
+
+
+TERRENO = {"rutCliente": "99999999-9", "contactoCliente": "Persona Inventada", "alcance": "Uno\nDos"}
+
+
+def test_agrega_las_columnas_una_vez_y_escribe_los_datos_en_la_misma_vuelta(tmp_path, monkeypatch):
+    pasadas = _con_excel(monkeypatch, tmp_path)
+    raiz, ruta = _raiz_i(tmp_path), _planilla(tmp_path, [(1, "A"), (2, "B")], encabezados=SIN_TERRENO)
+    ic.enviar(raiz, _editar(1, TERRENO, {k: None for k in TERRENO}))
+    pe.vuelta(raiz, ruta)
+    assert pasadas[0] == ["columnas"] and "editar" in pasadas[1] and "columnas" not in pasadas[1]
+    a, b = ic.leer_publicacion(raiz, "requerimientos")["datos"]["requerimientos"]
+    assert {k: a.get(k) for k in TERRENO} == TERRENO
+    assert not set(rq.DE_TERRENO) & set(b)            # vacío: no se publica
+    assert ic.leer_buzon(raiz)[0] == [] and json.loads(pe.ESTADO.read_text(encoding="utf-8"))["columnasTerreno"] is True
+    pe.vuelta(raiz, ruta)
+    assert sum("columnas" in p for p in pasadas) == 1
+
+
+def test_si_excel_no_puede_agregarlas_el_pedido_espera_y_despues_se_rechaza(tmp_path, monkeypatch):
+    pasadas = _con_excel(monkeypatch, tmp_path, falla=True)
+    raiz, ruta = _raiz_i(tmp_path), _planilla(tmp_path, [(1, "A")], encabezados=SIN_TERRENO)
+    ic.enviar(raiz, _editar(1, TERRENO, {}))
+    pe.vuelta(raiz, ruta)
+    assert len(ic.leer_buzon(raiz)[0]) == 1
+    for _ in range(3):
+        pe.vuelta(raiz, ruta)
+    assert sum("columnas" in p for p in pasadas) == pe.INTENTOS_LISTA
+    assert ic.leer_buzon(raiz)[0] == []               # rechazado con su motivo, no perdido en silencio
+
+
+def test_los_datos_de_terreno_son_los_mismos_en_los_esquemas():
+    def esquema(ruta):
+        return json.loads((esquemas.Path(esquemas.__file__).parent / "esquemas" / ruta).read_text(encoding="utf-8"))["properties"]
+    editar, nuevo = esquema("mensajes/editar-requerimiento.json"), esquema("mensajes/nuevo-requerimiento.json")
+    for props in (editar["cambios"], editar["reemplaza"], nuevo["requerimiento"],
+                  esquema("publicaciones/requerimientos.json")["requerimientos"]["items"]):
+        assert set(pe.DE_TERRENO) <= set(props["properties"])
+    assert set(pe.DE_TERRENO) <= set(pe.ESCRIBIBLES) and {rq.normalizar_encabezado(v) for v in rq.DE_TERRENO.values()} <= set(rq.COLUMNAS)

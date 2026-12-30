@@ -100,6 +100,7 @@ import cierre_entregados  # noqa: E402
 import documentos_cc  # noqa: E402
 import correo_rendiciones  # noqa: E402
 import panol  # noqa: E402
+import terreno  # noqa: E402
 import uso_portal  # noqa: E402
 import documentos_proyecto  # noqa: E402
 import esquemas  # noqa: E402
@@ -563,6 +564,18 @@ def paso_panol(raiz: Path, previo, forzar):
     return "; ".join(partes), r["firma"]
 
 
+def paso_terreno(raiz: Path, previo, forzar):
+    """Los avances de la app «Pauta de terreno» (terreno.py, 2026-12-30): publica terreno.json y pide al Análisis
+    Financiero el avance de los trabajos únicos. Si falla, lo publicado queda como estaba y el paso, con error."""
+    r = terreno.ejecutar(raiz, previo)
+    if r["estado"] == "sin-token":
+        return "sin configurar: este PC no tiene el token (py -3.14 terreno.py configurar)", None
+    detalle = f"{r['informes']} informe(s) de terreno" + ("" if r["cambio"] else " (sin cambios)")
+    if r["avances"]:
+        detalle += "; avance al Análisis Financiero: " + ", ".join(f"N° {x['req']} {x['avance']:.0%}" for x in r["avances"])
+    return detalle, r["firma"]
+
+
 def paso_uso_portal(raiz: Path, previo, forzar):
     """La analítica de uso del Portal sumada (uso_portal.py, 2026-12-18): publicado/uso-portal-resumen.json, con los
     problemas para arreglar que leen la vista «Uso del Portal» y la revisión semanal. Una vez por hora: la firma es
@@ -632,6 +645,7 @@ PASOS = (
     ("revision-cc", paso_revision_cc),
     ("correo-rendiciones", paso_correo_rendiciones),
     ("panol", paso_panol),
+    ("terreno", paso_terreno),
     ("uso-portal", paso_uso_portal),
     ("gh-pages", paso_gh_pages),
     ("proyectos", paso_proyectos),

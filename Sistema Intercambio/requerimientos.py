@@ -70,6 +70,18 @@ COLUMNAS = {
     "valor adjudicado (iva inc)": "valorAdjudicado",
     "entrega (dias)": "entregaDias",
     "plazo oferta (dias)": "plazoOfertaDias",
+    "rut cliente": "rutCliente",
+    "direccion cliente": "direccionCliente",
+    "contacto cliente": "contactoCliente",
+    "tipo de informe": "tipoInforme",
+    "n doc informe": "numeroDocumento",
+    "alcance": "alcance",
+}
+# Los datos para el informe de la app «Pauta de terreno» (2026-12-30): opcionales, se publican solo si tienen algo.
+# Clave → encabezado de su columna, en el orden en que planilla_escritura.py las agrega a la derecha de la tabla.
+DE_TERRENO = {
+    "rutCliente": "RUT cliente", "direccionCliente": "Dirección cliente", "contactoCliente": "Contacto cliente",
+    "tipoInforme": "Tipo de informe", "numeroDocumento": "N° Doc. informe", "alcance": "Alcance",
 }
 NUMERICAS = {"presupuesto", "valorOfertado", "valorAdjudicado", "entregaDias", "plazoOfertaDias"}
 # Lo que la planilla y una sugerencia comparten (clave de la sugerencia ->
@@ -246,7 +258,8 @@ def leer_planilla(ruta: Path, avisos: list | None = None) -> list[dict]:
                     valor = _valor(fila[i] if i < len(fila) else None, clave)
                     if valor is None and (n_fila, i + 1) in vinculadas and clave not in NUMERICAS:
                         valor = vinculadas[(n_fila, i + 1)]
-                    registro[clave] = valor
+                    if valor is not None or clave not in DE_TERRENO:
+                        registro[clave] = valor
             for clave in ("estado", "titulo"):
                 registro.setdefault(clave, None)
             salida.append(registro)

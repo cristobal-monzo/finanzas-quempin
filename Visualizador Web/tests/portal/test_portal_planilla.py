@@ -105,8 +105,12 @@ def test_las_columnas_de_la_planilla_son_las_del_esquema_y_del_excel():
     editables = re.findall(r'"([a-zA-Z]+)"', re.search(r"^EDITABLES = \(([^)]*)\)", escritor, re.M).group(1))
     # El esquema lleva además los montos que exporta el Formulador: el Portal no los muestra como columnas
     solo_formulador = re.findall(r'"([a-zA-Z]+)"', re.search(r"^SOLO_FORMULADOR = \(([^)]*)\)", escritor, re.M).group(1))
-    assert columnas[0] == "numero" and columnas[1:] == [c for c in cambios if c not in solo_formulador] == editables
-    for c in solo_formulador:
+    # ... y los datos para el informe de terreno (2026-12-30), que el Portal ingresa en el formulario y no en la tabla
+    lector = (RAIZ / "Sistema Intercambio" / "requerimientos.py").read_text(encoding="utf-8")
+    de_terreno = re.findall(r'"([a-zA-Z]+)": "', re.search(r"^DE_TERRENO = \{(.*?)\}", lector, re.M | re.S).group(1))
+    assert re.findall(r"(\w+): 'pq", re.search(r"const PQ_TERRENO = \{(.*?)\}", portal, re.S).group(1)) == de_terreno
+    assert columnas[0] == "numero" and columnas[1:] == [c for c in cambios if c not in solo_formulador + de_terreno] == editables
+    for c in solo_formulador + de_terreno:
         assert re.search(c + r": '[^']+'", portal), f"el Portal no le da nombre a {c} en la lista de cambios"
     estados = re.search(r"const PQ_ESTADOS = \[([^\]]*)\]", portal).group(1)
     canales = re.search(r"const PQ_CANALES = \[([^\]]*)\]", portal).group(1)

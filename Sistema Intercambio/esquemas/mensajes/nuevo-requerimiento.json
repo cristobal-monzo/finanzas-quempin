@@ -66,6 +66,30 @@
         "valorOfertado": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "rutCliente": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "direccionCliente": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "contactoCliente": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "tipoInforme": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "numeroDocumento": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "alcance": {
+          "type": "string",
+          "maxLength": 4000
         }
       },
       "required": [

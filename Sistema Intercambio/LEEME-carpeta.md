@@ -44,6 +44,7 @@ cambio hecho aquí se pierde en la siguiente vuelta.
 | `cc-revision.json` | el Centro de Costos (`revision_portal.py`, en cada vuelta del procesador) | los documentos con una celda roja (N° ilegible o IVA que no cuadra), para «Revisar documentos» del Portal; sus imágenes, en `cc-revision/` |
 | `rendiciones.json` | el procesador, al copiar los documentos de una rendición | el registro de rendiciones del Portal, con los datos de cada documento ya revisados (el Centro de Costos los usa al registrar) y cuándo salió su correo automático; su PDF queda en `rendiciones/<N°>.pdf` |
 | `panol.json` | el procesador, desde el Pañol del taller (Cloudflare) | las herramientas y materiales del taller: qué hay, qué está fuera, con quién y en qué proyecto, y los últimos movimientos (área «Pañol» del Portal); sus fotos, en `panol-fotos/` |
+| `terreno.json` | el procesador, desde la app Pauta de terreno (Cloudflare) | un informe por trabajo o por ciclo de contrato: su etapa, tareas, jornadas, N° Doc., entrega y factura (vista «Pauta de terreno» del Portal); sin montos, datos del cliente ni fotos |
 | `estado.json` | el procesador, cuando algo cambia (y al menos cada 15 minutos) | el pulso: si el procesador está corriendo |
 
 ## El procesador

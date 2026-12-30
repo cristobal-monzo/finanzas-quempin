@@ -1,0 +1,25 @@
+{
+  "esquema": "quempin.intercambio/1",
+  "id": "terreno00001",
+  "tipo": "editar-requerimiento",
+  "destino": "planilla-requerimientos",
+  "origen": {
+    "herramienta": "portal",
+    "usuario": "NB",
+    "enviado": "2026-10-29T18:00:00-03:00"
+  },
+  "requerimiento": {
+    "numero": 321,
+    "titulo": "Calefacción central CESFAM"
+  },
+  "cambios": {
+    "rutCliente": "99999999-9",
+    "contactoCliente": null,
+    "alcance": "Línea uno\nLínea dos"
+  },
+  "reemplaza": {
+    "rutCliente": null,
+    "contactoCliente": "Persona Inventada",
+    "alcance": null
+  }
+}

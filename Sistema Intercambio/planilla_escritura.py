@@ -55,6 +55,9 @@ fila se deshace y queda rechazada para que lo decida una persona.
    lo que el equipo escribe en el Excel llega al Portal y a las demás
    herramientas en esta misma vuelta, sin esperar al procesador (cada 5 minutos).
 
+Una vez agrega a la derecha de la tabla las columnas de los datos para el informe
+de terreno (``DE_TERRENO``, 2026-12-30; operación ``columnas``).
+
 Las columnas se ubican por su encabezado, nunca por su letra: el 2026-10-27
 alguien insertó «Cliente» entre Título y Ubicación, y con las letras fijas de
 entonces una fila nueva habría escrito la ubicación en «Cliente».
@@ -115,7 +118,8 @@ ESTADO = AQUI / "planilla_escritura_estado.json"   # firma de la planilla ya rev
 
 # Lo que se escribe en una fila (clave de requerimientos.COLUMNAS): las fechas aparte, como fecha de Excel.
 ESCRIBIBLES = ("estado", "canal", "captador", "evaluador", "titulo", "cliente", "ubicacion", "referencia", "presupuesto",
-               "valorOfertado", "valorAdjudicado", "apertura", "cierre")
+               "valorOfertado", "valorAdjudicado", "apertura", "cierre",
+               "rutCliente", "direccionCliente", "contactoCliente", "tipoInforme", "numeroDocumento", "alcance")
 FECHAS = ("apertura", "cierre")
 # Las columnas de la Planilla que el Portal muestra y deja cambiar (2026-10-29): las que el equipo llena de
 # verdad. Las demás tenían 45 % o más de casillas vacías o ilegibles y siguen solo en el Excel. Eval. y Cliente
@@ -124,6 +128,9 @@ FECHAS = ("apertura", "cierre")
 EDITABLES = ("estado", "canal", "captador", "evaluador", "titulo", "cliente", "ubicacion", "referencia", "apertura", "cierre")
 # Las que el Portal no muestra y sí exporta el Formulador («Exportar a la Planilla», 2026-11-02): el mismo mensaje.
 SOLO_FORMULADOR = ("presupuesto", "valorOfertado", "valorAdjudicado")
+# Los datos para el informe de la app «Pauta de terreno» (decisión del usuario, 2026-12-30): el Portal los ingresa en el
+# formulario, no como columnas de su tabla. Sus columnas del Excel las agrega la operación «columnas», una sola vez.
+DE_TERRENO = tuple(requerimientos.DE_TERRENO)
 # Un cambio que llega antes que la fila que lo crea (OneDrive sincroniza los archivos en cualquier orden)
 # espera esto antes de rechazarse.
 ESPERA_FILA = timedelta(hours=24)
@@ -135,6 +142,7 @@ FIJAR_N = False
 # tocan. La fórmula FILA()-1 de la Planilla ya no da ese N°: el escritor lo pone como valor (op «nueva», «fijaNumero»).
 ANIO_CORRELATIVO = 2027
 INTENTOS_LISTA = 3
+CLAVES_COLUMNAS = ("columnasTerreno", "intentosColumnas")   # en el estado: ¿ya están las columnas de DE_TERRENO?
 # La hoja entera protegida con contraseña (decisión del usuario, 2026-11-11: los requerimientos se ingresan solo por el
 # Portal y el Excel queda de respaldo). Solo este módulo la desprotege para escribir y la vuelve a proteger. La
 # contraseña se genera una vez y queda cifrada con DPAPI (la clave de Windows de este usuario), como el ticket de
@@ -447,6 +455,11 @@ def _publicar(raiz: Path, planilla: Path, avisos: list, eliminados: list | None 
         return False
 
 
+def _sin_columna(valores: dict, columnas: dict) -> str:
+    """Los datos de terreno que trae un pedido y no tienen columna en el Excel, por su nombre («» si están todas)."""
+    return ", ".join(f"«{requerimientos.DE_TERRENO[c]}»" for c in DE_TERRENO if c in valores and c not in columnas)
+
+
 def vuelta(raiz: Path | None = None, planilla: Path | None = None, simular: bool = False) -> dict:
     raiz = raiz or ubicacion.ubicar_intercambio(AQUI)
     planilla = planilla or ubicacion.ubicar_planilla(AQUI)
@@ -462,16 +475,33 @@ def vuelta(raiz: Path | None = None, planilla: Path | None = None, simular: bool
     escritas = dict(previo.get("escritas") or {})
     firma = _firma(planilla)
     # La lista de la columna Estado del Excel: una vez, y a la tercera se deja de intentar (queda en el log)
-    lista = {k: previo[k] for k in ("listaEstados", "intentosEstados", "hojaProtegida", "intentosProteger") if k in previo}
+    lista = {k: previo[k] for k in ("listaEstados", "intentosEstados", "hojaProtegida", "intentosProteger", *CLAVES_COLUMNAS) if k in previo}
     falta_lista = previo.get("listaEstados") != list(requerimientos.ESTADOS) and int(previo.get("intentosEstados") or 0) < INTENTOS_LISTA
     # La hoja entera protegida con contraseña: una vez (después, cada escritura la deja así)
     falta_proteger = PROTEGER_HOJA and not previo.get("hojaProtegida") and int(previo.get("intentosProteger") or 0) < INTENTOS_LISTA
-    if not nuevos_m and not editar_m and not eliminar_m and not por_publicar and not falta_lista and not falta_proteger and previo.get("firma") == firma:
+    # Las columnas de los datos para el informe de terreno (2026-12-30): una vez, a la derecha de la tabla
+    falta_columnas = not previo.get("columnasTerreno") and int(previo.get("intentosColumnas") or 0) < INTENTOS_LISTA
+    if not nuevos_m and not editar_m and not eliminar_m and not por_publicar and not falta_lista and not falta_proteger and not falta_columnas and previo.get("firma") == firma:
         return {"activo": True, "detalle": "sin cambios"}
     modificada = datetime.fromtimestamp(planilla.stat().st_mtime).astimezone()
     cambio_excel = previo.get("firma") != firma
 
     columnas = leer_columnas(planilla)
+    if falta_columnas:
+        # En su propia pasada, antes que nada: lo demás de esta vuelta ya se escribe con las letras nuevas
+        if not simular and any(c not in columnas for c in DE_TERRENO):
+            r = escribir(planilla, [{"op": "columnas", "nombres": list(requerimientos.DE_TERRENO.values())}], columnas)
+            if r.get("estado") == "ok":
+                if not all(x.get("ok") for x in r.get("resultados") or [{}]):
+                    lista["intentosColumnas"] = int(previo.get("intentosColumnas") or 0) + 1
+                firma, cambio_excel = _firma(planilla), True
+                columnas = leer_columnas(planilla)
+        if all(c in columnas for c in DE_TERRENO):
+            lista["columnasTerreno"] = True
+            lista.pop("intentosColumnas", None)
+            falta_columnas = False
+        else:
+            falta_columnas = simular or lista.get("intentosColumnas", 0) < INTENTOS_LISTA
     filas = leer_filas(planilla)
     publicados = ((intercambio.leer_publicacion(raiz, requerimientos.PUBLICACION) or {}).get("datos") or {}).get("requerimientos") or []
     ops, avisos = plan_fijar(filas, publicados) if FIJAR_N else ([], [])
@@ -530,7 +560,10 @@ def vuelta(raiz: Path | None = None, planilla: Path | None = None, simular: bool
             archivar.append((m, "rechazado", errores, {}))
             continue
         numero = pedido = int(m["requerimiento"]["numero"])
-        detalle = []
+        sin_columna = _sin_columna(m["requerimiento"], columnas)
+        if sin_columna and falta_columnas:
+            continue          # sus columnas del Excel se agregan en la vuelta siguiente: espera en el buzón
+        detalle = [f"No se escribió {sin_columna}: el Excel no tiene esa columna."] if sin_columna else []
         por_anio = m.get("numeroLibre") and bloque_del_anio(ahora.year) is not None
         if por_anio and not es_del_bloque(numero, ahora.year):
             # Del Portal con un N° que no es de este año (un navegador con el Portal de antes, o pedido el 31-12):
@@ -578,6 +611,11 @@ def vuelta(raiz: Path | None = None, planilla: Path | None = None, simular: bool
             continue
         numero = int(m["requerimiento"]["numero"])
         visto = norma(m["requerimiento"].get("titulo"))
+        sin_columna = _sin_columna(m["cambios"], columnas)
+        if sin_columna:
+            if not falta_columnas:
+                archivar.append((m, "rechazado", [f"El Excel no tiene la columna de {sin_columna}: no se cambió nada."], {"requerimiento": numero}))
+            continue          # si faltan agregarse, espera en el buzón
         if numero in eliminar_ops and (numero, visto) not in nuevas:
             archivar.append((m, "rechazado", [f"El N° {numero} se eliminó: el cambio ya no corresponde."], {"requerimiento": numero}))
             continue
@@ -649,11 +687,12 @@ def vuelta(raiz: Path | None = None, planilla: Path | None = None, simular: bool
         return {"activo": True, "detalle": f"planilla {resultado.get('estado')}: {resultado.get('detalle')}", "avisos": avisos}
     por_i = {r["i"]: r for r in resultado.get("resultados") or []}
     fijados = sum(1 for i, o in enumerate(ops) if o["op"] == "fijar" and (por_i.get(i) or {}).get("ok"))
+    de_columnas = {k: lista[k] for k in CLAVES_COLUMNAS if k in lista}
     if op_lista is not None:
         if (por_i.get(ops.index(op_lista)) or {}).get("ok"):
-            lista = {"listaEstados": op_lista["lista"]}
+            lista = dict(de_columnas, listaEstados=op_lista["lista"])
         else:
-            lista = {"intentosEstados": int(previo.get("intentosEstados") or 0) + 1}
+            lista = dict(de_columnas, intentosEstados=int(previo.get("intentosEstados") or 0) + 1)
     lista.update({k: previo[k] for k in ("hojaProtegida", "intentosProteger") if k in previo})
     if op_proteger is not None:
         if (por_i.get(ops.index(op_proteger)) or {}).get("ok"):

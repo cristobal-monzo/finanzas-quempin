@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "editar-requerimiento (Portal o Formulador → Planilla de Ingreso)",
-  "description": "Las casillas de un requerimiento que alguien cambió en la vista «Planilla de Ingreso» del Portal QUEMPIN (2026-10-29): solo las columnas que el Portal muestra, las que el equipo llena de verdad. planilla_escritura.py las escribe con Excel en la fila de ese N°, cada 10 minutos. 'reemplaza' lleva lo que esa persona veía en cada casilla: si el Excel ya tiene otra cosa, alguien la cambió también ahí y manda el cambio más reciente. null deja la casilla vacía. 'requerimiento.titulo' es el título que se veía (para confirmar la fila). Presupuesto, valor ofertado y valor adjudicado (con IVA) no son columnas del Portal: los exporta el Formulador con «Exportar a la Planilla» (2026-11-02), después de que una persona revisa qué cambia; ahí 'fuente' dice de qué proyecto vienen.",
+  "description": "Las casillas de un requerimiento que alguien cambió en la vista «Planilla de Ingreso» del Portal QUEMPIN (2026-10-29): solo las columnas que el Portal muestra, las que el equipo llena de verdad. planilla_escritura.py las escribe con Excel en la fila de ese N°, cada 10 minutos. 'reemplaza' lleva lo que esa persona veía en cada casilla: si el Excel ya tiene otra cosa, alguien la cambió también ahí y manda el cambio más reciente. null deja la casilla vacía. 'requerimiento.titulo' es el título que se veía (para confirmar la fila). Presupuesto, valor ofertado y valor adjudicado (con IVA) no son columnas del Portal: los exporta el Formulador con «Exportar a la Planilla» (2026-11-02), después de que una persona revisa qué cambia; ahí 'fuente' dice de qué proyecto vienen. Desde el 2026-12-30, también los datos para el informe de terreno (rutCliente, direccionCliente, contactoCliente, tipoInforme, numeroDocumento, alcance).",
   "destino": "planilla-requerimientos",
   "type": "object",
   "properties": {
@@ -111,6 +111,48 @@
         "valorAdjudicado": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "rutCliente": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 20
+        },
+        "direccionCliente": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "contactoCliente": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 300
+        },
+        "tipoInforme": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 120
+        },
+        "numeroDocumento": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 60
+        },
+        "alcance": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
         }
       },
       "additionalProperties": false
@@ -195,6 +237,42 @@
         "valorAdjudicado": {
           "type": [
             "number",
+            "string",
+            "null"
+          ]
+        },
+        "rutCliente": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "direccionCliente": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "contactoCliente": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tipoInforme": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "numeroDocumento": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "alcance": {
+          "type": [
             "string",
             "null"
           ]

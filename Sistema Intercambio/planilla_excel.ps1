@@ -21,6 +21,9 @@
 #   { op: "estados", lista: ["Evaluación", ...], letra: "B", encabezados: { "B": "Estado" } }
 #       la lista desplegable de la columna Estado, el color de «Cerrado» y su línea en el Glosario (2026-11-09).
 #       Una sola vez: ya hecha, deja todo igual.
+#   { op: "columnas", nombres: ["RUT cliente", ...] }
+#       agrega a la derecha de la tabla las columnas que falten (2026-12-30). Va sola en su pasada: no mueve ninguna
+#       columna, y no escribe nada si a la derecha de la tabla ya hay algo.
 # Las letras las calcula planilla_escritura.py por el encabezado; «encabezados» dice cuál esperaba en cada
 # letra, y si alguien movió una columna entretanto la operación no se escribe (se reintenta).
 # Salida: { estado: "ok"|"ocupada"|"error", detalle, resultados: [{ i, ok, fila, detalle }] }.
@@ -329,6 +332,27 @@ try {
                     }
                 } catch {}
                 [void]$resultados.Add(@{ i = $i; ok = $true; fila = 0; detalle = 'lista de Estado al día' })
+            }
+            elseif ($o.op -eq 'columnas') {
+                $hay = @($tabla.ListColumns | ForEach-Object { Texto $_.Name })
+                $faltan = @($o.nombres | Where-Object { $hay -notcontains (Texto $_) })
+                $derecha = [int]$tabla.Range.Column + [int]$tabla.ListColumns.Count
+                for ($c = $derecha; $c -lt $derecha + $faltan.Count; $c++) {
+                    if ([double]$xl.WorksheetFunction.CountA($hoja.Columns.Item($c)) -gt 0) { throw "la columna $c, a la derecha de la tabla, no está vacía" }
+                }
+                foreach ($nombre_c in $faltan) {
+                    $nueva_c = $tabla.ListColumns.Add()
+                    $nueva_c.Name = [string]$nombre_c
+                    # La columna nueva copia la de su izquierda (un contador con fórmula y formato de número): va limpia
+                    $cuerpo = $nueva_c.DataBodyRange
+                    [void]$cuerpo.ClearContents()
+                    [void]$cuerpo.Validation.Delete()
+                    $cuerpo.NumberFormat = 'General'
+                    $cuerpo.HorizontalAlignment = -4131      # a la izquierda
+                    $cuerpo.WrapText = $false                # un alcance de varias líneas no agranda la fila
+                    $nueva_c.Range.ColumnWidth = 24
+                }
+                [void]$resultados.Add(@{ i = $i; ok = $true; fila = 0; detalle = "$($faltan.Count) columna(s) agregada(s)" })
             }
             elseif ($o.op -eq 'proteger') {
                 # La protección completa se pone al final, igual que en toda vuelta; esto solo la pide la primera vez

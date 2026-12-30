@@ -92,7 +92,7 @@ Oportunidades.
   `js/`. El año de cada cosa: CC, la fecha del documento; Cotizador, la de la compra; Flujo de Caja, la del movimiento (el
   saldo arrastra los meses que no se ven); AF, el del proyecto (`anio_proyecto` del build: N°, apertura, cierre, inicio,
   primer documento), con sus costos completos; Formulador, el N° o el ingreso; Carta Gantt, los años de su programa. Los
-  totales del AF por años los calcula Python (`por_anio`), no el JS. No se filtran Oportunidades, el Pañol, la
+  totales del AF por años los calcula Python (`por_anio`), no el JS. No se filtran Oportunidades, el Pañol, la Pauta de terreno, la
   Planificación, las Rendiciones ni las calculadoras: muestran lo vigente. `tests/test_filtro_anio.py`.
 - **Menús desplegables**: bloque CSS idéntico en todos, tras `.viz-modnav-pais option`
   (flecha propia y, con `@supports (appearance: base-select)`, lista con la paleta; Chrome
