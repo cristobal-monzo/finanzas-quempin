@@ -78,6 +78,11 @@ from datetime import datetime
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
+sys.path.append(str(RAIZ / "Relevo entre PC"))
+import relevo  # noqa: E402  (dos PC, nunca a la vez; sin configurar no hace nada)
+
+ESPERA_TURNO_SEG = 20 * 60
+CODIGO_SIN_TURNO = 4   # el otro PC está actualizando: no se escribió nada
 
 DRIVER_CENTRO_COSTOS = (
     RAIZ / "Centro de Costos" / ".claude" / "skills"
@@ -667,11 +672,16 @@ def cmd_run(publicar=True, con_pendientes=False):
 
     # 6. Oportunidades en Mercado Público: consulta la API y arma su tablero con
     #    la Planilla recién publicada por el procesador. Nunca frena.
-    ok_op, _ = _ejecutar(
-        "Oportunidades en Mercado Público -- tablero (consulta la API)",
-        BUILD_OPORTUNIDADES, [], obligatorio=False,
-    )
-    resultados.append(("Tablero de Oportunidades", ok_op))
+    #    El PC de apoyo no tiene el ticket (es personal): lo suyo saldria de la cache, mas vieja que lo publicado.
+    if relevo.es_apoyo():
+        ok_op = False
+        print("\n  Oportunidades: lo actualiza el PC principal (tiene el ticket de Mercado Público).")
+    else:
+        ok_op, _ = _ejecutar(
+            "Oportunidades en Mercado Público -- tablero (consulta la API)",
+            BUILD_OPORTUNIDADES, [], obligatorio=False,
+        )
+        resultados.append(("Tablero de Oportunidades", ok_op))
 
     regenerados = _informe_tableros(momento_inicio)
     if publicar:
@@ -722,6 +732,9 @@ def _alertas_oportunidades():
     """Correo si hay oportunidades nuevas con nota 85 o más (las reglas y el
     tope semanal están en alertas_oportunidades.py). Un fallo no frena nada:
     lo no enviado se reintenta en la próxima vuelta."""
+    if relevo.es_apoyo():
+        print("  Los correos de alertas los manda el PC principal.")
+        return True
     ok, _ = _ejecutar(
         "Oportunidades -- alertas por correo (nota 85 o más, con las bases revisadas)",
         ALERTAS_OPORTUNIDADES, ["enviar"], obligatorio=False,
@@ -762,9 +775,11 @@ def main():
     if sys.argv[1] == "status":
         return cmd_status()
     if sys.argv[1] == "oportunidades":
-        return cmd_oportunidades(publicar="--sin-publicar" not in sys.argv[2:])
-    return cmd_run(publicar="--sin-publicar" not in sys.argv[2:],
-                   con_pendientes="--con-pendientes" in sys.argv[2:])
+        return relevo.con_turno("oportunidades", lambda: cmd_oportunidades(publicar="--sin-publicar" not in sys.argv[2:]),
+                                ESPERA_TURNO_SEG, CODIGO_SIN_TURNO)
+    return relevo.con_turno("finanzas", lambda: cmd_run(publicar="--sin-publicar" not in sys.argv[2:],
+                                                        con_pendientes="--con-pendientes" in sys.argv[2:]),
+                            ESPERA_TURNO_SEG, CODIGO_SIN_TURNO)
 
 
 if __name__ == "__main__":

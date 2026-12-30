@@ -113,6 +113,10 @@ import requerimientos  # noqa: E402
 import respaldo  # noqa: E402
 import ubicacion  # noqa: E402
 
+if str(AQUI.parent / "Relevo entre PC") not in sys.path:
+    sys.path.append(str(AQUI.parent / "Relevo entre PC"))
+import relevo  # noqa: E402  (dos PC, nunca a la vez; sin configurar no hace nada)
+
 def carpeta_local() -> Path:
     """%LOCALAPPDATA%\\QUEMPIN: de este equipo y fuera de OneDrive (ahí está también el ticket de Mercado Público)."""
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "QUEMPIN"
@@ -141,6 +145,10 @@ PEDIDO_SEPARACION_SEG = 60
 # Mercado Público van cada 3 horas: eran 50-170 s de cada vuelta, y el ticket es personal. La UF y el respaldo ya
 # corren una vez al día por su fecha (paso_uf, paso_respaldo).
 TURNO_SEG = {"mercado-publico": 3 * 3600, "oportunidades": 3 * 3600}
+# Lo que el PC de apoyo no hace (2026-12-30): mandar correos, mover o crear carpetas del equipo, y lo que necesita claves
+# o programas que solo tiene el principal. Lo hace el principal en su próxima vuelta.
+PASOS_SOLO_PRINCIPAL = ("sistema-quempin", "mercado-publico", "oportunidades", "carpetas-oferta", "entregados", "carpetas-proyecto",
+                        "correo-rendiciones", "panol", "terreno", "respaldo")
 PASOS_CON_API = ("mercado-publico", "oportunidades")   # esperan si el tablero de Oportunidades está consultando
 REINTENTO_SEG = 30 * 60      # lo que falló (un paso con turno, la UF, el respaldo) se reintenta antes
 CLAVE_TURNOS = "_turnos"     # en procesador_estado.json: {paso: {cuando, ok}} de la última vez que le tocó
@@ -771,7 +779,9 @@ def publicar_estado(raiz: Path, pasos: dict, duracion: float, avisos: list, siem
     if codigo:
         datos["codigo"] = codigo
         avisos.extend(avisos_de_codigo(codigo))
-    tarea = tarea_de_pedidos_instalada()
+    # En el PC de apoyo no están las tareas: vale lo que dijo el principal
+    tarea = ((((intercambio.leer_publicacion(raiz, PUBLICACION_ESTADO) or {}).get("datos") or {}).get("pedidos") or {}).get("tarea")
+             if relevo.es_apoyo() else tarea_de_pedidos_instalada())
     if tarea is not None:
         datos["pedidos"] = {"tarea": tarea}
     sobre = {"esquema": intercambio.ESQUEMA, "herramienta": "procesador", "generado": intercambio.ahora_iso(), "datos": datos}
@@ -899,7 +909,11 @@ def procesar(raiz: Path | None = None, forzar: bool = False, pasos=PASOS,
                       .get("procesador") or {}).get("pasos") or {}
         resultado, avisos, con_turno = {}, [], []
         pedidos = _pedidos(raiz)   # antes de los pasos: lo que se pida mientras corre puede no alcanzar a verse en esta vuelta
+        apoyo = relevo.es_apoyo()
         for nombre, paso in pasos:
+            if apoyo and nombre in PASOS_SOLO_PRINCIPAL:      # estado.json repite lo último que dijo el principal
+                resultado[nombre] = _sin_correr(anteriores.get(nombre), (anteriores.get(nombre) or {}).get("ultimaVez"))
+                continue
             # El tablero de Oportunidades está consultando la API: la consulta simultánea la rechaza. Sin anotar el
             # intento, así corre en la vuelta siguiente.
             if not _le_toca(nombre, firmas, ahora) or (nombre in PASOS_CON_API and _api_en_uso()):
@@ -978,6 +992,10 @@ def main(argv=None) -> int:
         if raiz is None or not intercambio.es_carpeta_de_intercambio(raiz) or not hay_pedido(raiz):
             return 0
     forzar = "--forzar" in argv
+    return relevo.con_turno("procesador", lambda: _vuelta(forzar), ESPERA_FORZADA_SEG if forzar else 0)
+
+
+def _vuelta(forzar: bool) -> int:
     try:
         # --forzar (el run de Actualizar_Finanzas) espera a la vuelta de cada 5 minutos que esté en curso
         resultado = procesar(forzar=forzar, esperar_seg=ESPERA_FORZADA_SEG if forzar else 0)
