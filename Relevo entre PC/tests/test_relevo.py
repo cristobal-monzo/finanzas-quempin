@@ -135,7 +135,21 @@ def test_sin_cambios_no_hay_paquete_nuevo(pcs):
     a, *_ = pcs
     a.trabajar()
     a.trabajar()
-    assert len(list((a.raiz / relevo.CARPETA_PAQUETES).glob("*.zip"))) == 1
+    assert len(list((a.raiz / relevo.CARPETA_PAQUETES).glob("*.cifrado"))) == 1
+
+
+def test_en_la_carpeta_compartida_no_se_lee_nada(pcs, capsys):
+    a, *_ = pcs
+    a.poner(FLUJO, "saldo de la caja" * 50)
+    a.trabajar()
+    (paquete,) = [p for p in a.sitio.rglob("*") if p.is_file()]
+    crudo = paquete.read_bytes()
+    assert b"PK" != crudo[:2] and b"saldo" not in crudo and b"Flujo" not in crudo
+    with pytest.raises(RuntimeError, match="no abre"):
+        relevo.descifrar(crudo, "d" * 64)
+    with a:
+        assert relevo.cmd_extraer(a.raiz) == 0
+    assert (a.local / "QUEMPIN" / "relevo-extraido" / FLUJO).read_text().startswith("saldo")
 
 
 def test_mientras_uno_trabaja_el_otro_espera(pcs):

@@ -1,7 +1,8 @@
 // El turno entre los PC que actualizan el Portal: nunca dos a la vez. Cada PC tiene su propia clave (cabecera
 // x-clave-turno) y de ella sale qué equipo es; borrar CLAVE_APOYO deja fuera al PC de apoyo.
+// CLAVE_PAQUETE cifra los paquetes: todo el equipo entra a la carpeta donde viajan, y llevan el Flujo de Caja.
 //
-//   POST /tomar    {motivo}            200 {id, vence, paquete, ultimo} | 409 {ocupado: {equipo, motivo, desde, vence}}
+//   POST /tomar    {motivo}            200 {id, vence, clavePaquete, paquete, ultimo} | 409 {ocupado: {equipo, motivo, desde, vence}}
 //   POST /renovar  {id}                200 {vence} | 410 si ya venció
 //   POST /paquete  {id, base, sha, nombre}   200 {n} | 409 si otro publicó encima | 410 si el turno venció
 //   POST /soltar   {id, mojones?}      200
@@ -54,6 +55,8 @@ export default {
       if (!c || typeof c !== 'object') return json({ error: 'pedido inválido' }, 400);
 
       if (ruta === '/tomar') {
+        const clavePaquete = String(env.CLAVE_PAQUETE || '');
+        if (!/^[0-9a-f]{64}$/.test(clavePaquete)) return json({ error: 'falta CLAVE_PAQUETE en el Worker' }, 500);
         const id = crypto.randomUUID();
         const vence = ahora + VENCE_MS;
         // Una sola sentencia: mirar y tomar no se pueden separar
@@ -68,7 +71,7 @@ export default {
           const o = await db.prepare('SELECT equipo, motivo, desde, vence FROM usos WHERE equipo <> ?1 ORDER BY vence DESC').bind(equipo).first();
           return json({ ocupado: o || { equipo: 'otro' } }, 409);
         }
-        return json({ id, vence, equipo, paquete: await paqueteActual(db), ultimo: await ultimo(db) });
+        return json({ id, vence, equipo, clavePaquete, paquete: await paqueteActual(db), ultimo: await ultimo(db) });
       }
 
       const id = String(c.id || '');
@@ -88,7 +91,7 @@ export default {
         return json({ vence: ahora + VENCE_MS });
       }
       const base = c.base;
-      if (!Number.isInteger(base) || base < 0 || !/^[0-9a-f]{64}$/.test(c.sha || '') || !/^paquete-[0-9a-f-]{1,60}\.zip$/.test(c.nombre || '')) {
+      if (!Number.isInteger(base) || base < 0 || !/^[0-9a-f]{64}$/.test(c.sha || '') || !/^paquete-[0-9a-f-]{1,60}\.cifrado$/.test(c.nombre || '')) {
         return json({ error: 'pedido inválido' }, 400);
       }
       await db.prepare('INSERT INTO paquete (id, n, sha, nombre, equipo, creado) SELECT 1, ?1 + 1, ?2, ?3, ?4, ?5 ' +

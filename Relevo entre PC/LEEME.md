@@ -41,8 +41,10 @@ Hazlo con el PC principal encendido. Cada paso se puede deshacer.
    npx wrangler deploy
    npx wrangler secret put CLAVE_PRINCIPAL
    npx wrangler secret put CLAVE_APOYO
+   npx wrangler secret put CLAVE_PAQUETE
    ```
-   Cada clave: distinta y de 32 caracteres o más. Para crear una: `py -3.14 -c "import secrets; print(secrets.token_urlsafe(48))"`.
+   CLAVE_PAQUETE cifra los paquetes, porque todo el equipo entra a esa carpeta; ningún PC la guarda:
+   `py -3.14 -c "import secrets; print(secrets.token_hex(32))"`. Las otras dos, distintas entre sí: `py -3.14 -c "import secrets; print(secrets.token_urlsafe(48))"`.
 2. **El principal**: `py -3.14 relevo.py configurar principal`. En unos 5 minutos, `py -3.14 relevo.py estado` debe
    mostrar el paquete 1.
 3. **El PC de apoyo**: `GUIA-PC-APOYO.md`.
@@ -62,4 +64,5 @@ trabajaba). Queda en `logs/relevo_AAAA-MM.log` y ese PC deja de actualizar hasta
 - `py -3.14 relevo.py resolver mio`: queda lo de este PC.
 - `py -3.14 relevo.py resolver paquete`: queda lo del otro. Lo de este PC va al respaldo.
 
-Antes de decidir, compara los dos libros: el del otro PC está dentro del último `.zip` de `CARPETA_PAQUETES`.
+Antes de decidir, compara los dos libros: `py -3.14 relevo.py extraer` deja los del otro PC en
+`%LOCALAPPDATA%\QUEMPIN\relevo-extraido`. Borra esa carpeta al terminar.

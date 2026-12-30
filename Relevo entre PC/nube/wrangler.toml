@@ -12,4 +12,4 @@ binding = "DB"
 database_name = "quempin-turno"
 database_id = "PENDIENTE"
 
-# CLAVE_PRINCIPAL y CLAVE_APOYO no van aquí: npx wrangler secret put <NOMBRE>
+# CLAVE_PRINCIPAL, CLAVE_APOYO y CLAVE_PAQUETE no van aquí: npx wrangler secret put <NOMBRE>

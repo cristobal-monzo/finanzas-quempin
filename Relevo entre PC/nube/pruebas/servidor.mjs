@@ -3,7 +3,7 @@ import http from 'node:http';
 import turno from '../src/turno.js';
 import { d1DeMentira } from './d1.mjs';
 
-const env = { DB: d1DeMentira(), CLAVE_PRINCIPAL: 'p'.repeat(40), CLAVE_APOYO: 'a'.repeat(40) };
+const env = { DB: d1DeMentira(), CLAVE_PRINCIPAL: 'p'.repeat(40), CLAVE_APOYO: 'a'.repeat(40), CLAVE_PAQUETE: 'c'.repeat(64) };
 const servidor = http.createServer(async (req, res) => {
   const partes = [];
   for await (const p of req) partes.push(p);

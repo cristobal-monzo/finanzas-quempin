@@ -6,9 +6,9 @@ El PC principal corre las tareas programadas; el de apoyo actualiza todo a mano 
 
 1. **El turno** (Worker quempin-turno, nube/): antes de escribir, cada PC lo toma; mientras lo tiene uno, el otro
    espera o se salta la vuelta. Vence solo a los 15 minutos si el PC se apaga.
-2. **El paquete**: los libros y registros que viven solo en el disco del principal (CONJUNTOS) viajan en un .zip por
-   la carpeta de SharePoint de las facturas. El turno guarda su huella: quien toma el turno espera a que OneDrive
-   baje justo ese .zip, y nunca trabaja sobre datos viejos. Lo que cambió en los dos lados es un conflicto: se
+2. **El paquete**: los libros y registros que viven solo en el disco del principal (CONJUNTOS) viajan en un .zip
+   cifrado por la carpeta de SharePoint de las facturas, donde entra todo el equipo; la clave la da el turno. El turno guarda su huella: quien toma el turno espera a que OneDrive
+   baje justo ese archivo, y nunca trabaja sobre datos viejos. Lo que cambió en los dos lados es un conflicto: se
    detiene y no pisa nada.
 
 **Sin %LOCALAPPDATA%\\QUEMPIN\\equipo.json no hace nada**: todo corre como antes del relevo.
@@ -17,12 +17,14 @@ El PC principal corre las tareas programadas; el de apoyo actualiza todo a mano 
   py -3.14 relevo.py configurar principal|apoyo  pide la clave del turno y activa el relevo en este PC
   py -3.14 relevo.py desactivar                  vuelve a trabajar solo (sin el turno)
   py -3.14 relevo.py resolver mio|paquete        tras un conflicto: qué versión queda (la otra se respalda)
+  py -3.14 relevo.py extraer                     deja el último paquete abierto en este PC, para comparar
 """
 from __future__ import annotations
 
 import contextlib
 import getpass
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -186,8 +188,23 @@ def _base() -> dict:
     return _leer(_ruta_base(), {"n": 0, "huellas": {}})
 
 
-def armar(raiz: Path) -> tuple[Path, str, dict]:
-    """Escribe el .zip en la carpeta compartida. Devuelve (ruta, sha, huellas)."""
+def cifrar(datos: bytes, clave: str) -> bytes:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    nonce = os.urandom(12)
+    return nonce + AESGCM(bytes.fromhex(clave)).encrypt(nonce, datos, None)
+
+
+def descifrar(datos: bytes, clave: str) -> bytes:
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    try:
+        return AESGCM(bytes.fromhex(clave)).decrypt(datos[:12], datos[12:], None)
+    except InvalidTag:
+        raise RuntimeError("el paquete no abre con la clave del turno (¿se cambió CLAVE_PAQUETE?)") from None
+
+
+def armar(raiz: Path, clave: str) -> tuple[Path, str, dict]:
+    """Escribe el paquete cifrado en la carpeta compartida. Devuelve (ruta, sha, huellas)."""
     destino = raiz / CARPETA_PAQUETES
     if not destino.parent.is_dir():
         raise RuntimeError(f"no está la carpeta compartida: {destino.parent}")
@@ -196,7 +213,8 @@ def armar(raiz: Path) -> tuple[Path, str, dict]:
     trabajo.parent.mkdir(parents=True, exist_ok=True)
     hechas, tiempos = {}, {}
     criticas = [r for rutas in CONJUNTOS.values() for r in rutas]
-    with zipfile.ZipFile(trabajo, "w", zipfile.ZIP_DEFLATED) as z:
+    memoria = io.BytesIO()                        # sin cifrar no toca el disco
+    with zipfile.ZipFile(memoria, "w", zipfile.ZIP_DEFLATED) as z:
         for r in (*criticas, *DERIVADOS, *SOLO_AL_APOYO):
             try:
                 datos = (raiz / r).read_bytes()
@@ -207,8 +225,9 @@ def armar(raiz: Path) -> tuple[Path, str, dict]:
             if r in criticas:
                 hechas[r] = hashlib.sha256(datos).hexdigest()
         z.writestr("paquete.json", json.dumps({"huellas": hechas, "tiempos": tiempos}, ensure_ascii=False))
+    trabajo.write_bytes(cifrar(memoria.getvalue(), clave))
     sha = _sha(trabajo)
-    final = destino / f"paquete-{datetime.now():%Y%m%d-%H%M%S}-{sha[:8]}.zip"
+    final = destino / f"paquete-{datetime.now():%Y%m%d-%H%M%S}-{sha[:8]}.cifrado"
     shutil.move(str(trabajo), str(final))
     return final, sha, hechas
 
@@ -219,21 +238,21 @@ def _podar(carpeta: Path, patron: str, cuantos: int) -> None:
             shutil.rmtree(viejo) if viejo.is_dir() else viejo.unlink()
 
 
-def publicar_si_cambio(c: dict, turno_id: str, raiz: Path) -> int | None:
+def publicar_si_cambio(c: dict, t: dict, raiz: Path) -> int | None:
     """Un paquete nuevo si algún libro o registro cambió desde el último. Devuelve su número, o None."""
     base = _base()
     if huellas(raiz) == base["huellas"]:
         return None
     if len(pedir(c, "/estado")["usos"]) > 1:      # otra tarea de este PC sigue escribiendo: lo publica la última
         return None
-    ruta, sha, hechas = armar(raiz)
+    ruta, sha, hechas = armar(raiz, t["clavePaquete"])
     try:
-        n = pedir(c, "/paquete", {"id": turno_id, "base": base["n"], "sha": sha, "nombre": ruta.name})["n"]
+        n = pedir(c, "/paquete", {"id": t["id"], "base": base["n"], "sha": sha, "nombre": ruta.name})["n"]
     except Exception:
         ruta.unlink(missing_ok=True)
         raise
     _escribir(_ruta_base(), {"n": n, "huellas": hechas})
-    _podar(ruta.parent, "paquete-*.zip", PAQUETES_A_GUARDAR)
+    _podar(ruta.parent, "paquete-*.cifrado", PAQUETES_A_GUARDAR)
     return n
 
 
@@ -248,21 +267,21 @@ def _respaldar(raiz: Path, rutas) -> Path:
     return destino
 
 
-def _abrir_paquete(raiz: Path, paquete: dict) -> Path:
+def _abrir_paquete(raiz: Path, paquete: dict, clave: str) -> zipfile.ZipFile:
     ruta = raiz / CARPETA_PAQUETES / paquete["nombre"]
     try:
         if _sha(ruta) == paquete["sha"]:
-            return ruta
+            return zipfile.ZipFile(io.BytesIO(descifrar(ruta.read_bytes(), clave)))
     except OSError:
         pass
     raise Espera(f"OneDrive todavía no baja el paquete {paquete['n']} ({paquete['nombre']})")
 
 
-def aplicar(raiz: Path, paquete: dict, rol: str, forzar: bool = False) -> list[str]:
+def aplicar(raiz: Path, paquete: dict, rol: str, clave: str, forzar: bool = False) -> list[str]:
     """Deja en este PC lo que cambió el otro. Todo o nada: si un libro está abierto o algo falla, queda como estaba."""
-    ruta = _abrir_paquete(raiz, paquete)
+    abierto = _abrir_paquete(raiz, paquete, clave)
     base, locales = _base()["huellas"], huellas(raiz)
-    with zipfile.ZipFile(ruta) as z:
+    with abierto as z:
         ficha = json.loads(z.read("paquete.json").decode("utf-8"))
         nuevas, dentro = ficha["huellas"], set(z.namelist())
         poner, en_conflicto, propios = [], [], False
@@ -386,7 +405,7 @@ def _tomar(c: dict, motivo: str, raiz: Path) -> dict:
         if c["rol"] == "apoyo" and not paquete:
             raise Espera("el PC principal todavía no publica su primer paquete")
         if paquete and paquete["n"] != _base()["n"]:
-            hechos = aplicar(raiz, paquete, c["rol"])
+            hechos = aplicar(raiz, paquete, c["rol"], t["clavePaquete"])
             print(f"[RELEVO] paquete {paquete['n']} del PC {paquete['equipo']}: {len(hechos)} archivo(s) al día.")
         _revisar_mojones(raiz, t.get("ultimo"), c["rol"])
     except BaseException:
@@ -449,7 +468,7 @@ def turno(motivo: str, esperar_seg: float = 0, raiz: Path = RAIZ, dormir=time.sl
         os.environ.pop(VARIABLE_EN_CURSO, None)
         if t:
             try:
-                n = publicar_si_cambio(c, t["id"], raiz)
+                n = publicar_si_cambio(c, t, raiz)
                 if n:
                     print(f"[RELEVO] paquete {n} publicado para el otro PC.")
             except Exception as e:  # noqa: BLE001 -- el trabajo ya está hecho; se publica en la vuelta siguiente
@@ -528,17 +547,37 @@ def cmd_resolver(cual: str, raiz: Path = RAIZ) -> int:
             print("No hay ningún conflicto.")
             return 0
         if cual == "paquete":
-            print(f"[OK] quedó lo del PC {p['equipo']}: {len(aplicar(raiz, p, c['rol'], forzar=True))} archivo(s). "
+            print(f"[OK] quedó lo del PC {p['equipo']}: {len(aplicar(raiz, p, c['rol'], t['clavePaquete'], forzar=True))} archivo(s). "
                   f"Lo de este PC está en {carpeta_local() / 'relevo-respaldos'}.")
             return 0
-        with zipfile.ZipFile(_abrir_paquete(raiz, p)) as z:
+        with _abrir_paquete(raiz, p, t["clavePaquete"]) as z:
             nuevas = json.loads(z.read("paquete.json").decode("utf-8"))["huellas"]
         _escribir(_ruta_base(), {"n": p["n"], "huellas": nuevas})
-        n = publicar_si_cambio(c, t["id"], raiz)
+        n = publicar_si_cambio(c, t, raiz)
         print(f"[OK] quedó lo de este PC (paquete {n or p['n']}). Lo del otro sigue en {p['nombre']}, en {CARPETA_PAQUETES}.")
         return 0
     finally:
         pedir(c, "/soltar", {"id": t["id"], "mojones": mojones(raiz)})
+
+
+def cmd_extraer(raiz: Path = RAIZ) -> int:
+    c = config()
+    if c is None:
+        print("El relevo no está activo en este PC.")
+        return 1
+    t = pedir(c, "/tomar", {"motivo": "mirar el paquete"})
+    try:
+        if not t["paquete"]:
+            print("Todavía no hay paquetes.")
+            return 1
+        destino = carpeta_local() / "relevo-extraido"
+        shutil.rmtree(destino, ignore_errors=True)
+        with _abrir_paquete(raiz, t["paquete"], t["clavePaquete"]) as z:
+            z.extractall(destino)
+        print(f"[OK] paquete {t['paquete']['n']}, del PC {t['paquete']['equipo']}, en {destino}. Bórralo cuando termines.")
+        return 0
+    finally:
+        pedir(c, "/soltar", {"id": t["id"]})      # sin mojones: solo miró
 
 
 def main(argv=None) -> int:
@@ -554,6 +593,8 @@ def main(argv=None) -> int:
             return 0
         if argv[:1] == ["resolver"] and argv[1:2] and argv[1] in ("mio", "paquete"):
             return cmd_resolver(argv[1])
+        if argv[:1] == ["extraer"]:
+            return cmd_extraer()
         if argv[:1] == ["estado"]:
             return cmd_estado()
     except (SinTurno, ConnectionError, Espera, Conflicto, RuntimeError) as e:
