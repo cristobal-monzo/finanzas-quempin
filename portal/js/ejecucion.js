@@ -1607,6 +1607,8 @@ function ejPintarV2(t, m, raiz, sinClave) {
   cuerpo.append(tres);
   const panol = ejPanolEl(m);
   if (panol) cuerpo.append(panol);
+  const terreno = ejTerrenoEl(m);
+  if (terreno) cuerpo.append(terreno);
   const calculos = ejCalculosEl(m);
   if (calculos) cuerpo.append(calculos);
   raiz.append(idx, cuerpo);
@@ -2261,6 +2263,15 @@ function ejAvanceEl(m) {
       });
       p.append(u);
     }
+    s.append(p);
+  }
+  // Lo que dice la Pauta de terreno, al lado: el Análisis Financiero lo toma solo si nadie escribió el avance a mano
+  const deTerreno = terDe(t.req).filter((p) => !p.contrato && p.etapa !== 'borrador' && p.etapa !== 'cerrada' && p.tareas.total);
+  if (deTerreno.length) {
+    const suma = (k) => deTerreno.reduce((a, p) => a + p.tareas[k], 0);
+    const p = crear('p', 'ej-linea ej-av-terreno');
+    p.append(document.createTextNode('Pauta de terreno: '), crear('b', null, Math.round(suma('realizadas') / suma('total') * 100) + ' %'),
+      document.createTextNode(' (' + terCuenta({ realizadas: suma('realizadas'), total: suma('total') }) + ')'));
     s.append(p);
   }
   // A este ritmo: si el gasto siguiera como va, cuánto costaría (y el margen); solo con avance suficiente para decir algo
@@ -3870,6 +3881,23 @@ function ejPanolEl(m) {
   materiales.forEach((x) => fila(x.codigo, x.nombre, `salió ${pnFecha(x.ultima)}`, `${pnNum(x.cantidad)} ${x.unidad}`.trim(), false));
   s.append(ul);
   if (atras) s.append(crear('p', 'ej-pista', atras === 1 ? '1 herramienta pasó su plazo de devolución.' : `${atras} herramientas pasaron su plazo de devolución.`));
+  return s;
+}
+/* Lo de la Pauta de terreno en este proyecto (2026-12-30, js/terreno.js): un informe por fila; en un contrato, los ciclos
+   abiertos y el último cerrado. Sin nada con su N°, el panel no aparece. Solo lee. */
+function ejTerrenoEl(m) {
+  const t = m.t;
+  if (!t.req) return null;
+  terPedirPara(t.clave);
+  const lista = terVisiblesDe(t.req);
+  if (!lista.length) return null;
+  const { s, cab } = ejPanel('Terreno', String(lista.length), 'Lo que los técnicos registran en la app Pauta de terreno con el N° de este proyecto. En un contrato, los ciclos abiertos y el último cerrado. Se registra y se revisa en la app, no aquí.');
+  s.id = 'ejSecTerreno';
+  cab.append(ejBoton('Ver la Pauta de terreno', 'cx-enlace', () => abrir('terreno'), 'terreno'));
+  const ul = crear('ul', 'pn-lista ej-terreno');
+  lista.forEach((p) => ul.append(terFila(p, true)));
+  ul.addEventListener('click', (e) => { const b = e.target.closest('.pn-abre'); if (b) terDetalle(b.dataset.clave); });
+  s.append(ul);
   return s;
 }
 /* Los cálculos de la Calculadora Técnica guardados en este proyecto (2026-12-09, plan «Calculadora con proyectos»): la

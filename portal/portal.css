@@ -436,7 +436,7 @@ dialog.solo-ver .pl-vista { pointer-events: none; }
 .ini-quien button:hover { border-color: var(--brand-orange); }
 
 /* Las cuatro áreas */
-.ini-areas { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ini-areas { display: grid; gap: 16px; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); }   /* «Ejecutar» tiene 7 herramientas (2026-12-30) */
 .ini-area {
   min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 14px;
   border-radius: 14px; border: 1px solid var(--border-hairline); background: var(--surface-card);
@@ -445,6 +445,8 @@ dialog.solo-ver .pl-vista { pointer-events: none; }
 
 /* Las herramientas: un botón con su ícono; ↗ si se abre fuera del portal, un punto naranjo si ya tiene pestaña */
 .ini-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.ini-area[data-grupo="ejecutar"] .ini-tiles { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.ini-area[data-grupo="ofertar"] .ini-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .ini-tiles > li { min-width: 0; display: flex; }
 .ini-item {
   position: relative; flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px;
@@ -536,6 +538,7 @@ dialog.solo-ver .pl-vista { pointer-events: none; }
 @container inicio (max-width: 600px) {
   .ini-cab h1 { font-size: 23px; }
   .ini-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ini-area:is([data-grupo="ejecutar"], [data-grupo="ofertar"]) .ini-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ini-area[data-grupo="calcular"] .ini-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ini-item { min-height: 76px; }
   .ini-sem-dias { grid-auto-flow: row; }      /* la semana, un día por fila */
@@ -3824,6 +3827,33 @@ button.pn-fila:focus-visible { outline: 2px solid var(--brand-orange); outline-o
   .dlg .pn-hist li { grid-template-columns: 56px minmax(0, 1fr); }
   .dlg .pn-hist li .pn-quien { grid-column: 2; }
   .pn-buscar { font-size: 16px; }
+}
+
+/* ---- Pauta de terreno (2026-12-30, js/terreno.js): usa lo del Pañol y agrega el % y las jornadas ---- */
+#dlgTerreno { width: min(680px, calc(100vw - 24px)); }
+#dlgTerreno .dlg-acc { align-items: center; justify-content: space-between; }
+#dlgTerreno .dlg-acc .btn-pri { min-height: 40px; border: 1px solid var(--baseline); background: transparent; color: var(--text-primary); font-weight: 700; }
+.ter-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.ter-lista > * + * { margin-top: 14px; }
+.ter-contrato .pn-cuenta { white-space: nowrap; }
+.ter-pct { color: var(--text-primary); font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.ter-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.ter-falta { color: var(--estado-bad-texto); }
+.ter-jor { list-style: none; margin: 0; padding: 0 0 6px; }
+.ter-jor li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--gridline); font-size: 14px; }
+.ter-jor-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.ter-jor-chip { justify-self: auto; white-space: normal; font-weight: 400; }
+.pq-terreno { margin-top: 12px; border-top: 1px solid var(--gridline); padding-top: 10px; }
+.pq-terreno summary { cursor: pointer; font-size: 14px; font-weight: 900; }
+.pq-terreno summary span { font-weight: 400; color: var(--texto-suave); }
+.pq-terreno[open] summary { margin-bottom: 10px; }
+.pq-terreno textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--baseline); background: var(--surface-1); color: var(--text-primary); font: inherit; font-weight: 400; font-size: 15px; resize: vertical; }
+.pq-terreno textarea:focus { outline: 2px solid var(--brand-orange); outline-offset: 1px; border-color: transparent; }
+@media (max-width: 900px) { .ter-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .ter-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  button.pn-fila .ter-chips { grid-column: 2; justify-content: flex-start; }
+  .pq-terreno textarea { font-size: 16px; }
 }
 
 /* ---- Revisar documentos (2026-12-17, js/revision.js): lista | imagen con zoom | valor a mano ---- */

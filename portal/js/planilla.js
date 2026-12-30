@@ -35,10 +35,16 @@ const PQ_COLUMNAS = [
 const PQ_CAMPOS = PQ_COLUMNAS.map((c) => c.id).filter((c) => c !== 'numero');
 // Lo que el formulario envía: las columnas de la tabla y el presupuesto del mandante (2026-11-11, pedido del usuario). El
 // presupuesto no es columna de la tabla; su casilla del Excel ya existe («Presupuesto (IVA Inc)») y los dos esquemas lo traen.
-const PQ_ENVIAR = PQ_CAMPOS.concat(['presupuesto']);
+// Los datos para el informe de la app Pauta de terreno (2026-12-30): tampoco son columnas; campo → su casilla del formulario.
+// Los mismos de planilla_escritura.DE_TERRENO.
+const PQ_TERRENO = { rutCliente: 'pqRut', direccionCliente: 'pqDireccion', contactoCliente: 'pqContacto', tipoInforme: 'pqTipoInforme',
+  numeroDocumento: 'pqNumeroDoc', alcance: 'pqAlcance' };
+const PQ_ENVIAR = PQ_CAMPOS.concat(['presupuesto'], Object.keys(PQ_TERRENO));
 // Con los montos que exporta el Formulador: no son columnas de aquí, pero salen en la lista de cambios
 const PQ_NOMBRE = Object.assign(Object.fromEntries(PQ_COLUMNAS.map((c) => [c.id, c.et])),
-  { presupuesto: 'Presupuesto', valorOfertado: 'Valor ofertado', valorAdjudicado: 'Valor adjudicado' });
+  { presupuesto: 'Presupuesto', valorOfertado: 'Valor ofertado', valorAdjudicado: 'Valor adjudicado',
+    rutCliente: 'RUT del cliente', direccionCliente: 'Dirección del cliente', contactoCliente: 'Contacto', tipoInforme: 'Tipo de informe',
+    numeroDocumento: 'N° Doc.', alcance: 'Alcance' });
 const PQ_FECHAS = ['apertura', 'cierre'];
 const PQ_DESTINO = 'planilla-requerimientos';
 // «eliminar-requerimiento» (2026-11-25, pedido del usuario): un requerimiento mal ingresado se elimina desde el botón de
@@ -398,11 +404,13 @@ function pqLeerForm() {
   const t = (id) => $('#' + id).value.replace(/\s+/g, ' ').trim() || null;
   const fecha = (pre) => { const f = $('#pq' + pre + 'F').value, h = $('#pq' + pre + 'H').value; return f ? (h ? f + 'T' + h.slice(0, 5) : f) : null; };
   const capt = t('pqCaptador'), ev = t('pqEvaluador');
-  return { estado: $('#pqEstado').value || null, canal: $('#pqCanal').value || null, captador: capt ? capt.toUpperCase() : null,
+  const deTerreno = Object.fromEntries(Object.entries(PQ_TERRENO).map(([c, id]) => [c, t(id)]));
+  deTerreno.alcance = $('#pqAlcance').value.replace(/\r\n?/g, '\n').trim() || null;      // conserva sus líneas
+  return Object.assign(deTerreno, { estado: $('#pqEstado').value || null, canal: $('#pqCanal').value || null, captador: capt ? capt.toUpperCase() : null,
     evaluador: ev ? ev.toUpperCase() : null, titulo: t('pqTitulo'), cliente: t('pqCliente'), ubicacion: t('pqUbicacion'),
     // Una postventa guarda su proyecto original en «ID o referencia», como «164. Talca» (2026-11-06)
     referencia: $('#pqCanal').value === 'Postventa' ? pqOriginal(t('pqOriginal')) : t('pqReferencia'), apertura: fecha('Ap'), cierre: fecha('Ci'),
-    presupuesto: pqMonto($('#pqPresupuesto').value) };
+    presupuesto: pqMonto($('#pqPresupuesto').value) });
 }
 /* El proyecto original de una postventa, por su N° o por su nombre: «303» o «quemador» → «303. Quemador Osorno».
    Lo que no calza con un solo requerimiento queda tal como se escribió. */
@@ -561,6 +569,7 @@ function pqListas() {
   llenar($('#pqUsuarios'), [...new Set(USUARIOS.concat(contar('captador'), contar('evaluador')))]);
   llenar($('#pqLugares'), contar('ubicacion'));
   llenar($('#pqClientes'), contar('cliente'));
+  llenar($('#pqTiposInforme'), contar('tipoInforme'));
   // Para el proyecto original de una postventa: primero los adjudicados, del más nuevo al más antiguo
   const orden = (r) => (/^(adjudicad|cerrad)/i.test(texto(r.estado)) ? 0 : 1);
   llenar($('#pqProyectos'), filas.filter((r) => rcNum(r.numero) && texto(r.titulo))
@@ -589,6 +598,12 @@ function pqAbrir(fila, pre) {
   $('#pqOriginal').value = texto(v.canal) === 'Postventa' ? texto(v.referencia) : '';
   pqVerOriginal();
   pqVerMover(true);
+  Object.entries(PQ_TERRENO).forEach(([c, id]) => { $('#' + id).value = texto(v[c]); });
+  const conDato = Object.keys(PQ_TERRENO).filter((c) => texto(v[c])).length;
+  $('#pqTerCuenta').textContent = conDato ? conDato + ' de ' + Object.keys(PQ_TERRENO).length : '';
+  $('#pqTerreno').open = false;
+  // El resumen del teléfono no lleva el contacto (resumen_movil.sin_contacto): sin dato no se muestra, para que no parezca vacío
+  $('#pqContacto').closest('label').hidden = soloLectura() && !texto(v.contactoCliente);
   pqPonerFecha('Ap', v.apertura);
   pqPonerFecha('Ci', v.cierre);
   pqListas();

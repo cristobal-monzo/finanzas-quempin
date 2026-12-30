@@ -120,6 +120,8 @@ const ICONOS = {
   emitir: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 15h6M12 12v6"/>',
   gantt: '<path d="M4 4v16h16"/><path d="M7 8h6M10 12h7M8 16h5"/>',
   panol: '<path d="M3 10h18v10H3z"/><path d="M8 10V7a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3"/><path d="M3 14h18"/><path d="M11 13h2v2h-2z"/>',
+  // Un portapapeles con una cámara (2026-12-30)
+  terreno: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8 11h2l1-1.5h2l1 1.5h2v6H8z"/><circle cx="12" cy="14" r="1.5"/>',
   carro: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l3 12h11l2-8H6.5"/>',
   avance: '<path d="M4 20h16"/><path d="M7 16v-4M12 16V8M17 16v-7"/>',
   recibo: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
@@ -724,6 +726,7 @@ function activar(familia) {
   if (familia === 'subir-cc') scAlMostrar();
   if (familia === 'rendiciones') rdAlMostrar();
   if (familia === 'panol') pnAlMostrar();
+  if (familia === 'terreno') terAlMostrar();
   if (familia === 'revision-cc') rvAlMostrar();
   upAlActivar(familia);
   if (familia === 'ejecucion') ejAlMostrar();

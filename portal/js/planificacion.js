@@ -2478,6 +2478,8 @@ function plPaneles(s, m, dias) {
   b.append(tb);
   w.append(a, b);
   if (PL_VEHICULOS.length) w.append(plPanelVehiculos(m, dias));
+  const terreno = terPanelJornadas(m, dias);      // lo que de verdad se trabajó (js/terreno.js, 2026-12-30)
+  if (terreno) w.append(terreno);
   return w;
 }
 /* Dónde va cada vehículo cada día y con quiénes (tocar uno abre ese proyecto ese día, donde se cambia); «Libre» si
