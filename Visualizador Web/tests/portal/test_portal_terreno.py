@@ -115,6 +115,24 @@ def test_la_oficina_se_trabaja_dentro_y_no_se_pierde_al_cambiar(navegador, sitio
     pagina.context.close()
 
 
+def test_el_boton_mas_abre_nuevo_proyecto_en_la_oficina(navegador, sitio):
+    pagina, errores = _terreno(navegador, sitio)
+    _oficina_de_mentira(pagina)
+    mas = pagina.get_by_role("button", name="Nuevo proyecto", exact=True)
+    _foto(pagina, "mas")
+    mas.click()
+    marco = _marco(pagina)
+    assert marco.url == OFICINA + "#/nuevo" and pagina.locator("#terModos button[data-modo='oficina']").get_attribute("aria-pressed") == "true"
+    # Con la oficina ya abierta en otra parte, cambia solo el «#»: no se recarga
+    marco.locator("#x").fill("a medias")
+    marco.evaluate("() => { location.hash = '#/p/otra'; }")
+    mas.click()
+    marco.wait_for_function("() => location.hash === '#/nuevo'")
+    assert marco.locator("#x").input_value() == "a medias"
+    assert not errores
+    pagina.context.close()
+
+
 def test_los_textos_se_pintan_como_texto_y_una_direccion_rara_no_se_enlaza(navegador, sitio):
     datos = copy.deepcopy(EJEMPLO)
     datos["url"] = "http://otro.ejemplo/"
@@ -142,7 +160,7 @@ def test_una_app_sin_pautas_publicadas_no_rompe_la_vista(navegador, sitio):
     assert _filas(pagina) == []
     _oficina_de_mentira(pagina)
     pagina.locator("#terCuerpo").get_by_role("button", name="Ingresar una pauta").click()
-    assert _marco(pagina).url == OFICINA and not errores
+    assert _marco(pagina).url == OFICINA + "#/nuevo" and not errores
     pagina.context.close()
 
 
