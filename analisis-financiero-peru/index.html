@@ -2642,8 +2642,142 @@ var QuempinCandado = (function () {
   else document.addEventListener('DOMContentLoaded', empezar);
   window.QuempinFichas = { recorrer: recorrer, ficha: ficha };
 })();
+
+/* filtro-anio.js — El año elegido en la cabecera del Portal, dentro de cada herramienta (2026-12-30, pedido del usuario:
+   «al aplicar el filtro de 2026 o 2025, que se genere un filtro en cada una de las herramientas; en el Centro de Costos o el
+   Análisis Financiero, que solo aparezcan los proyectos y costos del año seleccionado»).
+   Una sola copia: candado.incrustar() la mete en cada tablero junto a fichas.js, el Portal la enlaza (../filtro-anio.js) y
+   el Formulador lleva una copia idéntica en js/ (tests/test_filtro_anio.py).
+   - Aquí vive la regla de lo elegido (quempin_portal_anios): vale para el año en que se eligió; en un año nuevo, el año en
+     curso. El Portal la lee con la misma función (leer) y avisa los cambios con cambiar().
+   - Solo filtra dentro del Portal, donde el selector está a la vista. Un tablero abierto aparte muestra todo.
+   - Cada herramienta dice qué año tiene cada cosa y pinta la línea de lo que queda fuera con nota(). */
+(function (global) {
+  'use strict';
+  if (global.QuempinAnio) return;
+  var CLAVE = 'quempin_portal_anios';
+  var CORRELATIVO = 2027;    // desde este año el N° lleva el año: 27001 → 2027 (planilla_escritura.py)
+  var SIN_FECHA = 2026;      // lo que no trae ninguna fecha es de antes del selector
+
+  function leer() {
+    var hoy = new Date().getFullYear(), g = null;
+    try { g = JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) { g = null; }
+    if (!g || g.hecho !== hoy || !Array.isArray(g.anios)) return [hoy];
+    return g.anios.filter(function (a) { return Number.isInteger(a) && a > 2000 && a < 2100; });
+  }
+  // La ventana del Portal que tiene a esta herramienta dentro, o null
+  function portal() {
+    try {
+      var p = global.parent;
+      return p && p !== global && p.document.getElementById('btnAnio') ? p : null;
+    } catch (e) { return null; }
+  }
+  // Lo que el Portal tiene a la vista ahora (anVista): otra ventana del Portal pudo guardar después otro año
+  function inicial() {
+    var p = portal();
+    if (!p) return [];
+    return typeof p.anVista === 'function' ? Array.prototype.slice.call(p.anVista()) : leer();
+  }
+  var elegidos = inicial();      // [] = todos los años
+  var avisar = null;
+
+  function vale(anio) { return !elegidos.length || elegidos.indexOf(anio) !== -1; }
+  // El año de una fecha «2026-12-18», «2026-12» o «18-12-2026»; null si no se entiende
+  function deFecha(v) {
+    var m = /^(20\d\d)-\d\d/.exec(String(v || '')) || /^\d\d-\d\d-(20\d\d)/.exec(String(v || ''));
+    return m ? Number(m[1]) : null;
+  }
+  // El año de un N° por año (27001 → 2027); null si es un N° seguido de antes (3–357)
+  function deN(v) {
+    var n = Number(v), a = 2000 + Math.floor(n / 1000);
+    return Number.isInteger(n) && n > 9999 && n < 100000 && a >= CORRELATIVO ? a : null;
+  }
+
+  /* Los elementos del año elegido. anioDe(x): su año, o null si no tiene fecha. Lo que queda fuera se junta para nota(). */
+  function filtrar(lista, anioDe) {
+    var fuera = {}, n = 0;
+    var dentro = lista.filter(function (x) {
+      var a = anioDe(x) || SIN_FECHA;
+      if (vale(a)) return true;
+      fuera[a] = (fuera[a] || 0) + 1;
+      n++;
+      return false;
+    });
+    return { dentro: dentro, fuera: fuera, n: n };
+  }
+
+  function verTambien(anios) {
+    var p = portal();
+    if (p && typeof p.anElegir === 'function') p.anElegir(anios);
+  }
+  /* «48 documentos de 2025 no se ven por el año elegido. Ver también 2025». `antes`: el elemento sobre el que va la línea
+     (sin él, después de la cabecera del tablero). Se vuelve a llamar en cada cambio; sin nada fuera, la línea se quita. */
+  function nota(fuera, uno, varios, antes) {
+    var vieja = document.getElementById('quempinAnioNota');
+    if (vieja) vieja.remove();
+    var lista = Object.keys(fuera).map(Number).sort(function (a, b) { return b - a; });
+    if (!lista.length) return null;
+    var n = lista.reduce(function (s, a) { return s + fuera[a]; }, 0);
+    var div = document.createElement('div');
+    div.id = 'quempinAnioNota';
+    if (!antes) div.className = 'viz-container';
+    div.setAttribute('role', 'status');
+    var p = document.createElement('p');
+    p.style.cssText = 'margin:0 0 14px;font-size:13px;line-height:1.5;color:var(--text-secondary)';
+    p.appendChild(document.createTextNode(lista.map(function (a, i) {
+      return fuera[a].toLocaleString('es-CL') + (i ? '' : ' ' + (fuera[a] === 1 ? uno : varios)) + ' de ' + a;
+    }).join(', ') + (n === 1 ? ' no se ve' : ' no se ven') + ' por el año elegido. '));
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = lista.length === 1 ? 'Ver también ' + lista[0] : 'Ver todos los años';
+    b.style.cssText = 'font:inherit;font-weight:700;padding:4px 0;border:0;background:none;color:var(--brand-orange-ink,var(--text-primary));' +
+      'text-decoration:underline;cursor:pointer';
+    b.addEventListener('click', function () { verTambien(lista.length === 1 ? elegidos.concat(lista) : []); });
+    p.appendChild(b);
+    div.appendChild(p);
+    if (antes) antes.parentNode.insertBefore(div, antes);
+    else {
+      var cab = document.querySelector('.viz-header');
+      if (!cab) return null;
+      cab.parentNode.insertBefore(div, cab.nextSibling);
+    }
+    return div;
+  }
+
+  /* El Portal cambió el año. La herramienta que sabe redibujarse lo dice con alCambiar(); las demás se vuelven a cargar en la
+     misma pestaña interna (sus filtros van en el # y lo escrito sin enviar, en el navegador). */
+  var PESTANA = 'quempin_anio_pestana';
+  function cambiar(anios) {
+    var nuevos = (anios || []).slice();
+    if (nuevos.slice().sort().join() === elegidos.slice().sort().join()) return;
+    elegidos = nuevos;
+    if (avisar) { avisar(); return; }
+    try {
+      var t = document.querySelector('.viz-tab-btn[aria-selected="true"]');
+      if (t) sessionStorage.setItem(PESTANA, location.pathname + '|' + t.getAttribute('data-tab'));
+    } catch (e) { /* vuelve a la primera */ }
+    location.reload();
+  }
+  // Después de cargar los datos: la pestaña interna en que estaba antes del cambio de año
+  function volverAPestana() {
+    try {
+      var v = (sessionStorage.getItem(PESTANA) || '').split('|');
+      sessionStorage.removeItem(PESTANA);
+      if (v[0] !== location.pathname) return;
+      var t = document.querySelector('.viz-tab-btn[data-tab="' + v[1] + '"]');
+      if (t && !t.hidden) t.click();
+    } catch (e) { /* queda en la primera */ }
+  }
+
+  global.QuempinAnio = {
+    CLAVE: CLAVE, CORRELATIVO: CORRELATIVO, SIN_FECHA: SIN_FECHA,
+    leer: leer, elegidos: function () { return elegidos.slice(); }, activo: function () { return elegidos.length > 0; },
+    vale: vale, deFecha: deFecha, deN: deN, filtrar: filtrar, nota: nota, verTambien: verTambien,
+    cambiar: cambiar, alCambiar: function (fn) { avisar = fn; }, volverAPestana: volverAPestana
+  };
+})(window);
 </script>
-<script id="af-data-b64" type="text/plain">{"v":2,"kdf":"PBKDF2-SHA256","it":600000,"sal":"cXVlbXBpbi10YWJsZXJvcy0yMDI2","iv":"vGrzxeMdA+QWDcLS","comp":"gzip","datos":"vwLgpeQsvGFw20RW58YyQE+Ywry39CEYqElQTHAzEVZT72A0sUXE8KEwbkG4xyaAiB85A32EtEJEdj47vR61WTXuD/cqHmySxjk26JYPxagYmt/Ia4Q56XJ2toDToWXAjyTipkjty2JF3UVZ6H4FbdesyQBd5IWONE4jMrr6tMB1eT6Znb42EcF1BNuX24YCAqNmRLmn31RHGefzeYs2wJaSzFcw20ZDHmYnxPdJR1WEjMMmQaFrXpUEvTk3IiR3RuPwHKvUm63Q4gQ9sROQiANpA63zQsNu2/DbPVlbYOEDuz2qV2XH4+oXXX/eEi8KWup6NsI6sW7c9p8KaXQpETOtLden70SrZ5rBD1BjlfF0DGwhiTFJ/6H0i4d8UqmhH6G0tboVnNDAeKDKqNQ5kE4zhfMSl49Lhhnb+SNNvuq8IKirC/8e1K+M/D17ovmq/vKjvoKfGuUKvQ2MN67OM+vNZW1TWwFHHCfDAUPvYwHa9W69PM1p71/NAEZvZKcOl0oC4aPWPgGDNLoMleyQ11usHH+4gcuCta3c6xtmQU4lYKQVeG5FcQYzJZ3hkZrfc5xtxNvhijkmUNCTOq9tdOq8zkbJ/9YTW+0M1eddKaCdBRG4W1dKx6k15PCe73ys+iYL70K+7CWEddMW5KAT5uURDGg/RUNTI8FZ2wb00ASJP1VnFjV8HhUI+l7KlfZhz6DTvdGsvmE8dG9zjqoGOFkzGHXfBIIBapt2kHATgGlmRm9FuhYvfXJ3BPmScJOBDwERFFpNphFDGmBtZydo/HgA7mg/gz9XEcfMSoayJRO9De4Tq3Vi1VAEIEVs1DPvzmvSGkZ4pULoDohvOniO1PYdCdzAPO0m1uDwd37s1DvVkpUOKhe3E41vwq8gYPmcr0J7yGs6Ubp5IIbQ4KeGDu+v/WpucyveqeOXQIlGktXoqp+SD/dXpLmMwOe/aYmLiMSbKY8/2eZ/iLnbvvUWVMxthkoOusEo+sFZWmGiX4NY13Jvsi1Pj51UbLgR1+/KMT9XC4hPl20b3msCwK2ANBnJ157dGVoL0V1P5hG/gG88xFQoUGhdqBPmc89F+HecnSoPv/xkjw4e0rAHwR7Uhkl9at3mn1NE4oX/KPM27F0t+MnJOA7wOANvVdVxWEV/2D0Me6KjPs+C4UP2W2RD1ucgIoZdDeUAWb3vrv+S3RWNwzaH/hiLms5zbCnq3GIR92JtxNrnhp9tRW/G0nfT/OX0sRPikhGsnWlgh/ez44swp9JePEyjU4fhJ4TsxM+Z+pNBzQJWp51k0vJl0E2xnRd7xVK0ZXfAfQSDCs0kXjNTms8dMsvU0IcfDbs8h6Q6HmPeWUYe3cBttlnIXSIGE+/7wrwrbjqJ2so/SQD/ASL3SG4gmlVhyLx+e+2o6bFgBms32asUBH/X4/oINzsS7M3540bXZJ2Hz5jT7NDXo6jsz1Zo58YGx02wOwefm09lQLPpLxL0eHiIyI//+fdD9eTq/RcQ8Di9xuLoCbng8r/8awBEpReb+nau/3TMcvHUIbTb4r9sdg6tXkNt3nPTVouUouMaO0qI4v7SOXkCvSAqwSvNiwlLXyxAGdWieJtsy6RS5cuOnk5IxSQuCcfNVRYl9WT/A1grH/XO8ghzBHNsJlGbMYiux75K+KEqW3gaSAkms06bMVin5A=="}</script>
+<script id="af-data-b64" type="text/plain">{"v":2,"kdf":"PBKDF2-SHA256","it":600000,"sal":"cXVlbXBpbi10YWJsZXJvcy0yMDI2","iv":"O5UySVgBBttJY1x7","comp":"gzip","datos":"kN0fZgumbZl/BaBqJvkSGbp/GA1u5CsN4HZJ1Im4cvvch0P5F/SI2WEk8+YH/IFUR9PM0fJHQcz8u8W9cvPoG+8Mo3keg+ezoFJo9oKculpb9qiCrUTYc8lvzBJo6qRH2pPNISKc2f18QxqH0FNc1734vAt/rLRhZwzZtZH7w7XmI4hsopfLABg2TX9yMJAvrIPqbJaI+DFI47JlKe/+uLAI00qHlqi5LDUVCUFccHea2Wsx3Q3kwLW/zn0tA8WwE3NpNze6aOHADbw3K/sIELNkHQuarkid/3ybPNGEulqOqiDDN1/fUYVdOe9+MPjhMinPAvO0+KzHxRQY4O5uW0dDW2I1vWm1PmSo3pGq2axgkBtc+asp33iOydcWcDr0yfpEK6/iTfbWPaMuYayOE38GThoU4vxIADMmgM7P7z3nHGRb0pUJOQ/ZiPiQt6lE5e/bQkd2YpyEbtCDxi9aFZlpP/V92pwiSl6gU8Y7Hy0ndVV08Ie4cyhMzDPKUf2w9Ak9C+Gf6v1CY4Yzw1YuTbTrceq25UdndSRIXs2aLrfupmfav2A5dWzj9Ua/S9fGQA6d3ZSpAn6cSkIYRBQGiJQCqdWeyeOsJwSj73bhqKzO5K6YoSL08YuneQjvaiJOS9/b+tkMyZy/jzBIwcEquPwYtYK2+PYqFylPGdlxNVHLlHWGHXIGq/7f86UM9+AlVs2278Jg4We4CuiZr8o9bN8vzHUxobZVntFow3eSXH2YCB3WfHVBrYpu67ge//yWD14AHsTVMgZJRuIhqAEmd2XTYgcKDqDdoQ+5DZIU1e5GYPTkmgH5LmEoZw850AlSzcrJHJyqouU5NJ7FRdtj+IWK7Ks4Qo5TlyEPxgR18QBVTQE71f7gPifQzzh/N6VvVrcsdl/sgyTCOzqUnJIp10/XU7jOJS93SmykWB04VplflnEIOH1GXWelr0kMjiwDXkt2wzA4v6cYG+Gm+zCR2qHJn+KNy5sMKsnb97ofgGTsK7lBGlUppFAMBfwJxKNbzrRx68hlHyQCAwuawVuU64xRtkH2dNR6JPWHJ+dRmA3h5nPXrC2W6mLYhWaeZKcYsVmQLoFalQUvA9MeQfYxhfX6z4NWe7iPq1JgzigOg3hHz4EkvQyTpwK099/TIo2NBdu+ZMq7+q6QKlr6aPlRGgsJbmMubxsg/zPTUowEqNf/v0v9y5ozfmEM+uh/SkAW4A9pBIlGYvf2jDkoEeHLTtqzLjyx88I5uRuXPE7T8FnY6MEbsdt7gXQWu/dkss8NGgvBCIGZdpws2yq8uNqY9WAdcvxTZKQVG6a0viPmGrPjwPxZaNszevlAfgW7/R0sEK9+A/mIUFQ+qbJIqvCDLcAugspKxNfIPUjuKfgX58tpjH+rw8UntWbIjy4FjISxsuOzZvB/XnJHT00jxHwNljkZHl68Ci/cCJYum49G3H/5HXNB7pWzy7uZJiGbA6VqnCZQARfWVi9SvP/4NJ5hZ6O8zlWNhXggIqg1IJyTZBZzzt9qUBZMkP43tsVSDBYj1773RaPqON9oCcwPILlKFuMAihsGFsC1nNtLv034GGGu238+U85NLqzVFTwhA5BlxXOApY5gelppPs6BvwGk9b+x4dg5oNNOv4nFbR0jM9ciI+IKnNEukuSStQBziCSBmq4MhiS55TIRsTWRZT8XPIE6zScc4a+E8SE1O55bxtH8JZGp6Y6f/56reSgKj5Q="}</script>
 <script>
 (function () {
   // ---------- theme persistence ----------
@@ -2704,6 +2838,25 @@ var QuempinCandado = (function () {
   function initApp(DATA) {
   var root = document.getElementById('vizRoot');
   var tooltip = document.getElementById('vizTooltip');
+  // Dentro del Portal, solo los proyectos del año elegido en su cabecera (2026-12-30), completos, pendientes y en «Ingresar
+  // datos». Los totales de esos años vienen calculados (DATA.por_anio, build_visualizador.py): aquí solo se eligen. Al
+  // cambiar el año, el tablero se vuelve a cargar.
+  var TODOS = DATA;
+  DATA = (function () {
+    var filas = DATA.proyectos.concat(DATA.pendientes);
+    var r = QuempinAnio.filtrar(filas, function (p) { return p.anio; });
+    QuempinAnio.nota(r.fuera, 'proyecto', 'proyectos');
+    if (!r.n) return DATA;
+    var anios = {};
+    filas.forEach(function (p) { if (QuempinAnio.vale(p.anio)) anios[p.anio] = true; });
+    var del = DATA.por_anio[Object.keys(anios).sort().join('+')] || DATA.por_anio[''];
+    var d = {};
+    Object.keys(DATA).forEach(function (k) { d[k] = del[k] === undefined ? DATA[k] : del[k]; });
+    d.proyectos = DATA.proyectos.filter(function (p) { return QuempinAnio.vale(p.anio); });
+    d.proyectos.forEach(function (p) { p.peso_cartera_pct = del.peso_cartera[p.tag]; });
+    d.pendientes = DATA.pendientes.filter(function (p) { return QuempinAnio.vale(p.anio); });
+    return d;
+  })();
   var PROYECTOS = DATA.proyectos;
   var CLIENTES = DATA.clientes;
   var PENDIENTES = DATA.pendientes;
@@ -4128,12 +4281,14 @@ var QuempinCandado = (function () {
     como.open = leerLS('af_ingreso_como', true) !== false;
     como.addEventListener('toggle', function () { guardarLS('af_ingreso_como', como.open); });
     function enCurso(p) { var a = efectivo(p.tag, '% Avance'); return typeof a !== 'number' || a < 1; }
+    // Los del año elegido en el Portal; los gastos internos y un cambio sin enviar se ven siempre
+    function delAnio(p) { return p.gastos_generales || !!borrador[p.tag] || QuempinAnio.vale(p.anio); }
     function todasLasFilas() {
       var nuevos = Object.keys(borrador).filter(function (t) { return borrador[t].nuevo; }).map(function (t) {
         return { tag: t, nombre: borrador[t].nuevo.nombre, cliente: '', nuevo: true, gastos_generales: false, valores: {} };
       });
       function orden(p) { return p.gastos_generales ? 3 : (faltanAhora(p).length ? 0 : (enCurso(p) ? 1 : 2)); }
-      return nuevos.concat(ING.proyectos.slice().sort(function (a, b) {
+      return nuevos.concat(ING.proyectos.filter(delAnio).sort(function (a, b) {
         return orden(a) - orden(b) || String(a.nombre).localeCompare(String(b.nombre), 'es');
       }));
     }
@@ -4231,7 +4386,7 @@ var QuempinCandado = (function () {
     // cuándo son los valores que se ven (los del último tablero publicado).
     var cajaProgreso = document.getElementById('ingProgreso');
     function renderProgreso() {
-      var reales = ING.proyectos.filter(function (p) { return !p.gastos_generales; });
+      var reales = ING.proyectos.filter(function (p) { return !p.gastos_generales && delAnio(p); });
       if (!reales.length) { cajaProgreso.hidden = true; return; }
       var completos = reales.filter(function (p) { return !faltanAhora(p).length; }).length;
       var faltan = reales.length - completos;
@@ -4651,17 +4806,20 @@ var QuempinCandado = (function () {
     var aviso = document.getElementById('avisoEnlace');
     if (aviso) aviso.remove();
     if (PROYECTOS.some(function (p) { return p.tag === tag; })) { irAlProyecto(tag); return; }
-    if (abrirIngresoDe(tag)) return;
+    var deOtro = TODOS.proyectos.concat(TODOS.pendientes).filter(function (p) { return p.tag === tag && !QuempinAnio.vale(p.anio); })[0];
+    if (!deOtro && abrirIngresoDe(tag)) return;
     document.querySelector('.viz-tab-btn[data-tab="tabProyectos"]').click();
     var div = document.createElement('div');
     div.id = 'avisoEnlace';
     div.className = 'aviso-enlace';
     div.setAttribute('role', 'status');
-    div.innerHTML = 'El proyecto <b>' + esc(tag) + '</b> todavía no está en este tablero: aparece cuando se vuelve a publicar ' +
+    div.innerHTML = deOtro ? 'El proyecto <b>' + esc(deOtro.nombre) + '</b> es de ' + deOtro.anio + ' y no se ve por el año elegido.'
+      : 'El proyecto <b>' + esc(tag) + '</b> todavía no está en este tablero: aparece cuando se vuelve a publicar ' +
       '(lo que envió el Formulador se aplica en la carpeta del equipo cada 5 minutos).';
     var destino = document.getElementById('tabProyectos');
     destino.insertBefore(div, destino.firstChild);
   }
+  QuempinAnio.volverAPestana();
   abrirDesdeEnlace();
   window.addEventListener('hashchange', abrirDesdeEnlace);
   } // end initApp

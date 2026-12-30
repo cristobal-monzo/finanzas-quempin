@@ -901,6 +901,7 @@ function alCargar(p, f) {
     p.herr = d.h.id;
   }
   estilarMarco(p);
+  anAlMarco(p);
   usoCarga(p);
   usoVigilarMarco(p);
   const hp = HERR.get(p.herr);

@@ -10,20 +10,19 @@
      de esos N° sale del N° mismo. Lo calcula igual Sistema Intercambio/planilla_escritura.py (siguiente_del_anio).
    «Inicio limpio»: lo elegido vale para el año en que se eligió. Al llegar un año nuevo, el selector vuelve solo al año
    en curso. Filtra lo que se ve en Requerimientos, el Recorrido y Proyectos en ejecución; el buscador encuentra todo,
-   con lo de otros años al final. No toca lo que leen la Planificación, las notificaciones ni los diálogos. */
+   con lo de otros años al final. No toca lo que leen la Planificación, las notificaciones ni los diálogos.
+   Desde el 2026-12-30 también filtra las herramientas que se abren dentro (tableros y Formulador): anAplicar les avisa
+   por QuempinAnio.cambiar(); la regla de lo elegido está en ../filtro-anio.js, común con ellas. */
 
-const ANIO_CORRELATIVO = 2027;     // el mismo de planilla_escritura.py
-const ANIO_SIN_FECHA = 2026;       // lo que no trae ninguna fecha es de antes del selector
+const ANIO_CORRELATIVO = QuempinAnio.CORRELATIVO;     // el mismo de planilla_escritura.py
+const ANIO_SIN_FECHA = QuempinAnio.SIN_FECHA;         // lo que no trae ninguna fecha es de antes del selector
 
 const anios = { elegidos: [], recien: false };
 
 // ---- El año de cada cosa -------------------------------------------------------------------------------------------
 const anBloque = (anio) => (anio >= ANIO_CORRELATIVO ? (anio % 100) * 1000 : null);
 // El año de un N° por año (27001 → 2027), o null si es un N° seguido de antes (3–353)
-function anDeN(v) {
-  const n = Number(v);
-  return Number.isInteger(n) && n > 9999 && n < 100000 && 2000 + Math.floor(n / 1000) >= ANIO_CORRELATIVO ? 2000 + Math.floor(n / 1000) : null;
-}
+const anDeN = QuempinAnio.deN;
 const anDeFecha = (v) => { const f = rcFecha(v); return f ? f.getFullYear() : null; };
 function anDeReq(r) {
   if (!r) return null;
@@ -48,17 +47,12 @@ function anSiguienteN(tomados, eliminados, anio = new Date().getFullYear()) {
 }
 
 // ---- Lo elegido ----------------------------------------------------------------------------------------------------
-function anLeer() {
-  const hoy = new Date().getFullYear();
-  let g = null;
-  try { g = JSON.parse(localStorage.getItem(LS.anios) || 'null'); } catch (e) { g = null; }
-  // De otro año (o nada guardado): el año en curso, el inicio limpio
-  if (!g || g.hecho !== hoy || !Array.isArray(g.anios)) { anios.elegidos = [hoy]; return; }
-  anios.elegidos = g.anios.filter((a) => Number.isInteger(a) && a > 2000 && a < 2100);
-}
+// De otro año (o nada guardado): el año en curso, el inicio limpio
+function anLeer() { anios.elegidos = QuempinAnio.leer(); }
 function anGuardar() {
   try { localStorage.setItem(LS.anios, JSON.stringify({ anios: anios.elegidos, hecho: new Date().getFullYear() })); } catch (e) { /* solo esta visita */ }
 }
+function anVista() { return anios.elegidos.slice(); }      // la leen las herramientas al abrirse (../filtro-anio.js)
 const anTodos = () => !anios.elegidos.length;
 const anVale = (anio) => anTodos() || anios.elegidos.includes(anio);
 const anTarjetaVale = (t) => anVale(anDeTarjeta(t));
@@ -149,6 +143,14 @@ function anAplicar() {
     pqPintar();
     if ($('#ejProyecto').hidden) ejPintar();
   }
+  estado.pestanas.forEach(anAlMarco);
+}
+// El año elegido, a la herramienta de una pestaña (también al terminar de cargar: pudo cambiar mientras tanto)
+function anAlMarco(p) {
+  try {
+    const w = ventanaDe(p);
+    if (w && w.QuempinAnio) w.QuempinAnio.cambiar(anios.elegidos.slice());
+  } catch (e) { /* una página de otro sitio */ }
 }
 
 /* La línea de lo que queda fuera, en cada vista: «12 de 2026 no se ven · Ver también 2026». ocultos: los años de lo
