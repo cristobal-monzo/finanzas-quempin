@@ -661,7 +661,18 @@ __MARCA_FUENTES__
     }
 
     var optProb = document.getElementById('optProbables');
-    var futuros = DATA.meses.filter(function (m) { return m.proyectado; });
+    // Dentro del Portal, solo los meses y movimientos del año elegido en su cabecera (2026-12-30). El saldo acumulado
+    // parte igual del mes en curso: lo de los meses proyectados que no se ven y van antes entra como `arrastre`.
+    var delAnio = function (m) { return QuempinAnio.deFecha(m.mes); };
+    var todosFuturos = DATA.meses.filter(function (m) { return m.proyectado; });
+    var MESES_ANIO = QuempinAnio.filtrar(DATA.meses, delAnio).dentro;
+    var futuros = MESES_ANIO.filter(function (m) { return m.proyectado; });
+    var MOVS_ANIO = QuempinAnio.filtrar(DATA.movimientos, delAnio);
+    QuempinAnio.nota(MOVS_ANIO.fuera, 'movimiento', 'movimientos');
+    function arrastre(conProb) {
+      return futuros.length ? todosFuturos.filter(function (m) { return m.mes < futuros[0].mes && futuros.indexOf(m) < 0; })
+        .reduce(function (a, m) { return a + (conProb ? m.neto : m.netoSinProbables); }, 0) : 0;
+    }
 
     /* Qué parte de lo proyectado (desde el mes en curso) sale de documentos y qué parte de estimaciones:
        ingresos de cuotas de cotizaciones contra ventas del Análisis Financiero (monto real, fecha
@@ -734,8 +745,8 @@ __MARCA_FUENTES__
       var kn = document.getElementById('kNeto');
       kn.textContent = clp(neto);
       kn.className = 'kpi-value' + (neto < 0 ? ' neg' : '');
-      document.getElementById('kNetoSub').textContent = saldo0 ? 'Saldo inicial ' + clp(saldo0) + ' · cierre ' + clp(saldo0 + neto) : 'Sin saldo inicial: es la variación, no el saldo.';
-      var acum = saldo0, peor = null;
+      document.getElementById('kNetoSub').textContent = saldo0 ? 'Saldo inicial ' + clp(saldo0 + arrastre(conProb)) + ' · cierre ' + clp(saldo0 + arrastre(conProb) + neto) : 'Sin saldo inicial: es la variación, no el saldo.';
+      var acum = saldo0 + arrastre(conProb), peor = null;
       futuros.forEach(function (m) { acum += conProb ? m.neto : m.netoSinProbables; if (peor === null || acum < peor.v) peor = { m: m.mes, v: acum }; });
       var km = document.getElementById('kMin');
       km.textContent = peor ? mesCorto(peor.m) : '—';
@@ -761,10 +772,16 @@ __MARCA_FUENTES__
       // Dos paneles con el mismo eje de meses (2026-10-16): arriba las barras de cada mes y abajo el
       // saldo acumulado, cada uno con su escala. Con una sola escala, el acumulado (~$100-150 M)
       // aplastaba las barras del mes y casi no se veían.
-      var angosto = W < 600, mx = angosto ? 54 : 68, my = 14, n = DATA.meses.length;
+      var angosto = W < 600, mx = angosto ? 54 : 68, my = 14, n = MESES_ANIO.length;
+      if (!n) {
+        document.getElementById('fcGrafico').innerHTML = '<p class="fc-nota">El gráfico no tiene meses del año elegido: muestra de ' +
+          mesCorto(DATA.meses[0].mes) + ' a ' + mesCorto(DATA.meses[DATA.meses.length - 1].mes) + '.</p>';
+        document.getElementById('fcLeyenda').innerHTML = '';
+        return;
+      }
       var H1 = angosto ? 210 : 250, GAP = 52, H2 = angosto ? 100 : 120, H = my + H1 + GAP + H2 + 24;
-      var maxUp = 1, maxDown = 1, acum = saldo0, puntos = [];
-      DATA.meses.forEach(function (m) {
+      var maxUp = 1, maxDown = 1, acum = saldo0 + arrastre(conProb), puntos = [];
+      MESES_ANIO.forEach(function (m) {
         var up = 0, down = 0;
         series.forEach(function (s) { if (s.signo > 0) up += Math.max(0, m[s.k] || 0); else down += Math.max(0, m[s.k] || 0); });
         maxUp = Math.max(maxUp, up); maxDown = Math.max(maxDown, down);
@@ -798,7 +815,7 @@ __MARCA_FUENTES__
         svg.push('<line class="' + (v2 === 0 ? 'eje' : 'guia') + '" x1="' + mx + '" x2="' + (W - 6) + '" y1="' + ySaldo(v2) + '" y2="' + ySaldo(v2) + '"/>');
         svg.push('<text x="' + (mx - 6) + '" y="' + (ySaldo(v2) + 4) + '" text-anchor="end">' + esc(clpCorto(v2)) + '</text>');
       }
-      DATA.meses.forEach(function (m, i) {
+      MESES_ANIO.forEach(function (m, i) {
         var x = mx + i * ancho + (ancho - barra) / 2, arriba = y0, abajo = y0;
         series.forEach(function (s) {
           var v = Math.max(0, m[s.k] || 0);
@@ -814,7 +831,7 @@ __MARCA_FUENTES__
         svg.push('<rect class="col-hover" tabindex="0" data-i="' + i + '" x="' + (mx + i * ancho) + '" y="' + my + '" width="' + ancho + '" height="' + (H - my - 20) + '"/>');
       });
       if (puntos.length) {
-        var xi = function (p) { return mx + DATA.meses.indexOf(p.m) * ancho + ancho / 2; };
+        var xi = function (p) { return mx + MESES_ANIO.indexOf(p.m) * ancho + ancho / 2; };
         svg.push('<polyline class="l-acum" points="' + puntos.map(function (p) { return xi(p) + ',' + ySaldo(p.v); }).join(' ') + '"/>');
         puntos.forEach(function (p) { svg.push('<circle class="p-acum" cx="' + xi(p) + '" cy="' + ySaldo(p.v) + '" r="3.5"/>'); });
       }
@@ -823,7 +840,7 @@ __MARCA_FUENTES__
       g.innerHTML = svg.join('');
       g.querySelectorAll('.col-hover').forEach(function (r) {
         var mostrar = function (evt) {
-          var m = DATA.meses[+r.getAttribute('data-i')];
+          var m = MESES_ANIO[+r.getAttribute('data-i')];
           var filas = series.map(function (s) { return s.n + ': <b>' + clp(m[s.k] || 0) + '</b>'; });
           if (m.neto !== null && m.neto !== undefined) filas.push('Neto del mes: <b>' + clp(conProb ? m.neto : m.netoSinProbables) + '</b>');
           var punto = puntos.filter(function (p) { return p.m === m; })[0];
@@ -841,7 +858,7 @@ __MARCA_FUENTES__
         r.addEventListener('blur', function () { tip.style.display = 'none'; });
       });
       var totales = {};
-      series.forEach(function (s) { totales[s.k] = DATA.meses.reduce(function (a, m) { return a + (m[s.k] || 0); }, 0); });
+      series.forEach(function (s) { totales[s.k] = MESES_ANIO.reduce(function (a, m) { return a + (m[s.k] || 0); }, 0); });
       document.getElementById('fcLeyenda').innerHTML = series.map(function (s) {
         return '<li><span class="sw ' + s.cls + '"></span>' + s.n + ' · ' + clp(totales[s.k]) + '</li>';
       }).join('') + '<li><span class="sw l-acum"></span>Saldo acumulado desde el mes en curso (panel de abajo)</li>';
@@ -856,20 +873,20 @@ __MARCA_FUENTES__
     }
 
     // ---------- tabla de movimientos ----------
-    var MOVS = DATA.movimientos.slice();
+    var MOVS = MOVS_ANIO.dentro;
     // Por defecto (2026-10-16): desde el mes en curso, de lo más cercano a lo más lejano. Antes partía
     // por lo más lejano (fines de 2027) y lo vencido de hoy quedaba al fondo. En el teléfono, 20 filas.
     var LIMITE = window.matchMedia('(max-width: 640px)').matches ? 20 : 50;
     var orden = { k: 'fecha', dir: 1 }, limite = LIMITE;
     var fMes = document.getElementById('fMes');
-    var mesActual = futuros.length ? futuros[0].mes : String(DATA.hoy).slice(0, 7);
+    var mesActual = todosFuturos.length ? todosFuturos[0].mes : String(DATA.hoy).slice(0, 7);
     var MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
     var mesLargo = function (m) { var p = String(m).split('-'); return MESES_LARGOS[+p[1] - 1] + ' ' + p[0]; };
     var opDesde = document.createElement('option');
     opDesde.value = 'desde'; opDesde.textContent = 'Desde ' + mesCorto(mesActual) + ' (lo que viene)';
     fMes.insertBefore(opDesde, fMes.firstChild);
-    fMes.value = 'desde';
-    DATA.meses.slice().reverse().forEach(function (m) { var o = document.createElement('option'); o.value = m.mes; o.textContent = mesCorto(m.mes); fMes.appendChild(o); });
+    fMes.value = futuros.length ? 'desde' : '';      // un año sin meses por venir: todo lo del año
+    MESES_ANIO.slice().reverse().forEach(function (m) { var o = document.createElement('option'); o.value = m.mes; o.textContent = mesCorto(m.mes); fMes.appendChild(o); });
     var norm = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
     var CLASE = { real: 'Real', comprometido: 'Comprometido', probable: 'Probable', estimado: 'Estimado' };
     function pintarTabla() {
@@ -965,7 +982,7 @@ __MARCA_FUENTES__
       } catch (e) {}
       pintarSaldo(); pintarKpis(); pintarGrafico();
     }
-    document.getElementById('optSaldoMes').textContent = futuros.length ? mesCorto(futuros[0].mes) : 'este mes';
+    document.getElementById('optSaldoMes').textContent = todosFuturos.length ? mesCorto(todosFuturos[0].mes) : 'este mes';
     inputSaldo.value = miles(saldo0);
     inputSaldo.addEventListener('input', function () { var v = leerMonto(inputSaldo.value); if (v !== null) cambiarSaldo(v); });
     inputSaldo.addEventListener('change', function () { inputSaldo.value = miles(saldo0); });

@@ -2,7 +2,7 @@ import base64 as _base64
 import importlib.util
 import re
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import pytest
 
@@ -330,7 +330,7 @@ def test_la_ficha_enlaza_al_formulador_y_el_tablero_abre_enlaces_por_tag():
     assert "'#/req/' + encodeURIComponent(p.req)" in html and "'#/tag/' + encodeURIComponent(p.tag)" in html
     assert "enlaceFormuladorHtml(p) + enlaceCentroCostosHtml(p) + pdf" in html, "los enlaces van en la cabecera de la ficha"
     assert "/^#proyecto=([^&]+)/" in html and "window.addEventListener('hashchange', abrirDesdeEnlace)" in html
-    assert "if (abrirIngresoDe(tag)) return;" in html
+    assert "abrirIngresoDe(tag)) return;" in html
 
 
 def test_la_ficha_lleva_a_sus_facturas_en_el_centro_de_costos():
@@ -1162,3 +1162,37 @@ def test_la_ficha_del_proyecto_solo_lee_claves_que_trae_el_snapshot(tmp_path):
     assert leidas <= set(data["proyectos"][0]), sorted(leidas - set(data["proyectos"][0]))
     umbrales = set(re.findall(r"\bUMBRALES\.([a-z_]+)", ficha))
     assert umbrales <= set(data["umbrales"]), sorted(umbrales - set(data["umbrales"]))
+
+
+# ── EL AÑO DE CADA PROYECTO (2026-12-30) ─────────────────────────────────────
+def test_anio_de_un_proyecto_sigue_la_regla_del_portal():
+    def p(tag, req=None, inicio=None, cierre=None):
+        return {"tag": tag, "req": req, "fecha_inicio": inicio, "fecha_cierre": cierre}
+    reqs = {"31": {"apertura": "2025-12-11", "cierre": "2026-01-05"}, "280": {"apertura": "", "cierre": "2027-01-05"}}
+    assert bv.anio_proyecto(p("27001", "27001", date(2028, 1, 1)), reqs) == 2027      # el N° lleva el año
+    assert bv.anio_proyecto(p("31", "31", date(2026, 1, 2)), reqs) == 2025             # la apertura manda
+    assert bv.anio_proyecto(p("280", "280"), reqs) == 2027                             # sin apertura, el cierre
+    assert bv.anio_proyecto(p("40"), {"40": {"apertura": "2025-12-23"}}) == 2025       # el TAG es el N°
+    assert bv.anio_proyecto(p("MLER", None, date(2025, 11, 3))) == 2025
+    assert bv.anio_proyecto(p("CPMO"), {}, {"CPMO": 2025}) == 2025                     # su primer documento
+    assert bv.anio_proyecto(p("X")) == bv.ANIO_SIN_FECHA
+
+
+def test_los_totales_por_anio_suman_los_de_todos(tmp_path):
+    ruta = _wb_con_proyectos(tmp_path, [
+        {"TAG proyecto": "AAA", "Nombre del proyecto": "A", "Cliente": "Uno", "Fecha de inicio": date(2025, 3, 1)},
+        {"TAG proyecto": "BBB", "Nombre del proyecto": "B", "Cliente": "Uno", "Fecha de inicio": date(2026, 3, 1)},
+        {"TAG proyecto": "CCC", "Nombre del proyecto": "C", "Cliente": "Dos", "Fecha de inicio": date(2026, 4, 1),
+         "Monto de Venta (sin IVA)": None},
+    ])
+    data = bv.extraer_datos_saneados(ruta)
+    assert {p["tag"]: p["anio"] for p in data["proyectos"] + data["pendientes"]} == {"AAA": 2025, "BBB": 2026, "CCC": 2026}
+    por = data["por_anio"]
+    assert set(por) == {"", "2025", "2026"}          # todos juntos son los de siempre: no se repiten
+    for k in ("n_completos", "monto_venta_total", "margen_estimado_total"):
+        assert por["2025"]["kpis_proyectos"][k] + por["2026"]["kpis_proyectos"][k] == pytest.approx(data["kpis_proyectos"][k])
+        assert por[""]["kpis_proyectos"][k] == 0
+    assert por["2026"]["cobertura"]["n_proyectos"] == 2 and data["clientes_resumen"]["n_recurrentes"] == 1
+    assert por["2026"]["clientes_resumen"]["n_recurrentes"] == 0
+    assert por["2025"]["peso_cartera"] == {"AAA": 1.0}
+    assert set(por["2025"]) >= {"concentracion", "presupuesto", "clientes", "categorias"}

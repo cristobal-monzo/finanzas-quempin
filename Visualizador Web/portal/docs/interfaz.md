@@ -245,6 +245,9 @@ lista `#anPanel`. Decisiones del usuario del mismo día:
 - **El N° por año** (desde 2027): `pqSiguienteN` usa `anSiguienteN`: año + correlativo de 3 cifras (27001, 27002…;
   2028 → 28001); un N° eliminado se reusa solo si es del año. El Excel aplica la misma regla
   (`Sistema Intercambio/planilla_escritura.py`, `siguiente_del_anio`; `test_portal_anios.py` compara los dos).
+- **Dentro de cada herramienta** (2026-12-30, pedido del usuario): `anAplicar` y `alCargar` avisan a cada marco
+  (`anAlMarco` → `QuempinAnio.cambiar`, `../filtro-anio.js`). Qué año usa cada una y qué no se filtra: «El año elegido» en
+  `Visualizador Web/CLAUDE.md`.
 - Pruebas: `tests/portal/test_portal_anios.py`. Las demás pruebas parten con «Todos los años» (`_todos_los_anios` de
   `portal_comun.py`): sus datos llevan fechas relativas a hoy y cruzan de año.
 

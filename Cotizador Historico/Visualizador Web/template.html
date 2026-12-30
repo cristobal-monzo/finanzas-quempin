@@ -1140,7 +1140,15 @@
   // cualquier fitting al que no pudiera extraerle medida o material (136 de
   // 1193 compras, 11,4%, sin aviso). Ahora esos quedan en una hoja marcada
   // "(sin medida)", visibles y contables.
-  var ITEMS_VISIBLES = DATA.items;
+  // Dentro del Portal, solo las compras del año elegido en su cabecera (2026-12-30). El buscador sigue sobre todo el
+  // catálogo y pasaFiltros() deja lo del año. Al cambiar el año se redibuja sin recargar: el carrito vive en memoria.
+  function anioDeCompra(it) { return QuempinAnio.deFecha(it.fecha); }
+  function comprasDelAnio() {
+    var r = QuempinAnio.filtrar(DATA.items, anioDeCompra);
+    QuempinAnio.nota(r.fuera, 'compra', 'compras');
+    return r.dentro;
+  }
+  var ITEMS_VISIBLES = comprasDelAnio();
 
   function renderKPIs() {
     var row = document.getElementById('kpiRow');
@@ -1185,7 +1193,11 @@
   }
   var LEAF_INDEX = buildLeafIndex(ITEMS_VISIBLES);
   var MARKET_STATS = {};
-  LEAF_INDEX.forEach(function (h) { MARKET_STATS[h.hoja_clave] = h; });
+  function indexarMercado() {
+    MARKET_STATS = {};
+    LEAF_INDEX.forEach(function (h) { MARKET_STATS[h.hoja_clave] = h; });
+  }
+  indexarMercado();
 
   function buildCategoryTree(hojas) {
     var arbol = {};
@@ -1234,6 +1246,7 @@
   FILTROS.forEach(function (f) { searchState.filtros[f.clave] = ''; });
 
   function pasaFiltros(item, exceptoClave, exceptoAtributo) {
+    if (QuempinAnio.activo() && !QuempinAnio.vale(anioDeCompra(item) || QuempinAnio.SIN_FECHA)) return false;
     for (var clave in searchState.atributos) {
       if (clave === exceptoAtributo) continue;
       var elegido = searchState.atributos[clave];
@@ -1492,7 +1505,7 @@
         '<span class="ac-icon" aria-hidden="true">' + (ICONO_TIPO[s.tipo] || '🔎') + '</span>' +
         '<span class="ac-texto">' + highlight(s.texto, texto) + '</span>' +
         '<span class="ac-tipo">' + esc(ETIQUETA_TIPO[s.tipo] || '') + '</span>' +
-        '<span class="ac-n" title="compras">' + s.n + '</span></button>';
+        (QuempinAnio.activo() ? '' : '<span class="ac-n" title="compras">' + s.n + '</span>') + '</button>';
     }).join('');
     var input = document.getElementById('fSearch');
     input.setAttribute('aria-expanded', 'true');
@@ -2602,6 +2615,14 @@
 
   function render() { renderKPIs(); renderFolderBrowser(); renderSearch(); renderCart(); }
   render();
+  QuempinAnio.alCambiar(function () {
+    ITEMS_VISIBLES = comprasDelAnio();
+    LEAF_INDEX = buildLeafIndex(ITEMS_VISIBLES);
+    indexarMercado();
+    CATEGORY_TREE = buildCategoryTree(LEAF_INDEX);
+    folderState = { categoria: null, subcategoria: null, hoja: null };
+    render();
+  });
   } // end initApp
 })();
 </script>

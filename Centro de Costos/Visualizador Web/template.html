@@ -1038,7 +1038,11 @@
 
   // ---------- app (runs only after a correct password) ----------
   function initApp(DATA) {
-  var DOCS = DATA.documentos;
+  // Dentro del Portal, solo los documentos del año elegido en su cabecera (2026-12-30), por la fecha del documento: los
+  // KPI, los gráficos, los menús y la tabla salen de DOCS. Al cambiar el año, el tablero se vuelve a cargar.
+  var DEL_ANIO = QuempinAnio.filtrar(DATA.documentos, function (d) { return QuempinAnio.deFecha(d.fecha); });
+  var DOCS = DEL_ANIO.dentro;
+  QuempinAnio.nota(DEL_ANIO.fuera, 'documento', 'documentos');
   // «270 - Caldera Valdivia»: TAG + apodo del proyecto (columna «Apodo» del
   // Análisis Financiero, pedido 2026-11-05). El filtro sigue usando el nombre.
   var ETIQUETAS_PROYECTO = DATA.etiquetas_proyecto || {};
@@ -1476,6 +1480,8 @@
     if (tag && !state.proyecto) {
       var d0 = DOCS.filter(function (d) { return String(d.ref || '').toUpperCase().indexOf(tag + '-') === 0 && d.proyecto; })[0];
       if (d0) state.proyecto = d0.proyecto;
+      // Sus documentos son de otro año que el elegido: queda buscado, sin resultados, y la línea del año ofrece verlos
+      else if (DATA.documentos.some(function (d) { return String(d.ref || '').toUpperCase().indexOf(tag + '-') === 0; })) state.search = tag;
     }
     var o = (p.get('orden') || '').split('.');
     state.sortKey = 'fecha';

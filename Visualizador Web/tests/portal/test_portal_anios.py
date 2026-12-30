@@ -135,3 +135,21 @@ def test_el_n_del_anio_es_el_mismo_en_el_portal_y_en_el_excel(navegador, sitio):
         == [2027, 2026, 2027, 2025, 2026]
     assert pe.ANIO_CORRELATIVO == pagina.evaluate("ANIO_CORRELATIVO") == 2027
     assert not errores
+
+
+def test_el_anio_llega_a_las_herramientas_abiertas(navegador, sitio):
+    """2026-12-30: cambiar el año avisa a cada pestaña (../filtro-anio.js), también a la que se abre después."""
+    pagina, errores = _portal_con_datos(navegador, sitio, anios=False)
+    hoy = date.today().year
+    assert pagina.evaluate("anVista()") == [hoy]
+    pagina.evaluate("""() => {
+        window.__avisos = [];
+        const real = window.ventanaDe;
+        window.ventanaDe = (p) => { const w = real(p); if (w) w.QuempinAnio = { cambiar: (a) => window.__avisos.push([p.herr, a]) }; return w; };
+    }""")
+    _menu(pagina, "Centro de Costos")
+    pagina.wait_for_function("window.__avisos.length > 0")
+    assert pagina.evaluate("window.__avisos.at(-1)") == ["centro-costos", [hoy]]
+    pagina.evaluate("anElegir([2025])")
+    assert pagina.evaluate("window.__avisos.at(-1)") == ["centro-costos", [2025]]
+    assert not errores

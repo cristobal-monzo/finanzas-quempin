@@ -25,6 +25,7 @@ import json
 import re
 import sys
 from datetime import date, datetime
+from itertools import combinations
 from pathlib import Path
 
 import openpyxl
@@ -520,6 +521,125 @@ def escribir_reportes_cifrados(reportes: dict[str, dict], raiz_reportes: Path, c
     return len(vigentes)
 
 
+# ── EL AÑO DE CADA PROYECTO (2026-12-30) ─────────────────────────────────────
+# Dentro del Portal, el tablero muestra solo los proyectos del año elegido en su
+# cabecera. Los totales de esos años se calculan aquí, con las mismas funciones
+# que los de toda la cartera: el JavaScript solo elige cuál muestra.
+ANIO_SIN_FECHA = 2026       # lo que no trae ninguna fecha (igual que filtro-anio.js)
+ANIO_CORRELATIVO = 2027     # desde este año el N° lleva el año: 27001 -> 2027
+
+
+def _anio_de_fecha(valor) -> int | None:
+    if hasattr(valor, "year"):
+        return valor.year
+    texto = str(valor or "")
+    m = re.match(r"(20\d\d)-\d\d", texto) or re.match(r"\d\d-\d\d-(20\d\d)", texto)
+    return int(m.group(1)) if m else None
+
+
+def anio_proyecto(p: dict, requerimientos: dict[str, dict] | None = None,
+                  primer_costo: dict[str, int] | None = None) -> int:
+    """El año de un proyecto, con la regla del Portal (js/anios.js): el de su N°
+    si lo lleva (27001), el de la apertura de su requerimiento o, sin ella, el de
+    su cierre. Si la Planilla no lo dice: su fecha de inicio, el año de su primer
+    documento en el Centro de Costos o su fecha de cierre."""
+    numero = p.get("req") or (str(p["tag"]) if str(p["tag"]).isdigit() else None)
+    if numero and numero.isdigit() and 9999 < int(numero) < 100000 and 2000 + int(numero) // 1000 >= ANIO_CORRELATIVO:
+        return 2000 + int(numero) // 1000
+    r = (requerimientos or {}).get(numero) or {}
+    return (_anio_de_fecha(r.get("apertura")) or _anio_de_fecha(r.get("cierre")) or _anio_de_fecha(p.get("fecha_inicio"))
+            or (primer_costo or {}).get(str(p["tag"])) or _anio_de_fecha(p.get("fecha_cierre")) or ANIO_SIN_FECHA)
+
+
+def fechas_del_intercambio(raiz: Path | None) -> tuple[dict[str, dict], dict[str, int]]:
+    """(requerimientos por N°, año del primer documento por TAG) desde lo
+    publicado en el Intercambio. Sin la carpeta, vacíos: el año sale del libro."""
+    if raiz is None:
+        return {}, {}
+    def datos(nombre):
+        return (af.pf.intercambio.leer_publicacion(raiz, nombre) or {}).get("datos") or {}
+    reqs = {str(r.get("numero")): r for r in datos("requerimientos").get("requerimientos") or []}
+    primer: dict[str, int] = {}
+    for d in datos("documentos-proyecto").get("documentos") or []:
+        anio = _anio_de_fecha(d.get("fecha"))
+        if anio and d.get("tag"):
+            primer[str(d["tag"])] = min(anio, primer.get(str(d["tag"]), anio))
+    return reqs, primer
+
+
+def resumen_cartera(proyectos: list[dict], completos: list[dict]) -> dict:
+    """Los totales de una cartera (toda o la de unos años): clientes,
+    categorías, KPI, cobertura, sesgo, concentración y peso de cada proyecto.
+    `completos` todavía con su '_kpis_af'."""
+    clientes = calcular_clientes(completos)
+    pendientes_por_cliente: dict[str, int] = {}
+    for p in proyectos:
+        if not es_proyecto_completo(p) and p["cliente"] and not es_gastos_generales(p):
+            pendientes_por_cliente[p["cliente"]] = pendientes_por_cliente.get(p["cliente"], 0) + 1
+    for c in clientes:
+        c["proyectos_pendientes"] = pendientes_por_cliente.get(c["cliente"], 0)
+
+    n_completos = len(completos)
+    venta_total = sum(k["monto_venta"] for k in completos)
+    margen_estimado_total = sum(k["margen_estimado_cierre"] for k in completos)
+    notas = [k["nota"] for k in completos if k["nota"] is not None]
+    # Cuanto de la cartera real queda dentro del analisis: sin este dato el
+    # tablero no deja ver que parte de la venta cargada puede estar afuera.
+    proyectos_de_venta = [p for p in proyectos if not es_gastos_generales(p)]
+    # Análisis de cartera (fase 2): en qué se equivoca el presupuesto y de
+    # cuántos clientes depende el ingreso. El sesgo mira TODOS los proyectos
+    # (la función se queda con los terminados y completos); la concentración,
+    # toda la venta cargada, también la de proyectos que aún no entran.
+    ventas_por_cliente: dict[str, float] = {}
+    for p in proyectos_de_venta:
+        if p["cliente"] and p["monto_venta"]:
+            ventas_por_cliente[p["cliente"]] = ventas_por_cliente.get(p["cliente"], 0.0) + p["monto_venta"]
+    n_recurrentes = sum(1 for c in clientes if c["recurrente"])
+    pesos = calcular_peso_cartera(proyectos)
+    return {
+        "cobertura": {
+            "n_proyectos": len(proyectos_de_venta),
+            "n_completos": n_completos,
+            "venta_cargada_total": sum(p["monto_venta"] or 0 for p in proyectos_de_venta),
+            "venta_completos": venta_total,
+        },
+        "kpis_proyectos": {
+            "n_completos": n_completos,
+            "monto_venta_total": venta_total,
+            "costo_estimado_total": sum(k["costo_estimado_cierre"] for k in completos),
+            "margen_estimado_total": margen_estimado_total,
+            "margen_ponderado_pct": (margen_estimado_total / venta_total) if venta_total else None,
+            "n_en_curso": sum(1 for k in completos if k["en_curso"]),
+            "nota_promedio": (sum(notas) / len(notas)) if notas else None,
+            "n_requiere_atencion": sum(1 for k in completos if k["evaluacion"] == "Requiere atención"),
+            "n_con_alertas": sum(1 for k in completos if k["alertas"]),
+        },
+        "presupuesto": {"sesgo_categorias": af.sesgo_por_categoria([k["_kpis_af"] for k in completos])},
+        "concentracion": af.concentracion_cartera(ventas_por_cliente),
+        "clientes_resumen": {
+            "n_clientes": len(clientes),
+            "n_recurrentes": n_recurrentes,
+            "tasa_recompra": (n_recurrentes / len(clientes)) if clientes else None,
+        },
+        "clientes": clientes,
+        "categorias": calcular_categorias(completos),
+        "peso_cartera": {k["tag"]: pesos.get(k["tag"]) for k in completos},
+    }
+
+
+def resumenes_por_anio(proyectos: list[dict], completos: list[dict], anio_por_tag: dict[str, int]) -> dict[str, dict]:
+    """El resumen de cada selección posible de años que no son todos: clave
+    '2025' o '2025+2026', y '' para ninguno (un año sin proyectos todavía)."""
+    anios = sorted({anio_por_tag[p["tag"]] for p in proyectos if not es_gastos_generales(p)})
+    salida = {}
+    for n in range(len(anios)):
+        for elegidos in combinations(anios, n):
+            salida["+".join(map(str, elegidos))] = resumen_cartera(
+                [p for p in proyectos if anio_por_tag[p["tag"]] in elegidos],
+                [k for k in completos if anio_por_tag[k["tag"]] in elegidos])
+    return salida
+
+
 def extraer_datos_saneados(ruta_excel=None, pais: str = "CL", hoy: date | None = None) -> dict:
     """Arma el snapshot saneado completo: proyectos completos + sus KPIs y
     alertas, clientes (excluyendo incompletos), categorías, y la lista de
@@ -535,7 +655,6 @@ def extraer_datos_saneados(ruta_excel=None, pais: str = "CL", hoy: date | None =
     ws_detalle = wb[af.HOJA_DETALLE_COSTOS_REALES]
 
     proyectos = leer_proyectos(ws_proyectos)
-    peso_cartera_por_tag = calcular_peso_cartera(proyectos)
     detalle_subcategorias_por_tag = leer_detalle_subcategorias(ws_detalle)
 
     completos = []
@@ -544,7 +663,6 @@ def extraer_datos_saneados(ruta_excel=None, pais: str = "CL", hoy: date | None =
         if es_proyecto_completo(p):
             costos_reales = sumar_costos_reales_por_bucket(ws_detalle, p["tag"])
             kpi = calcular_kpis_proyecto(p, costos_reales, hoy)
-            kpi["peso_cartera_pct"] = peso_cartera_por_tag.get(p["tag"])
             kpi["detalle_subcategorias"] = detalle_subcategorias_por_tag.get(p["tag"], [])
             completos.append(kpi)
         elif not es_gastos_generales(p):
@@ -561,49 +679,28 @@ def extraer_datos_saneados(ruta_excel=None, pais: str = "CL", hoy: date | None =
             })
     pendientes.sort(key=_orden_pendiente)
 
-    clientes = calcular_clientes(completos)
-    categorias = calcular_categorias(completos)
+    cartera = resumen_cartera(proyectos, completos)
+    pesos = cartera.pop("peso_cartera")
+    for k in completos:
+        k["peso_cartera_pct"] = pesos.get(k["tag"])
     # Solo contra el libro real de Chile se pregunta qué reportes quedaron
     # desactualizados: un test con un Excel temporal no debe leer el manifiesto real.
     es_real = pais == "CL" and Path(ruta_excel).resolve() == Path(af.RUTA_EXCEL).resolve()
-    reportes_pdf = reportes_pdf_publicables(completos, categorias, rutas["raiz_reportes"],
+    reportes_pdf = reportes_pdf_publicables(completos, cartera["categorias"], rutas["raiz_reportes"],
                                             _reportes_desactualizados() if es_real else None)
 
-    pendientes_por_cliente: dict[str, int] = {}
-    for p in proyectos:
-        if not es_proyecto_completo(p) and p["cliente"] and not es_gastos_generales(p):
-            pendientes_por_cliente[p["cliente"]] = pendientes_por_cliente.get(p["cliente"], 0) + 1
-    for c in clientes:
-        c["proyectos_pendientes"] = pendientes_por_cliente.get(c["cliente"], 0)
-
-    kpis_af_todos = [k["_kpis_af"] for k in completos]
+    # El año de cada proyecto, para el selector del Portal
+    requerimientos, primer_costo = fechas_del_intercambio(af.PAISES[pais].get("raiz_intercambio") if es_real else None)
+    anio_por_tag = {p["tag"]: anio_proyecto(p, requerimientos, primer_costo) for p in proyectos}
+    por_anio = resumenes_por_anio(proyectos, completos, anio_por_tag)
+    for k in completos + pendientes:
+        k["anio"] = anio_por_tag[k["tag"]]
     for k in completos:
         del k["_kpis_af"]
+    ingreso = datos_para_ingreso(ws_proyectos, proyectos) if cfg.get("ingreso") else None
+    for fila, p in zip((ingreso or {}).get("proyectos", []), proyectos):
+        fila["anio"] = anio_por_tag[p["tag"]]
 
-    n_completos = len(completos)
-    venta_total = sum(k["monto_venta"] for k in completos)
-    margen_estimado_total = sum(k["margen_estimado_cierre"] for k in completos)
-    notas = [k["nota"] for k in completos if k["nota"] is not None]
-    # Cuanto de la cartera real queda dentro del analisis: sin este dato el
-    # tablero no deja ver que parte de la venta cargada puede estar afuera.
-    proyectos_de_venta = [p for p in proyectos if not es_gastos_generales(p)]
-    cobertura = {
-        "n_proyectos": len(proyectos_de_venta),
-        "n_completos": n_completos,
-        "venta_cargada_total": sum(p["monto_venta"] or 0 for p in proyectos_de_venta),
-        "venta_completos": venta_total,
-    }
-    # Análisis de cartera (fase 2): en qué se equivoca el presupuesto y de
-    # cuántos clientes depende el ingreso. El sesgo mira TODOS los proyectos
-    # (la función se queda con los terminados y completos); la concentración,
-    # toda la venta cargada, también la de proyectos que aún no entran.
-    sesgo_categorias = af.sesgo_por_categoria(kpis_af_todos)
-    ventas_por_cliente: dict[str, float] = {}
-    for p in proyectos_de_venta:
-        if p["cliente"] and p["monto_venta"]:
-            ventas_por_cliente[p["cliente"]] = ventas_por_cliente.get(p["cliente"], 0.0) + p["monto_venta"]
-    concentracion = af.concentracion_cartera(ventas_por_cliente)
-    n_recurrentes = sum(1 for c in clientes if c["recurrente"])
     return {
         "generado": datetime.now().strftime("%d-%m-%Y %H:%M"),
         "pais": pais,
@@ -619,32 +716,13 @@ def extraer_datos_saneados(ruta_excel=None, pais: str = "CL", hoy: date | None =
             "alerta_sobrecosto": af.UMBRAL_ALERTA_SOBRECOSTO,
             "alerta_costo_incompleto": af.UMBRAL_ALERTA_COSTO_INCOMPLETO,
         },
-        "cobertura": cobertura,
-        "kpis_proyectos": {
-            "n_completos": n_completos,
-            "monto_venta_total": venta_total,
-            "costo_estimado_total": sum(k["costo_estimado_cierre"] for k in completos),
-            "margen_estimado_total": margen_estimado_total,
-            "margen_ponderado_pct": (margen_estimado_total / venta_total) if venta_total else None,
-            "n_en_curso": sum(1 for k in completos if k["en_curso"]),
-            "nota_promedio": (sum(notas) / len(notas)) if notas else None,
-            "n_requiere_atencion": sum(1 for k in completos if k["evaluacion"] == "Requiere atención"),
-            "n_con_alertas": sum(1 for k in completos if k["alertas"]),
-        },
-        "presupuesto": {"sesgo_categorias": sesgo_categorias},
-        "concentracion": concentracion,
-        "clientes_resumen": {
-            "n_clientes": len(clientes),
-            "n_recurrentes": n_recurrentes,
-            "tasa_recompra": (n_recurrentes / len(clientes)) if clientes else None,
-        },
+        **cartera,      # cobertura, kpis_proyectos, presupuesto, concentracion, clientes y categorias
+        "por_anio": por_anio,
         "proyectos": completos,
-        "clientes": clientes,
-        "categorias": categorias,
         "pendientes": pendientes,
         "reportes_pdf": reportes_pdf,
         # Pestaña «Ingresar datos»: None en Perú (la pestaña no aparece).
-        "ingreso": datos_para_ingreso(ws_proyectos, proyectos) if cfg.get("ingreso") else None,
+        "ingreso": ingreso,
     }
 
 

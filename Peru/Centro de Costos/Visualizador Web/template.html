@@ -859,7 +859,11 @@
 
   // ---------- app (runs only after a correct password) ----------
   function initApp(DATA) {
-  var DOCS = DATA.documentos;
+  // Dentro del Portal, solo los documentos del año elegido en su cabecera (2026-12-30), por la fecha del documento: los
+  // KPI, los gráficos, los menús y la tabla salen de DOCS. Al cambiar el año, el tablero se vuelve a cargar.
+  var DEL_ANIO = QuempinAnio.filtrar(DATA.documentos, function (d) { return QuempinAnio.deFecha(d.fecha); });
+  var DOCS = DEL_ANIO.dentro;
+  QuempinAnio.nota(DEL_ANIO.fuera, 'documento', 'documentos');
   var root = document.getElementById('vizRoot');
   var tooltip = document.getElementById('vizTooltip');
 

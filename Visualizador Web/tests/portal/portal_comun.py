@@ -127,6 +127,7 @@ def _sitio(raiz: Path):
                     ignore=shutil.ignore_patterns("docs", "*.py", "*.md", "__pycache__"))
     shutil.copytree(PORTAL.parents[1] / "marca", raiz / "finanzas-quempin" / "marca")
     shutil.copy2(PORTAL.parents[1] / "numeros.js", raiz / "finanzas-quempin" / "numeros.js")   # como lo deja publicar.py
+    shutil.copy2(PORTAL.parents[1] / "filtro-anio.js", raiz / "finanzas-quempin" / "filtro-anio.js")   # el año, común con las herramientas
     shutil.copy2(PORTAL.parents[1] / "candado.js", raiz / "finanzas-quempin" / "candado.js")   # abre el resumen del teléfono
     shutil.copy2(PORTAL.parents[1] / "cuenta.js", raiz / "finanzas-quempin" / "cuenta.js")     # la cuenta Microsoft 365
     shutil.copy2(PORTAL.parents[1] / "qrcode.min.js", raiz / "finanzas-quempin" / "qrcode.min.js")   # el QR del Pañol

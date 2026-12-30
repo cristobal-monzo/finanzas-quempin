@@ -1635,6 +1635,25 @@
   function initApp(DATA) {
   var root = document.getElementById('vizRoot');
   var tooltip = document.getElementById('vizTooltip');
+  // Dentro del Portal, solo los proyectos del año elegido en su cabecera (2026-12-30), completos, pendientes y en «Ingresar
+  // datos». Los totales de esos años vienen calculados (DATA.por_anio, build_visualizador.py): aquí solo se eligen. Al
+  // cambiar el año, el tablero se vuelve a cargar.
+  var TODOS = DATA;
+  DATA = (function () {
+    var filas = DATA.proyectos.concat(DATA.pendientes);
+    var r = QuempinAnio.filtrar(filas, function (p) { return p.anio; });
+    QuempinAnio.nota(r.fuera, 'proyecto', 'proyectos');
+    if (!r.n) return DATA;
+    var anios = {};
+    filas.forEach(function (p) { if (QuempinAnio.vale(p.anio)) anios[p.anio] = true; });
+    var del = DATA.por_anio[Object.keys(anios).sort().join('+')] || DATA.por_anio[''];
+    var d = {};
+    Object.keys(DATA).forEach(function (k) { d[k] = del[k] === undefined ? DATA[k] : del[k]; });
+    d.proyectos = DATA.proyectos.filter(function (p) { return QuempinAnio.vale(p.anio); });
+    d.proyectos.forEach(function (p) { p.peso_cartera_pct = del.peso_cartera[p.tag]; });
+    d.pendientes = DATA.pendientes.filter(function (p) { return QuempinAnio.vale(p.anio); });
+    return d;
+  })();
   var PROYECTOS = DATA.proyectos;
   var CLIENTES = DATA.clientes;
   var PENDIENTES = DATA.pendientes;
@@ -3059,12 +3078,14 @@
     como.open = leerLS('af_ingreso_como', true) !== false;
     como.addEventListener('toggle', function () { guardarLS('af_ingreso_como', como.open); });
     function enCurso(p) { var a = efectivo(p.tag, '% Avance'); return typeof a !== 'number' || a < 1; }
+    // Los del año elegido en el Portal; los gastos internos y un cambio sin enviar se ven siempre
+    function delAnio(p) { return p.gastos_generales || !!borrador[p.tag] || QuempinAnio.vale(p.anio); }
     function todasLasFilas() {
       var nuevos = Object.keys(borrador).filter(function (t) { return borrador[t].nuevo; }).map(function (t) {
         return { tag: t, nombre: borrador[t].nuevo.nombre, cliente: '', nuevo: true, gastos_generales: false, valores: {} };
       });
       function orden(p) { return p.gastos_generales ? 3 : (faltanAhora(p).length ? 0 : (enCurso(p) ? 1 : 2)); }
-      return nuevos.concat(ING.proyectos.slice().sort(function (a, b) {
+      return nuevos.concat(ING.proyectos.filter(delAnio).sort(function (a, b) {
         return orden(a) - orden(b) || String(a.nombre).localeCompare(String(b.nombre), 'es');
       }));
     }
@@ -3162,7 +3183,7 @@
     // cuándo son los valores que se ven (los del último tablero publicado).
     var cajaProgreso = document.getElementById('ingProgreso');
     function renderProgreso() {
-      var reales = ING.proyectos.filter(function (p) { return !p.gastos_generales; });
+      var reales = ING.proyectos.filter(function (p) { return !p.gastos_generales && delAnio(p); });
       if (!reales.length) { cajaProgreso.hidden = true; return; }
       var completos = reales.filter(function (p) { return !faltanAhora(p).length; }).length;
       var faltan = reales.length - completos;
@@ -3582,17 +3603,20 @@
     var aviso = document.getElementById('avisoEnlace');
     if (aviso) aviso.remove();
     if (PROYECTOS.some(function (p) { return p.tag === tag; })) { irAlProyecto(tag); return; }
-    if (abrirIngresoDe(tag)) return;
+    var deOtro = TODOS.proyectos.concat(TODOS.pendientes).filter(function (p) { return p.tag === tag && !QuempinAnio.vale(p.anio); })[0];
+    if (!deOtro && abrirIngresoDe(tag)) return;
     document.querySelector('.viz-tab-btn[data-tab="tabProyectos"]').click();
     var div = document.createElement('div');
     div.id = 'avisoEnlace';
     div.className = 'aviso-enlace';
     div.setAttribute('role', 'status');
-    div.innerHTML = 'El proyecto <b>' + esc(tag) + '</b> todavía no está en este tablero: aparece cuando se vuelve a publicar ' +
+    div.innerHTML = deOtro ? 'El proyecto <b>' + esc(deOtro.nombre) + '</b> es de ' + deOtro.anio + ' y no se ve por el año elegido.'
+      : 'El proyecto <b>' + esc(tag) + '</b> todavía no está en este tablero: aparece cuando se vuelve a publicar ' +
       '(lo que envió el Formulador se aplica en la carpeta del equipo cada 5 minutos).';
     var destino = document.getElementById('tabProyectos');
     destino.insertBefore(div, destino.firstChild);
   }
+  QuempinAnio.volverAPestana();
   abrirDesdeEnlace();
   window.addEventListener('hashchange', abrirDesdeEnlace);
   } // end initApp
