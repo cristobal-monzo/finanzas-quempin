@@ -1062,6 +1062,7 @@ function adOcupado(doc) {
 function adPortalOcupado() {
   if (adOcupado(document)) return true;
   if (planif.porGuardar.size || planif.guardando || ej.porGuardar || ej.guardando) return true;
+  if (ter.tocada) return true;      // la oficina de terreno es de otro sitio: no se sabe si quedó algo sin guardar
   try { if (localStorage.getItem(LS_PL_PENDIENTE) || localStorage.getItem(LS_EJ_PENDIENTE)) return true; } catch (e) { /* nada */ }
   return false;
 }
