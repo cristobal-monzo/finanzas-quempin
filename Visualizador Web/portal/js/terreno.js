@@ -31,15 +31,16 @@ function terAlMostrar() {
    para no perder lo que esté a medias al pasar a «Avances» o a otra herramienta. Con una pauta, cambia solo el «#» de la
    dirección: la oficina no se recarga y, si hay cambios sin guardar, ella pregunta. */
 function terModo(modo, p) {
+  const ir = p === 'nuevo' ? terUrl() + '#/nuevo' : p ? terEnlace(p) : '';      // una pauta, o el formulario de «Nuevo proyecto»
   ter.modo = modo;
   const oficina = modo === 'oficina';
   if (oficina && !ter.marco) {
     const f = crear('iframe');
     f.title = 'Oficina de la Pauta de terreno';
-    f.src = p ? terEnlace(p) : terUrl();
+    f.src = ir || terUrl();
     ter.marco = f;
     $('#terOficina').append(f);
-  } else if (oficina && p) ter.marco.src = terEnlace(p);
+  } else if (oficina && ir) ter.marco.src = ir;
   $('#vistaTerreno').classList.toggle('con-oficina', oficina);
   $('#terOficina').hidden = !oficina;
   $('#terCuerpo').hidden = oficina;
@@ -129,10 +130,10 @@ function terPintar() {
   terPintarLista(lista);
   if (buscando) q.focus();
 }
-function terBotonOficina(txt) {
+function terBotonOficina(txt, p) {
   const b = crear('button', 'cx-enlace', txt);
   b.type = 'button';
-  b.addEventListener('click', () => terModo('oficina'));
+  b.addEventListener('click', () => terModo('oficina', p));
   return b;
 }
 function terPintarLista(cont) {
@@ -144,7 +145,7 @@ function terPintarLista(cont) {
   cont.replaceChildren();
   if (!palabras.length && !ter.datos.proyectos.length) {
     const v = crear('div', 'pn-vacio');
-    v.append(crear('p', '', 'La app todavía no tiene pautas publicadas.'), terBotonOficina('Ingresar una pauta'));
+    v.append(crear('p', '', 'La app todavía no tiene pautas publicadas.'), terBotonOficina('Ingresar una pauta', 'nuevo'));
     cont.append(v);
     return;
   }
@@ -323,6 +324,8 @@ $('#terModos').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (b) terModo(b.dataset.modo);
 });
+// (+): crear un proyecto se hace en la oficina, con su cuenta
+$('#terNuevo').addEventListener('click', () => terModo('oficina', 'nuevo'));
 // Un clic la abre aquí; con Ctrl, Shift o el botón del medio sigue siendo un enlace a otra pestaña
 $('#dlgTerAbrir').addEventListener('click', (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
