@@ -36,7 +36,8 @@ const nt = {
   avisos: ntGrupo(),        // id → aviso
   leidas: ntGrupo(),        // «CM|aviso:abc» → { usuario, id, t }
   lista: [],                // las notificaciones de quien trabaja, ya ordenadas
-  leida: 0, leyendo: null, guardando: false, porGuardar: new Set(), error: null,
+  leida: 0, leyo: false,    // cuándo se intentó leer la carpeta; si alguna vez se pudo
+  leyendo: null, guardando: false, porGuardar: new Set(), error: null,
   editando: null            // el aviso que se está escribiendo (null = uno nuevo)
 };
 // Quién puede dar avisos al equipo: los del registro y los administradores de accesos
@@ -85,7 +86,7 @@ const NT_TIPOS = {
 };
 async function ntCarpeta(dir, nombre, crear) {
   try { return await (await dir.getDirectoryHandle('publicado', { create: crear })).getDirectoryHandle(nombre, { create: crear }); }
-  catch (e) { if (crear) throw e; return null; }      // todavía nadie escribió nada
+  catch (e) { if (crear || !e || e.name !== 'NotFoundError') throw e; return null; }      // no existe: todavía nadie escribió nada
 }
 function ntUnir(g) {
   const ef = new Map();
@@ -156,9 +157,13 @@ function ntCargar() {
     await ntLeerCarpeta(dir, NT_AVISOS);
     await ntLeerCarpeta(dir, NT_LEIDAS);
     nt.error = null;
+    nt.leyo = true;
   })().catch((e) => { console.error(e); nt.error = e; }).then(() => {
     nt.leyendo = null;
     nt.leida = Date.now();
+    // El Recorrido cambió de carpeta mientras se leía (con SharePoint, la primera vuelta es la guardada y puede no tener
+    // permiso, 2026-12-30): lo que vale, también para guardar, es la de ahora
+    if (rc.dir && rc.dir !== dir) { ntCargar(); return; }
     if (nt.porGuardar.size && !nt.guardando && !nt.error) ntGuardar();
     ntPintar();
   });
@@ -234,8 +239,8 @@ function ntArmar() {
         texto: nom + ' ' + ntDiaTexto(d) + ntHora(f), ir: irProyecto(t) });
     });
     t.avisos.forEach((a) => lista.push({ id: 'rc:' + k + ':' + ntHuella(a), tipo: 'revisar', proyecto: t, texto: a, ir: irProyecto(t) }));
-    // Solo con las leídas ya leídas de la carpeta: antes, todo parecería la primera vez
-    if (nt.leida && (base || rcEscribe())) lista.push({ id: 'cargo:' + k, tipo: 'cargo', proyecto: t, texto: 'Quedaste a cargo de este proyecto', ir: irProyecto(t), base: !base });
+    // Solo con las leídas ya leídas de la carpeta: antes, o si no se pudo leer, todo parecería la primera vez
+    if (nt.leyo && (base || rcEscribe())) lista.push({ id: 'cargo:' + k, tipo: 'cargo', proyecto: t, texto: 'Quedaste a cargo de este proyecto', ir: irProyecto(t), base: !base });
   });
   // Lo de otros en mis proyectos, por proyecto, persona y día: «ES hizo 3 cambios»
   const desde = new Date(Date.now() - NT_DIAS_CAMBIO * DIA).toISOString();
