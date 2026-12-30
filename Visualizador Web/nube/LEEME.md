@@ -81,10 +81,12 @@ PC: nube.py subir ──GET /sync/escritos, /sync/escrito──▶ la deja en la
   Diciembre 2026 1218-1530.pdf», una copia «… (2).json» de OneDrive), sin `\ / : * ? " < > |`, sin caracteres de
   control ni los invisibles que dan vuelta el texto (`x<U+202E>gpj.exe` se vería `xexe.jpg`), sin punto inicial. Lo que la
   puerta rechaza (400) se anota y se salta: no corta la vuelta.
-- **Pendiente para la etapa 5 (capacidad)**: el índice pasó de ~155 a ~660 filas y se lee entero cada vez que algo cambia
-  (la presencia cambia seguido). Con una persona sobra; con el equipo entero en la nube, las filas leídas al día pasarían
-  los 5 millones gratis de D1. Antes del cambio: índice por partes (lo cambiado desde la marca, más lo borrado) o
-  `procesado/` aparte, a pedido de la vista.
+- **Índice por partes (2026-12-30, capacidad para el equipo entero)**: la tabla `cambios` guarda el orden de los cambios
+  (una fila por ruta, la llenan disparadores de `schema.sql`). El Portal manda `desde` y `n` (hasta dónde leyó) y el Worker
+  contesta solo lo que cambió después y lo que se quitó (`parcial`, `quitados`); sin `n`, o con uno que la base no dio, va
+  el índice completo. Antes, cada cambio hacía leer las ~700 filas a cada navegador (D1 gratis: 5 millones al día).
+- **La cola se limpia**: lo aplicado se borra de `escritos` a los 3 días (ya está en la carpeta); lo rechazado se queda. Lo
+  que la nube escribió en `publicado/` se recuerda aparte, en la tabla `propias`.
 - Pruebas: `pruebas/escritos.test.mjs`, `tests/portal/test_portal_nube.py`, `Sistema Intercambio/tests/test_nube.py` y la
   de punta a punta `tests/test_nube_integracion.py` (los dos Workers en Node sobre `pruebas/d1.mjs` y `nube.py` por HTTP).
 
@@ -172,6 +174,9 @@ npm run pruebas      # node --test; también corre en pytest (tests/test_nube_wo
 npm run publicar     # pruebas + wrangler deploy
 npx wrangler deploy --config wrangler.sync.toml      # la puerta del PC
 ```
+
+**Si cambia `schema.sql`**: primero la base (`npx wrangler d1 execute portal --remote --file=schema.sql`, se puede repetir),
+después los Workers. La cuenta va fija en los dos `wrangler*.toml` (`account_id`).
 
 **Orden** cuando cambia una regla compartida (`rutas.js`, `RUTA_VALIDA`): primero los dos Workers, después el merge a
 `master`. `nube.py` corre desde la carpeta principal cada 5 minutos y sube con la regla nueva apenas entra.
