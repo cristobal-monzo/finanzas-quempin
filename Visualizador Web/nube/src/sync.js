@@ -19,6 +19,8 @@ const RUTA_VALIDA = /^((publicado|buzon)\/([A-Za-z0-9._\- ]{1,64}\/)*[^\\\/:*?"<
 const SHA_VALIDO = /^[0-9a-f]{16,64}$/;
 const MAX_ARCHIVO = 1900 * 1024;      // D1: hasta 2 MB por fila
 
+const GUARDAR_MS = 3 * 24 * 3600 * 1000;      // lo aplicado sigue en la cola 3 días, para revisar
+
 const json = (datos, status = 200) => new Response(JSON.stringify(datos), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
 });
@@ -90,7 +92,7 @@ export default {
           'SELECT id, ruta, op, tipo, length(d) AS n, quien, creado FROM escritos WHERE aplicado IS NULL ORDER BY id LIMIT 200'
         ).all();
         const propias = await env.DB.prepare(
-          "SELECT DISTINCT ruta FROM escritos WHERE op = 'poner' AND substr(ruta, 1, 10) = 'publicado/'"
+          'SELECT ruta FROM propias'
         ).all();
         return json({ pendientes: results, propias: propias.results.map((r) => r.ruta) });
       }
@@ -115,9 +117,12 @@ export default {
         for (const x of lista) {
           pasos.push(env.DB.prepare('UPDATE escritos SET aplicado = ?1, resultado = ?2 WHERE id = ?3 AND aplicado IS NULL')
             .bind(ahora, String(x.resultado || 'aplicado').slice(0, 300), x.id));
-          pasos.push(env.DB.prepare("UPDATE archivos SET sha = 'aplicado' WHERE sha = ?1").bind('nube-' + x.id));
+          pasos.push(env.DB.prepare("UPDATE archivos SET sha = 'aplicado' WHERE ruta = (SELECT ruta FROM escritos WHERE id = ?1) AND sha = ?2")
+            .bind(x.id, 'nube-' + x.id));
         }
-        if (pasos.length) await env.DB.batch([...pasos, marcar(env.DB)]);
+        // La cola no crece sin fin: lo que ya está en la carpeta se suelta a los GUARDAR_MS; lo rechazado se queda
+        pasos.push(env.DB.prepare("DELETE FROM escritos WHERE aplicado < ?1 AND resultado LIKE 'aplicado%'").bind(ahora - GUARDAR_MS));
+        if (lista.length) await env.DB.batch([...pasos, marcar(env.DB)]);
         return json({ ok: true, n: lista.length });
       }
     } catch (e) {

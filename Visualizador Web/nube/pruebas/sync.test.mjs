@@ -103,7 +103,9 @@ test('/api/datos/indice da huellas y horas, sin contenido', async () => {
   assert.equal(r.headers.get('cache-control'), 'no-store');
   const indice = await r.json();
   assert.match(indice.cambio, /^[0-9a-z]+-[0-9a-f]{8}$/);
+  assert.equal(indice.n, 2);
   delete indice.cambio;
+  delete indice.n;
   assert.deepEqual(indice, {
     revisado: '2026-12-18T10:00:00-03:00',
     archivos: {
@@ -153,4 +155,64 @@ test('/api/datos/indice con la marca que ya tiene: igual, sin recorrer la tabla;
   const otro = await (await api(env, '/api/datos/indice?desde=' + cambio)).json();
   assert.notEqual(otro.cambio, cambio);
   assert.ok(otro.archivos['publicado/x.json']);
+});
+
+test('/api/datos/indice por partes: solo lo cambiado y lo quitado desde n, sin recorrer archivos', async () => {
+  _limpiarCache();
+  const env = await sembrado();
+  const pc = (ruta, op) => pedir({ DB: env.DB, CLAVE_SYNC: CLAVE }, ruta, op);
+  const todo = await (await api(env, '/api/datos/indice')).json();
+  await pc('/sync/archivo?ruta=publicado/x.json&sha=2222222222222222&m=7', { metodo: 'PUT', cuerpo: '{}' });
+  await pc('/sync/archivo?ruta=publicado/x.json&sha=3333333333333333&m=8', { metodo: 'PUT', cuerpo: '{}' });
+  await pc('/sync/archivo?ruta=publicado/requerimientos.json', { metodo: 'DELETE' });
+  const sql = [];
+  const prep = env.DB.prepare;
+  env.DB.prepare = (s) => { sql.push(s); return prep(s); };
+  const parte = await (await api(env, `/api/datos/indice?desde=${todo.cambio}&n=${todo.n}`)).json();
+  env.DB.prepare = prep;
+  assert.ok(!sql.some((s) => /FROM archivos/.test(s)));
+  assert.equal(parte.parcial, true);
+  assert.deepEqual(parte.archivos, { 'publicado/x.json': { sha: '3333333333333333', m: 8 } });
+  assert.deepEqual(parte.quitados, ['publicado/requerimientos.json']);
+  assert.ok(parte.n > todo.n);
+  // Solo cambió la hora de revisión: parcial y vacío
+  await pc('/sync/revisado?t=2026-12-18T10:15:00-03:00', { metodo: 'PUT' });
+  const hora = await (await api(env, `/api/datos/indice?desde=${parte.cambio}&n=${parte.n}`)).json();
+  assert.deepEqual([hora.parcial, hora.archivos, hora.quitados, hora.revisado], [true, {}, [], '2026-12-18T10:15:00-03:00']);
+  // Vuelve lo que se había quitado
+  await pc('/sync/archivo?ruta=publicado/requerimientos.json&sha=4444444444444444&m=9', { metodo: 'PUT', cuerpo: '{}' });
+  const vuelve = await (await api(env, `/api/datos/indice?desde=${hora.cambio}&n=${hora.n}`)).json();
+  assert.deepEqual([Object.keys(vuelve.archivos), vuelve.quitados], [['publicado/requerimientos.json'], []]);
+  // Una n que esta base no dio (base nueva) o que no es un número: todo
+  for (const n of ['999999', 'x', '-1', '0']) {
+    const r = await (await api(env, `/api/datos/indice?desde=otra&n=${n}`)).json();
+    assert.equal(r.parcial, undefined, n);
+    assert.equal(Object.keys(r.archivos).length, 3, n);
+  }
+});
+
+test('el esquema se puede aplicar otra vez sobre una base con datos', async () => {
+  const { readFileSync } = await import('node:fs');
+  const env = await sembrado();
+  const ver = () => env.DB._db.prepare('SELECT n, ruta FROM cambios ORDER BY n').all().map((x) => ({ ...x }));
+  const antes = ver();
+  env.DB._db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+  assert.deepEqual(ver(), antes);
+});
+
+test('la cola suelta lo aplicado a los 3 días; lo rechazado, lo pendiente y las propias se quedan', async () => {
+  const env = { DB: d1DeMentira(), CLAVE_SYNC: CLAVE };
+  const db = env.DB._db;
+  const viejo = Date.now() - 4 * 24 * 3600 * 1000;
+  const poner = db.prepare("INSERT INTO escritos (ruta, op, d, creado, aplicado, resultado) VALUES (?, 'poner', '{}', ?, ?, ?)");
+  poner.run('publicado/presencia/a.json', viejo, viejo, 'aplicado');
+  poner.run('buzon/b.json', viejo, viejo, 'rechazado: ya hay un archivo');
+  poner.run('buzon/c.json', viejo, null, null);
+  poner.run('publicado/presencia/a.json', Date.now(), null, null);
+  const r = await pedir(env, '/sync/aplicados', { metodo: 'POST', cuerpo: JSON.stringify([{ id: 4, resultado: 'aplicado' }]) });
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.deepEqual(db.prepare('SELECT id FROM escritos ORDER BY id').all().map((x) => x.id), [2, 3, 4]);
+  const cola = await (await pedir(env, '/sync/escritos')).json();
+  assert.deepEqual(cola.propias, ['publicado/presencia/a.json']);
+  assert.deepEqual(cola.pendientes.map((x) => x.id), [3]);
 });
