@@ -48,6 +48,13 @@ def test_cruce_por_requerimiento():
     assert datos["sinVincular"]["documentos"] == 1
 
 
+def test_el_apodo_viaja_con_el_proyecto_solo_si_tiene():
+    datos = pj.cruzar(REQS, [{"tag": "FCH1", "req": "261", "nombre": "FACH 1", "apodo": "Sala FACH"},
+                             {"tag": "UMAG", "req": "280", "nombre": "UMAG", "apodo": None}], [], [], {})
+    por_req = {p["req"]: p for p in datos["proyectos"]}
+    assert por_req["261"]["apodo"] == "Sala FACH" and "apodo" not in por_req["280"]
+
+
 def test_un_req_con_dos_tag_es_conflicto_y_no_se_adivina():
     datos = pj.cruzar(REQS, [{"tag": "AAA", "req": "280"}, {"tag": "BBB", "req": "280"}], [], [], {})
     (p,) = [p for p in datos["proyectos"] if p["req"] == "280"]

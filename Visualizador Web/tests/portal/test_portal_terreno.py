@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Portal QUEMPIN: la Pauta de terreno (2026-12-30), los avances de la app de terreno (publicado/terreno.json), solo para
-ver. Con los datos de ejemplo del documento de la integración, que son los del esquema."""
+"""Portal QUEMPIN: la Pauta de terreno (2026-12-30), los avances de la app de terreno (publicado/terreno.json), y su
+oficina (la web de la app, en un marco). Con los datos de ejemplo del documento de la integración, que son los del esquema."""
 import copy
 from datetime import timedelta
 
@@ -15,6 +15,18 @@ CAPTURAS = os.environ.get("QUEMPIN_CAPTURAS")
 def _foto(pagina, nombre):
     if CAPTURAS:
         pagina.screenshot(path=f"{CAPTURAS}/{nombre}.png")
+
+
+def _oficina_de_mentira(pagina):
+    """La web de la app, que es de otro sitio: aquí, una página con un campo."""
+    pagina.context.route(OFICINA + "**", lambda r: r.fulfill(content_type="text/html", body="<!doctype html><title>Oficina</title><h1>Oficina</h1><input id='x'>"))
+
+
+def _marco(pagina):
+    pagina.wait_for_function("() => document.querySelector('#terOficina iframe')")
+    marco = pagina.locator("#terOficina iframe").element_handle().content_frame()
+    marco.locator("#x").wait_for()
+    return marco
 
 
 def _terreno(navegador, sitio, datos=EJEMPLO, **kw):
@@ -67,8 +79,38 @@ def test_el_detalle_dice_quien_falta_por_reportar_y_abre_ese_proyecto(navegador,
     assert "Falta el reporte de Ejemplo" in dias[0] and "29" in dias[0] and "Todos reportaron" in dias[1]
     a = pagina.locator("#dlgTerAbrir")
     assert a.get_attribute("href") == OFICINA + "#/p/req%3A9003"      # el «:» va codificado
-    assert a.get_attribute("rel") == "noopener" and a.get_attribute("target") == "_blank"
+    assert "↗" not in a.inner_text() and a.get_attribute("rel") == "noopener" and a.get_attribute("target") == "_blank"
     _foto(pagina, "detalle")
+    assert not errores
+    pagina.context.close()
+
+
+def test_la_oficina_se_trabaja_dentro_y_no_se_pierde_al_cambiar(navegador, sitio):
+    pagina, errores = _terreno(navegador, sitio)
+    _oficina_de_mentira(pagina)
+    assert pagina.locator("#terOficina iframe").count() == 0 and not pagina.locator("#terAbrir").is_visible()    # no se carga sin pedirla
+    pagina.locator("#terModos button[data-modo='oficina']").click()
+    marco = _marco(pagina)
+    assert marco.url == OFICINA and pagina.locator("#terAbrir").is_visible() and not pagina.locator("#terCuerpo").is_visible()
+    alto = pagina.evaluate("() => { const v = document.getElementById('vistaTerreno'); return [document.querySelector('#terOficina iframe').clientHeight, v.scrollHeight, v.clientHeight]; }")
+    assert alto[0] > alto[2] * 0.75 and alto[1] <= alto[2]
+    assert not pagina.evaluate("() => adPortalOcupado()")
+    marco.locator("#x").click()
+    marco.locator("#x").fill("a medias")
+    pagina.wait_for_function("() => ter.tocada")
+    _foto(pagina, "oficina")
+    # Ir a otra vista y volver, y abrir una pauta desde su detalle: la misma página, con lo escrito
+    _menu(pagina, "Pañol")
+    _menu(pagina, "Pauta de terreno")
+    assert pagina.locator("#terOficina iframe").is_visible()
+    pagina.locator("#terModos button[data-modo='avances']").click()
+    assert pagina.evaluate("() => adPortalOcupado()")               # el Portal no se recarga solo
+    pagina.locator("#terCuerpo .pn-fila").click()
+    pagina.locator("#dlgTerAbrir").click()
+    pagina.locator("#dlgTerreno").wait_for(state="hidden")
+    pagina.wait_for_function("() => document.querySelector('#terOficina iframe').src.endsWith('#/p/req%3A9003')")
+    marco.wait_for_function("() => location.hash === '#/p/req%3A9003'")
+    assert marco.locator("#x").input_value() == "a medias"
     assert not errores
     pagina.context.close()
 
@@ -97,7 +139,10 @@ def test_una_app_sin_pautas_publicadas_no_rompe_la_vista(navegador, sitio):
     pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/terreno.json": _sobre("procesador", {**EJEMPLO, "proyectos": []})})
     _menu(pagina, "Pauta de terreno")
     pagina.wait_for_function("() => /todavía no tiene pautas publicadas/.test(document.getElementById('terCuerpo').innerText)")
-    assert _filas(pagina) == [] and not errores
+    assert _filas(pagina) == []
+    _oficina_de_mentira(pagina)
+    pagina.locator("#terCuerpo").get_by_role("button", name="Ingresar una pauta").click()
+    assert _marco(pagina).url == OFICINA and not errores
     pagina.context.close()
 
 
@@ -108,6 +153,12 @@ def test_cabe_en_el_telefono_y_en_oscuro(navegador, sitio):
     assert ancho[0] <= ancho[1]
     pagina.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
     _foto(pagina, "telefono-oscuro")
+    _oficina_de_mentira(pagina)
+    pagina.locator("#terModos button[data-modo='oficina']").click()
+    _marco(pagina)
+    ancho = pagina.evaluate("() => { const v = document.getElementById('vistaTerreno'); return [v.scrollWidth, v.clientWidth, document.querySelector('#terOficina iframe').offsetWidth]; }")
+    assert ancho[0] <= ancho[1] and ancho[2] == ancho[1]
+    _foto(pagina, "telefono-oficina")
     assert not errores
     pagina.context.close()
 

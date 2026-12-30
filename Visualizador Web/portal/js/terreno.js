@@ -1,9 +1,9 @@
 'use strict';
-// ---- Pauta de terreno (2026-12-30): los avances de la app de terreno, solo para ver ---------------------------------
+// ---- Pauta de terreno (2026-12-30): los avances de la app de terreno y su oficina -----------------------------------
 // La app (repo ENLAFASE/pauta-terreno-quempin, de Enzo) vive en Cloudflare: los técnicos registran fotos y avances desde
 // el celular y la oficina los revisa en su web. El procesador copia su estado a publicado/terreno.json
 // (Sistema Intercambio/terreno.py) y aquí se muestra: esta vista, el panel «Terreno» de la página del proyecto y las
-// jornadas reales en la Planificación semanal. No escribe nada. Un elemento por informe: los ciclos de un contrato
+// jornadas reales en la Planificación semanal. «Oficina» es la web de la app en un marco: ahí se trabaja; el Portal no escribe nada. Un elemento por informe: los ciclos de un contrato
 // comparten el N°, por eso la clave es `clave` y nunca `req`. Detalle: docs/terreno.md.
 const TER_OFICINA = 'https://enlafase.github.io/pauta-terreno-quempin/oficina/';
 // Texto, quién tiene la pelota y color de cada etapa, en el orden de la lista
@@ -19,13 +19,37 @@ const TER_ETAPAS = {
 const TER_ORDEN = Object.keys(TER_ETAPAS);
 const TER_FILTROS = [['terreno', 'En terreno'], ['por-revisar', 'Por revisar'], ['lista', 'Listas para informe'], ['entregada', 'Entregadas sin factura'], ['', 'Todas']];
 // filtro null: nadie ha elegido (parte en «Por revisar» si hay alguna; si no, en «En terreno»)
-const ter = { datos: null, generado: '', leido: 0, leyendo: null, filtro: null, buscar: '' };
+const ter = { datos: null, generado: '', leido: 0, leyendo: null, filtro: null, buscar: '', modo: 'avances', marco: null, tocada: false };
 
 function terAlMostrar() {
   if (!rc.leyendo && (!rc.dir || !rc.leido || Date.now() - rc.leido > RC_RELEER_SEG * 1000)) rcCargar();   // al terminar llama a terAlRecorrido
   else if (rc.dir) terCargar();
+  terModo(ter.modo);
+}
+// ---- La oficina de la app, dentro del Portal (pedido del usuario, 2026-12-30) ----
+/* Es de otro sitio (enlafase.github.io): el Portal no ve lo que pasa adentro. El marco se crea la primera vez y no se quita,
+   para no perder lo que esté a medias al pasar a «Avances» o a otra herramienta. Con una pauta, cambia solo el «#» de la
+   dirección: la oficina no se recarga y, si hay cambios sin guardar, ella pregunta. */
+function terModo(modo, p) {
+  ter.modo = modo;
+  const oficina = modo === 'oficina';
+  if (oficina && !ter.marco) {
+    const f = crear('iframe');
+    f.title = 'Oficina de la Pauta de terreno';
+    f.src = p ? terEnlace(p) : terUrl();
+    ter.marco = f;
+    $('#terOficina').append(f);
+  } else if (oficina && p) ter.marco.src = terEnlace(p);
+  $('#vistaTerreno').classList.toggle('con-oficina', oficina);
+  $('#terOficina').hidden = !oficina;
+  $('#terCuerpo').hidden = oficina;
+  $('#terAbrir').hidden = !oficina;
+  $('#terAlDia').hidden = oficina;
+  document.querySelectorAll('#terModos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === modo)));
   terPintar();
 }
+// Alguien trabajó en la oficina: puede tener algo sin guardar y el Portal no se recarga solo (adPortalOcupado)
+window.addEventListener('blur', () => { if (ter.marco && document.activeElement === ter.marco) ter.tocada = true; });
 function terAlRecorrido() {
   if (rc.dir && (ter.leido || !$('#vistaTerreno').hidden)) terCargar();
 }
@@ -79,7 +103,7 @@ function terPintar() {
     const v = crear('div', 'pn-vacio');
     v.append(crear('p', '', rc.leyendo || ter.leyendo ? 'Leyendo la Pauta de terreno…'
       : rc.dir ? 'Todavía no hay datos de terreno: llegan con la vuelta del procesador (cada 5 minutos).'
-        : 'Conecta la carpeta del equipo para ver los avances, o abre la oficina directamente.'));
+        : 'Conecta la carpeta del equipo para ver los avances. En la oficina se puede trabajar igual.'), terBotonOficina('Ir a la oficina'));
     cuerpo.append(v);
     return;
   }
@@ -105,6 +129,12 @@ function terPintar() {
   terPintarLista(lista);
   if (buscando) q.focus();
 }
+function terBotonOficina(txt) {
+  const b = crear('button', 'cx-enlace', txt);
+  b.type = 'button';
+  b.addEventListener('click', () => terModo('oficina'));
+  return b;
+}
 function terPintarLista(cont) {
   const palabras = norm(ter.buscar).trim().split(/\s+/).filter(Boolean);
   const filtro = terFiltro();
@@ -112,8 +142,13 @@ function terPintarLista(cont) {
   const lista = ter.datos.proyectos.filter((p) => (!filtro || p.etapa === filtro) && palabras.every((x) => terBuscable(p).includes(x)))
     .sort((a, b) => TER_ORDEN.indexOf(a.etapa) - TER_ORDEN.indexOf(b.etapa) || reciente(b).localeCompare(reciente(a)));
   cont.replaceChildren();
-  if (!lista.length) { cont.append(crear('p', 'pn-nada', palabras.length ? 'Sin resultados.'
-    : ter.datos && !ter.datos.proyectos.length ? 'La app todavía no tiene pautas publicadas.' : 'Nada aquí por ahora.')); return; }
+  if (!palabras.length && !ter.datos.proyectos.length) {
+    const v = crear('div', 'pn-vacio');
+    v.append(crear('p', '', 'La app todavía no tiene pautas publicadas.'), terBotonOficina('Ingresar una pauta'));
+    cont.append(v);
+    return;
+  }
+  if (!lista.length) { cont.append(crear('p', 'pn-nada', palabras.length ? 'Sin resultados.' : 'Nada aquí por ahora.')); return; }
   // Los ciclos de un mismo contrato van juntos, bajo su nombre, donde aparece el primero
   const grupos = new Map();
   lista.forEach((p) => { const k = p.contrato || p.clave; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
@@ -171,6 +206,7 @@ function terDetalle(clave) {
   const x = terProyecto(p), e = terEtapa(p), t = p.tareas, cuerpo = $('#dlgTerCuerpo');
   ponerConFicha($('#dlgTerTit'), x.n, terNombre(p));
   $('#dlgTerAbrir').href = terEnlace(p);
+  $('#dlgTerAbrir').dataset.clave = p.clave;
   cuerpo.replaceChildren();
   cuerpo.append(crear('p', 'pn-det-sub', [x.tag, p.ciclo, p.lugar].filter(Boolean).join(' · ')));
   cuerpo.append(crear('p', 'pn-det-estado' + (e.clase === 'pn-ok' ? ' pn-ok' : ''), e.texto + (e.quien ? '. ' + e.quien + '.' : '.')));
@@ -283,6 +319,20 @@ function terTituloDe(m, c, n) {
   return p ? terNombre(p) : m.titulo(c);
 }
 
+$('#terModos').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) terModo(b.dataset.modo);
+});
+// Un clic la abre aquí; con Ctrl, Shift o el botón del medio sigue siendo un enlace a otra pestaña
+$('#dlgTerAbrir').addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const p = ter.datos && ter.datos.proyectos.find((x) => x.clave === e.currentTarget.dataset.clave);
+  if (!p) return;
+  e.preventDefault();
+  $('#dlgTerreno').close();
+  abrir('terreno');
+  if (!$('#vistaTerreno').hidden) terModo('oficina', p);
+});
 $('#terCuerpo').addEventListener('click', (e) => {
   const k = e.target.closest('.pn-kpi');
   if (k) {
