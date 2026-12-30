@@ -3891,7 +3891,7 @@ function ejTerrenoEl(m) {
   terPedirPara(t.clave);
   const lista = terVisiblesDe(t.req);
   if (!lista.length) return null;
-  const { s, cab } = ejPanel('Terreno', String(lista.length), 'Lo que los técnicos registran en la app Pauta de terreno con el N° de este proyecto. En un contrato, los ciclos abiertos y el último cerrado. Se registra y se revisa en la app, no aquí.');
+  const { s, cab } = ejPanel('Terreno', String(lista.length), 'Lo que los técnicos registran en la app Pauta de terreno con el N° de este proyecto. En un contrato, los ciclos abiertos y el último cerrado. Se revisa en la oficina de la Pauta de terreno.');
   s.id = 'ejSecTerreno';
   cab.append(ejBoton('Ver la Pauta de terreno', 'cx-enlace', () => abrir('terreno'), 'terreno'));
   const ul = crear('ul', 'pn-lista ej-terreno');

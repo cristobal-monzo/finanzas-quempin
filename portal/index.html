@@ -23,8 +23,8 @@
 <script src="../cuenta.js"></script>
 <!-- El QR de cada ítem del Pañol (2026-12-09, js/panol.js): el mismo generador que las etiquetas impresas del Pañol -->
 <script src="../qrcode.min.js"></script>
-<link rel="stylesheet" href="portal.css?v=729f734dca8c">
-<meta name="quempin-version" content="master@3e658b6 2026-12-30">
+<link rel="stylesheet" href="portal.css?v=947222732434">
+<meta name="quempin-version" content="master@705ba0c 2026-12-30">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -403,21 +403,26 @@
             <div class="pn-cuerpo" id="pnCuerpo"></div>
           </div>
         </section>
-        <!-- Pauta de terreno (2026-12-30): los avances de la app de los técnicos (en Cloudflare), solo para ver. Lo arma
-             js/terreno.js desde publicado/terreno.json. Detalle: docs/terreno.md -->
+        <!-- Pauta de terreno (2026-12-30): la app de los técnicos (en Cloudflare). «Avances» se arma desde
+             publicado/terreno.json; «Oficina» es la web de la app, en un marco. js/terreno.js, docs/terreno.md -->
         <section class="vista-panol sin-barra" id="vistaTerreno" aria-labelledby="tituloTerreno" hidden>
           <div class="panol">
             <header class="rc-cab">
               <div>
                 <h1 id="tituloTerreno">Pauta de terreno</h1>
-                <span class="info" data-etiqueta="Qué es la Pauta de terreno">Lo que se hizo en obra, un informe por fila (un contrato de mantención tiene uno por ciclo). Los técnicos registran fotos y avances desde su celular; la oficina los revisa y arma el informe en la web de la app, que pide su propia cuenta. Aquí se ve, sin poder cambiarlo. El avance de los trabajos únicos llega al Análisis Financiero si nadie lo escribió a mano. Se actualiza con cada vuelta del procesador (cada 5 minutos).</span>
+                <span class="info" data-etiqueta="Qué es la Pauta de terreno">Lo que se hizo en obra, un informe por fila (un contrato de mantención tiene uno por ciclo). Los técnicos registran fotos y avances desde su celular; en «Oficina» se ingresan las pautas, se revisan y se arma el informe, con la cuenta de la app (de ingeniero o administrador). «Avances» muestra el resumen. El avance de los trabajos únicos llega al Análisis Financiero si nadie lo escribió a mano. «Avances» se actualiza con cada vuelta del procesador (cada 5 minutos).</span>
+              </div>
+              <div class="sc-pais ter-modos" id="terModos" role="group" aria-label="Qué ver de la Pauta de terreno">
+                <button type="button" data-modo="avances" aria-pressed="true">Avances</button>
+                <button type="button" data-modo="oficina" aria-pressed="false">Oficina</button>
               </div>
               <div class="pn-cab-acc">
                 <span class="pn-al-dia" id="terAlDia"></span>
-                <a class="cx-enlace" id="terAbrir" href="https://enlafase.github.io/pauta-terreno-quempin/oficina/" target="_blank" rel="noopener">Abrir la oficina ↗</a>
+                <a class="cx-enlace" id="terAbrir" href="https://enlafase.github.io/pauta-terreno-quempin/oficina/" target="_blank" rel="noopener" hidden>En otra pestaña ↗</a>
               </div>
             </header>
             <div class="pn-cuerpo" id="terCuerpo"></div>
+            <div class="ter-oficina" id="terOficina" hidden></div>
           </div>
         </section>
         <!-- Uso del Portal (2026-12-18, opción B del usuario; solo administradores): los problemas para arreglar, los diálogos
@@ -902,7 +907,7 @@
     <h2 id="dlgTerTit"></h2>
     <button class="dlg-x" value="" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div id="dlgTerCuerpo" class="dlg-cuerpo"></div>
-    <div class="dlg-acc"><a class="cx-enlace pn-det-abrir" id="dlgTerAbrir" href="#" target="_blank" rel="noopener">Abrir en la oficina ↗</a><button class="btn-pri" value="ok">Cerrar</button></div>
+    <div class="dlg-acc"><a class="cx-enlace pn-det-abrir" id="dlgTerAbrir" href="#" target="_blank" rel="noopener">Abrir en la oficina</a><button class="btn-pri" value="ok">Cerrar</button></div>
   </form>
 </dialog>
 
@@ -1275,8 +1280,8 @@
      "claves": "panol pañol herramienta herramientas taller bodega inventario material materiales prestamo prestamos devolucion salida entrada qr taladro esmeril"},
     {"id": "terreno", "nombre": "Pauta de terreno", "corto": "Terreno", "grupo": "ejecutar", "tipo": "vista", "vista": "vistaTerreno", "icono": "terreno",
      "breve": "Avance, fotos e informes",
-     "desc": "Lo que se hizo en terreno en cada proyecto: avance de la pauta, jornadas, lo que falta revisar y en qué va su informe. Se registra desde el celular y se revisa en la web de la app.",
-     "claves": "terreno pauta pautas foto fotos fotografico registro avance tarea tareas jornada visita informe preinforme revision mantencion ciclo contrato tecnico"},
+     "desc": "Lo que se hizo en terreno en cada proyecto: avance de la pauta, jornadas, lo que falta revisar y en qué va su informe. Se registra desde el celular; en «Oficina» se ingresan las pautas y se revisan.",
+     "claves": "terreno pauta pautas foto fotos fotografico registro avance tarea tareas jornada visita informe preinforme revision mantencion ciclo contrato tecnico oficina ingresar crear"},
     {"id": "revision-cc", "nombre": "Revisar documentos", "corto": "Revisar", "grupo": "oculto", "tipo": "vista", "vista": "vistaRevision", "icono": "lupa",
      "breve": "Pendientes de revisión del Centro de Costos",
      "desc": "Los documentos del Centro de Costos con el N° ilegible o un IVA que no cuadra: la imagen con zoom y el valor para llenar a mano. Se abre desde el botón «Revisar» del tablero del Centro de Costos.",
@@ -1515,7 +1520,7 @@ if (window.top !== window.self) {
 </script>
 <!-- El código del Portal, una parte por vista (portal/js/). El orden importa: base.js primero y
      arranque.js al final, que engancha todo. Ver portal/CLAUDE.md. -->
-<script src="js/base.js?v=4a0694b5de80"></script>
+<script src="js/base.js?v=f5466968d85a"></script>
 <script src="js/conexiones.js?v=ee36b2ca0836"></script>
 <script src="js/resumen.js?v=6d6bc8766597"></script>
 <script src="js/accesos.js?v=c9022935b90e"></script>
@@ -1530,11 +1535,11 @@ if (window.top !== window.self) {
 <script src="js/escaner.js?v=4d202f3b5053"></script>
 <script src="js/rendiciones.js?v=23df1af44a75"></script>
 <script src="js/panol.js?v=45d93e035950"></script>
-<script src="js/terreno.js?v=592dd83a311c"></script>
+<script src="js/terreno.js?v=dd53679fb633"></script>
 <script src="js/revision.js?v=f7f6e47f6d41"></script>
 <script src="js/usoportal.js?v=2c8407572c1b"></script>
 <script src="js/planilla.js?v=5ba6656bbeb4"></script>
-<script src="js/ejecucion.js?v=06f28c559594"></script>
+<script src="js/ejecucion.js?v=ad041cb66e9b"></script>
 <script src="js/llevar.js?v=572dec84bc32"></script>
 <script src="js/buscador.js?v=d3fdca16e7b5"></script>
 <script src="js/observaciones.js?v=05b3718bf703"></script>
