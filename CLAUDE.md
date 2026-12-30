@@ -12,6 +12,7 @@ lee su `CLAUDE.md`** (carga solo al leer archivos de esa carpeta).
 | `Cotizador Historico/` | Precio de hoy de un material: taxonomía, atributos y buscador (motores reutilizables) |
 | `Flujo de Caja/` | Proyección de caja, solo Chile; consumidor puro de CC, Sistema QUEMPIN, Planilla y AF |
 | `Sistema Intercambio/` | Protocolo entre herramientas, procesador, Planilla, Oportunidades de Mercado Público |
+| `Relevo entre PC/` | Un segundo PC que actualiza todo a mano: el turno, el paquete de datos y la guía. Apagado hasta configurarlo (`LEEME.md`) |
 | `Visualizador Web/` | Reglas comunes de los tableros, hub, Portal QUEMPIN, candado y publicación |
 | `Peru/` | Tableros de Perú. AF y el Cotizador comparten la plantilla de Chile; **CC tiene la suya**, que ya divergió |
 | `docs/` | `actualizar-un-modulo.md` (procedimiento común de las skills), `specs/` (diseños), `plans/` (ya ejecutados; no leer salvo que se pida) |

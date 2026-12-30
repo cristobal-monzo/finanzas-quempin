@@ -651,20 +651,27 @@ def main():
 
     if comando == "status":
         return cmd_status(pais=pais)
+    if comando == "vista":
+        return cmd_vista(resto, pais=pais)
+    if comando == "rendiciones":
+        return cmd_rendiciones(pais=pais)
+    # Lo demas escribe: con el turno, si hay otro PC que tambien actualiza (Relevo entre PC/; sin configurar, no hace nada)
+    sys.path.append(str(Path(__file__).resolve().parents[4] / "Relevo entre PC"))
+    import relevo
+    return relevo.con_turno("centro de costos", lambda: _escribir(comando, pais, resto), 20 * 60, 4)
+
+
+def _escribir(comando, pais, resto):
     if comando == "confirmar":
         return cmd_confirmar(resto, pais=pais)
     if comando == "visualizador":
         return cmd_visualizador(pais=pais)
     if comando == "separar":
         return cmd_separar(resto, pais=pais)
-    if comando == "vista":
-        return cmd_vista(resto, pais=pais)
     if comando == "eliminar":
         return cmd_eliminar(resto, pais=pais)
     if comando == "separar-registrado":
         return cmd_separar_registrado(resto, pais=pais)
-    if comando == "rendiciones":
-        return cmd_rendiciones(pais=pais)
     return cmd_run(resto, pais=pais)
 
 

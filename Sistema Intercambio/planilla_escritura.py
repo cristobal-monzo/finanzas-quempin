@@ -107,6 +107,9 @@ import requerimientos
 import ubicacion
 
 AQUI = Path(__file__).resolve().parent
+if str(AQUI.parent / "Relevo entre PC") not in sys.path:
+    sys.path.append(str(AQUI.parent / "Relevo entre PC"))
+import relevo  # noqa: E402  (dos PC, nunca a la vez; sin configurar no hace nada)
 SCRIPT_EXCEL = AQUI / "planilla_excel.ps1"
 TABLA = "Proyectos"
 TIPO_NUEVO = "nuevo-requerimiento"
@@ -165,6 +168,8 @@ def clave_hoja(ruta: Path | None = None, crear: bool = True) -> str:
         return _dpapi(ruta.read_bytes(), proteger=False).decode("utf-8").strip()
     if not crear:
         return ""
+    if relevo.es_apoyo():      # una clave nueva aquí dejaría la hoja protegida con otra que el principal no conoce
+        raise RuntimeError("falta la contraseña de la Planilla en este PC de apoyo: py -3.14 instalar.py claves")
     nueva = secrets.token_urlsafe(18)
     ruta.parent.mkdir(parents=True, exist_ok=True)
     temporal = ruta.with_name(f".{ruta.name}.tmp")
@@ -760,6 +765,12 @@ def main(argv=None) -> int:
         print(f"Contraseña de la hoja «{requerimientos.HOJA}» de la Planilla: {clave_hoja()}")
         print(f"Cifrada en {RUTA_CLAVE} (solo este usuario de Windows la lee). Guárdala también en tu gestor de contraseñas.")
         return 0
+    if "--simular" in argv:
+        return _vuelta_y_log(argv)
+    return relevo.con_turno("planilla", lambda: _vuelta_y_log(argv))
+
+
+def _vuelta_y_log(argv) -> int:
     try:
         resultado = vuelta(simular="--simular" in argv)
     except Exception as error:  # noqa: BLE001 -- queda en el log; la vuelta siguiente reintenta

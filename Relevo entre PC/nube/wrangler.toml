@@ -1,0 +1,15 @@
+# El turno entre los PC que actualizan el Portal. Ver ../LEEME.md. Aparte del Portal en la nube a propósito: el PC de
+# apoyo solo recibe la clave de esto, no la del espejo de la carpeta de Intercambio.
+name = "quempin-turno"
+main = "src/turno.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+# database_id: lo da «npx wrangler d1 create quempin-turno» (paso 1 de la activación, ../LEEME.md).
+[[d1_databases]]
+binding = "DB"
+database_name = "quempin-turno"
+database_id = "PENDIENTE"
+
+# CLAVE_PRINCIPAL y CLAVE_APOYO no van aquí: npx wrangler secret put <NOMBRE>
