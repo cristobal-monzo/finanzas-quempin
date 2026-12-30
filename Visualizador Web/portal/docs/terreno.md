@@ -8,11 +8,13 @@ Pedido del usuario (2026-12-30), con el documento de Enzo Saavedra que está en 
   ingresar pautas, revisarlas y armar el informe sin salir del Portal. Es de otro sitio (`enlafase.github.io`):
   - el Portal no ve lo que pasa adentro. El marco no se quita al cambiar de vista, y si alguien lo tocó (`ter.tocada`)
     el Portal no se recarga solo (`adPortalOcupado`): podría haber algo sin guardar;
-  - su sesión es la de la app (ingeniero o administrador) y es aparte de la que tenga abierta en otra pestaña;
+  - **no pide otra clave** (pedido del usuario, 2026-12-30): la oficina pregunta quién es la persona (`postMessage`
+    `quempin-identidad`) y `terIdentidad` le entrega el `id_token` de Microsoft (`QuempinCuenta.identidad()`), solo a ese marco y
+    a ese sitio. Su servicio verifica la firma y abre la sesión. Sin comprobante vigente se va y vuelve de Microsoft
+    (`TER_IDA`). Funciona desde que Enzo aplica `2026-12-30-oficina-sin-otra-clave.patch`; antes, la oficina no pregunta y
+    muestra su ingreso. Fuera del Portal y en el celular siguen el usuario y la clave de la app;
   - su tema sigue al del computador, no al del Portal;
   - una pauta se abre cambiando el «#» de la dirección: la oficina no se recarga y pregunta si hay cambios sin guardar;
-  - el ingreso con Microsoft (en pausa) no funciona dentro de un marco si navega a la página de Microsoft: debe abrir una
-    ventana.
 - **(+) «Nuevo proyecto»** (`#terNuevo`, pedido del usuario, 2026-12-30): abre la oficina en `#/nuevo`. El proyecto lo crea la
   app, no el Portal. Mientras la app de Enzo no reconozca `#/nuevo` (parche en `Pauta de Terreno QUEMPIN/`), queda en su
   lista de proyectos, donde está su botón «Nuevo proyecto».

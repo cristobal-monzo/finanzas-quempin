@@ -133,6 +133,61 @@ def test_el_boton_mas_abre_nuevo_proyecto_en_la_oficina(navegador, sitio):
     pagina.context.close()
 
 
+PREGUNTA = "(c) => { if (!window.dicho) addEventListener('message', (e) => dicho.push(e.data)); window.dicho = []; parent.postMessage({ tipo: 'quempin-identidad', correo: c }, '*'); }"
+
+
+def test_la_oficina_recibe_la_cuenta_del_portal_y_nadie_mas(navegador, sitio):
+    pagina, errores = _terreno(navegador, sitio)
+    _oficina_de_mentira(pagina)
+    pagina.locator("#terModos button[data-modo='oficina']").click()
+    marco = _marco(pagina)
+    correo = pagina.evaluate("() => QuempinCuenta.actual().correo")
+    pagina.evaluate("""(correo) => {
+        const b = (x) => btoa(JSON.stringify(x)).replace(/=+$/, '');
+        window.comprobante = [b({ alg: 'RS256' }), b({ preferred_username: correo, exp: Date.now() / 1000 + 3600 }), 'firma'].join('.');
+        sessionStorage.setItem('quempin_cuenta_identidad', JSON.stringify({ token: comprobante, vence: Date.now() + 3600000 }));
+    }""", correo)
+    marco.evaluate(PREGUNTA, "otra@ejemplo.cl")
+    marco.wait_for_function("() => dicho.length === 2")
+    assert marco.evaluate("() => dicho.map((d) => d.estado)") == ["esperando", "ok"]
+    assert marco.evaluate("() => dicho[1].token") == pagina.evaluate("() => comprobante")
+    # Con la sesión de la misma cuenta no hace falta el comprobante
+    marco.evaluate(PREGUNTA, correo)
+    marco.wait_for_function("() => dicho.length === 1")
+    assert marco.evaluate("() => dicho[0]") == {"tipo": "quempin-identidad", "estado": "misma"}
+    # Otro marco, aunque pregunte lo mismo, no recibe nada
+    pagina.evaluate("() => { const f = document.createElement('iframe'); f.id = 'ajeno'; f.srcdoc = '<p>x'; document.body.append(f); }")
+    pagina.wait_for_function("() => document.querySelector('#ajeno').contentDocument.querySelector('p')")
+    ajeno = pagina.locator("#ajeno").element_handle().content_frame()
+    ajeno.evaluate(PREGUNTA, "")
+    pagina.wait_for_timeout(400)
+    assert not [d for d in ajeno.evaluate("() => dicho") if d.get("tipo") == "quempin-identidad"]
+    assert not errores
+    pagina.context.close()
+
+
+def test_sin_comprobante_va_a_microsoft_una_vez_y_vuelve_a_la_oficina(navegador, sitio):
+    pagina, errores = _terreno(navegador, sitio)
+    _oficina_de_mentira(pagina)
+    pagina.evaluate("() => { window.idas = 0; accEntrar = () => { idas++; }; }")
+    pagina.locator("#terCuerpo .pn-fila").click()
+    pagina.locator("#dlgTerAbrir").click()
+    marco = _marco(pagina)
+    marco.evaluate(PREGUNTA, "")
+    pagina.wait_for_function("() => idas === 1")
+    # La vuelta: el Portal se recarga en «Terreno» y abre la oficina en la misma pauta
+    pagina.reload()
+    marco = _marco(pagina)
+    assert marco.url == OFICINA + "#/p/req%3A9003"
+    pagina.evaluate("() => { window.idas = 0; accEntrar = () => { idas++; }; }")
+    marco.evaluate(PREGUNTA, "")
+    marco.wait_for_function("() => dicho.length === 2")
+    assert marco.evaluate("() => dicho[1].estado") == "sin" and marco.evaluate("() => dicho[1].mensaje")
+    assert pagina.evaluate("() => idas") == 0
+    assert not errores
+    pagina.context.close()
+
+
 def test_los_textos_se_pintan_como_texto_y_una_direccion_rara_no_se_enlaza(navegador, sitio):
     datos = copy.deepcopy(EJEMPLO)
     datos["url"] = "http://otro.ejemplo/"

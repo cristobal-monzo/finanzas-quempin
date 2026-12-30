@@ -24,14 +24,16 @@ const ter = { datos: null, generado: '', leido: 0, leyendo: null, filtro: null, 
 function terAlMostrar() {
   if (!rc.leyendo && (!rc.dir || !rc.leido || Date.now() - rc.leido > RC_RELEER_SEG * 1000)) rcCargar();   // al terminar llama a terAlRecorrido
   else if (rc.dir) terCargar();
-  terModo(ter.modo);
+  const ida = ter.marco ? null : terIda();              // la vuelta de Microsoft: a la oficina, en la misma pauta
+  if (ida && Date.now() - ida.t < 120000 && texto(ida.url).startsWith(terUrl())) terModo('oficina', texto(ida.url));
+  else terModo(ter.modo);
 }
 // ---- La oficina de la app, dentro del Portal (pedido del usuario, 2026-12-30) ----
 /* Es de otro sitio (enlafase.github.io): el Portal no ve lo que pasa adentro. El marco se crea la primera vez y no se quita,
    para no perder lo que esté a medias al pasar a «Avances» o a otra herramienta. Con una pauta, cambia solo el «#» de la
    dirección: la oficina no se recarga y, si hay cambios sin guardar, ella pregunta. */
 function terModo(modo, p) {
-  const ir = p === 'nuevo' ? terUrl() + '#/nuevo' : p ? terEnlace(p) : '';      // una pauta, o el formulario de «Nuevo proyecto»
+  const ir = p === 'nuevo' ? terUrl() + '#/nuevo' : typeof p === 'string' ? p : p ? terEnlace(p) : '';      // una pauta, o el formulario de «Nuevo proyecto»
   ter.modo = modo;
   const oficina = modo === 'oficina';
   if (oficina && !ter.marco) {
@@ -49,6 +51,37 @@ function terModo(modo, p) {
   document.querySelectorAll('#terModos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === modo)));
   terPintar();
 }
+/* La oficina no pide otra clave (pedido del usuario, 2026-12-30): pregunta quién es la persona y el Portal le entrega el
+   comprobante firmado por Microsoft, que su servicio verifica. Solo a esa página y a ese marco. Si el comprobante venció,
+   se va y vuelve de Microsoft (casi siempre sin escribir nada) y la oficina se abre donde estaba (TER_IDA). */
+const TER_SITIO = new URL(TER_OFICINA).origin;
+const TER_IDA = 'quempin_portal_terreno_ida';       // sessionStorage: { t, url }
+const terIda = () => { try { return JSON.parse(sessionStorage.getItem(TER_IDA) || 'null'); } catch (e) { return null; } };
+async function terIdentidad(correo) {
+  const di = (d) => { if (ter.marco) ter.marco.contentWindow.postMessage({ tipo: 'quempin-identidad', ...d }, TER_SITIO); };
+  const cuenta = accHayCuenta() ? QuempinCuenta.actual() : null;
+  if (!cuenta) { di({ estado: 'sin', mensaje: 'Entra al Portal con tu cuenta de Microsoft y vuelve a intentar.' }); return; }
+  if (correo && correo === cuenta.correo) { di({ estado: 'misma' }); return; }
+  di({ estado: 'esperando' });
+  const token = await QuempinCuenta.identidad();
+  if (token) { di({ estado: 'ok', token }); return; }
+  const ida = terIda();
+  if (ida && Date.now() - ida.t < 120000) {           // recién volvió y sigue sin comprobante: no se da vueltas
+    sessionStorage.removeItem(TER_IDA);
+    di({ estado: 'sin', mensaje: QuempinCuenta.error() || 'Microsoft no confirmó tu cuenta. Intenta de nuevo.' });
+    return;
+  }
+  if (adPortalOcupado() && !confirm('Para abrir la oficina hay que confirmar tu cuenta con Microsoft y recargar el Portal. Hay algo abierto o sin guardar. ¿Seguir?')) {
+    di({ estado: 'sin', mensaje: 'Guarda lo que tienes abierto y vuelve a intentar.' });
+    return;
+  }
+  try { sessionStorage.setItem(TER_IDA, JSON.stringify({ t: Date.now(), url: ter.marco.src })); } catch (e) { /* vuelve a «Avances» */ }
+  accEntrar(false);
+}
+window.addEventListener('message', (e) => {
+  if (!ter.marco || e.source !== ter.marco.contentWindow || e.origin !== TER_SITIO || !e.data || e.data.tipo !== 'quempin-identidad') return;
+  terIdentidad(texto(e.data.correo).toLowerCase()).catch((err) => { console.error(err); });
+});
 // Alguien trabajó en la oficina: puede tener algo sin guardar y el Portal no se recarga solo (adPortalOcupado)
 window.addEventListener('blur', () => { if (ter.marco && document.activeElement === ter.marco) ter.tocada = true; });
 function terAlRecorrido() {
