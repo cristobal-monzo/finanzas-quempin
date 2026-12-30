@@ -26,6 +26,7 @@ var QuempinCuenta = (function () {
   var EN_CURSO = 'quempin_cuenta_pkce';     // sessionStorage: lo que la vuelta de Microsoft necesita
   var ACCESO = 'quempin_cuenta_acceso';     // sessionStorage: {scope, token, vence} de Graph
   var RENUEVA = 'quempin_cuenta_renueva';   // localStorage: {scope, token} para renovar el de Graph
+  var IDENTIDAD = 'quempin_cuenta_identidad'; // sessionStorage: {token, vence}, el comprobante firmado de quién es
   var BASICO = 'openid profile email';
   var DIAS = 7;
   var ultimoError = '';
@@ -160,6 +161,9 @@ var QuempinCuenta = (function () {
 
   // El permiso de Graph que vino con la respuesta (solo si se pidió uno, además de lo básico)
   function guardarAcceso(scope, j) {
+    try {
+      if (j && j.id_token) sessionStorage.setItem(IDENTIDAD, JSON.stringify({ token: j.id_token, vence: contenido(j.id_token).exp * 1000 }));
+    } catch (e) { /* sin almacenamiento: se pedirá de nuevo */ }
     var extra = String(scope || '').split(' ').filter(function (x) { return x && BASICO.indexOf(x) < 0 && x !== 'offline_access'; }).join(' ');
     if (!extra || !j || !j.access_token) return;
     try {
@@ -192,11 +196,28 @@ var QuempinCuenta = (function () {
     }
   }
 
+  /* El comprobante firmado por Microsoft de quién es la persona (id_token, dura una hora), o null si hay que volver a pasar
+     por Microsoft: entrar(). No da permiso sobre nada; lo usa la oficina de terreno para no pedir otra clave (2026-12-30). */
+  async function identidad() {
+    var c = actual();
+    if (!c) return null;
+    function vigente() {
+      var i = leerJson(sessionStorage, IDENTIDAD);
+      try {
+        return i && i.token && i.vence - Date.now() > 120000 && String(contenido(i.token).preferred_username || '').toLowerCase() === c.correo ? i.token : null;
+      } catch (e) { return null; }
+    }
+    if (vigente()) return vigente();
+    var r = leerJson(localStorage, RENUEVA);      // quien dio el permiso de SharePoint lo renueva sin salir de la página
+    if (r && r.scope && await token(r.scope, true)) return vigente();
+    return null;
+  }
+
   /* Olvida la cuenta en este navegador. op.microsoft: además cierra la sesión de Microsoft (un equipo
      compartido) y vuelve a op.vuelta. */
   function salir(op) {
     op = op || {};
-    try { localStorage.removeItem(GUARDADA); localStorage.removeItem(RENUEVA); sessionStorage.removeItem(ACCESO); } catch (e) { /* nada */ }
+    try { localStorage.removeItem(GUARDADA); localStorage.removeItem(RENUEVA); sessionStorage.removeItem(ACCESO); sessionStorage.removeItem(IDENTIDAD); } catch (e) { /* nada */ }
     if (op.microsoft) {
       location.assign(AUTORIDAD + 'logout?post_logout_redirect_uri=' + encodeURIComponent(op.vuelta || vueltaPorDefecto()));
     }
@@ -224,6 +245,7 @@ var QuempinCuenta = (function () {
     entrar: entrar,
     salir: salir,
     token: token,
+    identidad: identidad,
     iniciales: iniciales,
     listo: listo,                            // promesa: termina la vuelta de Microsoft, si la hubo
     error: function () { return ultimoError; },

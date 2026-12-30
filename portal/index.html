@@ -23,8 +23,8 @@
 <script src="../cuenta.js"></script>
 <!-- El QR de cada ítem del Pañol (2026-12-09, js/panol.js): el mismo generador que las etiquetas impresas del Pañol -->
 <script src="../qrcode.min.js"></script>
-<link rel="stylesheet" href="portal.css?v=947222732434">
-<meta name="quempin-version" content="master@705ba0c 2026-12-30">
+<link rel="stylesheet" href="portal.css?v=5bc1762e832c">
+<meta name="quempin-version" content="master@22d8d6b 2026-12-30">
 </head>
 <body>
 <noscript><p style="padding:16px">El portal necesita JavaScript. Las herramientas siguen en sus direcciones de siempre.</p></noscript>
@@ -410,7 +410,7 @@
             <header class="rc-cab">
               <div>
                 <h1 id="tituloTerreno">Pauta de terreno</h1>
-                <span class="info" data-etiqueta="Qué es la Pauta de terreno">Lo que se hizo en obra, un informe por fila (un contrato de mantención tiene uno por ciclo). Los técnicos registran fotos y avances desde su celular; en «Oficina» se ingresan las pautas, se revisan y se arma el informe, con la cuenta de la app (de ingeniero o administrador). «Avances» muestra el resumen. El avance de los trabajos únicos llega al Análisis Financiero si nadie lo escribió a mano. «Avances» se actualiza con cada vuelta del procesador (cada 5 minutos).</span>
+                <span class="info" data-etiqueta="Qué es la Pauta de terreno">Lo que se hizo en obra, un informe por fila (un contrato de mantención tiene uno por ciclo). Los técnicos registran fotos y avances desde su celular; en «Oficina» se ingresan las pautas, se revisan y se arma el informe, para ingenieros y administradores. «Avances» muestra el resumen. El avance de los trabajos únicos llega al Análisis Financiero si nadie lo escribió a mano. «Avances» se actualiza con cada vuelta del procesador (cada 5 minutos).</span>
               </div>
               <div class="sc-pais ter-modos" id="terModos" role="group" aria-label="Qué ver de la Pauta de terreno">
                 <button type="button" data-modo="avances" aria-pressed="true">Avances</button>
@@ -418,6 +418,7 @@
               </div>
               <div class="pn-cab-acc">
                 <span class="pn-al-dia" id="terAlDia"></span>
+                <button class="ter-nuevo" id="terNuevo" type="button" aria-label="Nuevo proyecto" title="Nuevo proyecto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
                 <a class="cx-enlace" id="terAbrir" href="https://enlafase.github.io/pauta-terreno-quempin/oficina/" target="_blank" rel="noopener" hidden>En otra pestaña ↗</a>
               </div>
             </header>
@@ -1522,7 +1523,7 @@ if (window.top !== window.self) {
      arranque.js al final, que engancha todo. Ver portal/CLAUDE.md. -->
 <script src="js/base.js?v=f5466968d85a"></script>
 <script src="js/conexiones.js?v=ee36b2ca0836"></script>
-<script src="js/resumen.js?v=6d6bc8766597"></script>
+<script src="js/resumen.js?v=054361ff0673"></script>
 <script src="js/accesos.js?v=c9022935b90e"></script>
 <script src="js/graph.js?v=a93092c47aed"></script>
 <script src="js/recorrido.js?v=3c4011a15814"></script>
@@ -1535,7 +1536,7 @@ if (window.top !== window.self) {
 <script src="js/escaner.js?v=4d202f3b5053"></script>
 <script src="js/rendiciones.js?v=23df1af44a75"></script>
 <script src="js/panol.js?v=45d93e035950"></script>
-<script src="js/terreno.js?v=dd53679fb633"></script>
+<script src="js/terreno.js?v=368b4a19dcc3"></script>
 <script src="js/revision.js?v=f7f6e47f6d41"></script>
 <script src="js/usoportal.js?v=2c8407572c1b"></script>
 <script src="js/planilla.js?v=5ba6656bbeb4"></script>
@@ -1543,7 +1544,7 @@ if (window.top !== window.self) {
 <script src="js/llevar.js?v=572dec84bc32"></script>
 <script src="js/buscador.js?v=d3fdca16e7b5"></script>
 <script src="js/observaciones.js?v=05b3718bf703"></script>
-<script src="js/notificaciones.js?v=2b00a1408d1c"></script>
+<script src="js/notificaciones.js?v=3d5f8f1ef836"></script>
 <script src="js/tema.js?v=eec696a4a418"></script>
 <script src="js/arranque.js?v=0cee67982e72"></script>
 </body>
