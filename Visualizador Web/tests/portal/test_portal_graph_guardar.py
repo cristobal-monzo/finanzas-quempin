@@ -381,3 +381,27 @@ def test_sin_delta_lista_como_antes_y_ve_los_cambios(navegador, sitio):
     assert "delta: no" in pagina.evaluate("gxTextoMedida()")
     assert errores == []
     pagina.context.close()
+
+
+def test_con_el_permiso_vencido_la_campana_no_guarda_ni_avisa_al_recargar(navegador, sitio):
+    """2026-12-30 (pedido del usuario: «esto aparece cada vez que hago F5»): con el permiso de Microsoft vencido, la primera
+    vuelta abre con lo guardado de SharePoint, donde ya no se puede leer ni guardar. La campana creía que era la primera
+    vez de la persona, intentaba anotarlo ahí y decía «No se guardaron las notificaciones». Después sigue con la carpeta."""
+    sp = SharePoint(_datos())
+    pagina, errores = _portal_guarda(navegador, sitio, sp, carpeta=True)
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/notificaciones/otronav0001.json": _datos()["publicado/notificaciones/otronav0001.json"]})
+    pagina.evaluate("sessionStorage.removeItem('quempin_cuenta_acceso')")
+    pagina.add_init_script("""addEventListener('DOMContentLoaded', () => {
+        window.avisosVistos = [];
+        const original = avisar;
+        avisar = (...a) => { window.avisosVistos.push(String(a[0])); return original(...a); };
+    });""")
+    pagina.reload()
+    pagina.wait_for_function("() => gx.rapidoHecho && rc.dir && !rc.dir.gxId && !rc.leyendo")
+    # Lee la carpeta del computador, no se queda con el error de la de SharePoint
+    pagina.wait_for_function("() => !nt.leyendo && !nt.guardando && !nt.error && nt.leidas.ef.has('CM|cargo:base')", timeout=10000)
+    assert not [a for a in pagina.evaluate("avisosVistos") if "notificaciones" in a]
+    # Ya había visto la campana: no vuelve a anotar todo lo que tiene a cargo como si fuera la primera vez
+    assert pagina.evaluate("nt.leidas.mias.size === 0 && !nt.porGuardar.size")
+    assert errores == []
+    pagina.context.close()
