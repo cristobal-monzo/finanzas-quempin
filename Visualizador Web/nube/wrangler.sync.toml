@@ -3,6 +3,8 @@
 name = "portal-quempin-sync"
 main = "src/sync.js"
 compatibility_date = "2026-12-01"
+# La cuenta dueña de la base y los Workers (el usuario ve más de una: sin esto wrangler no sabe cuál usar)
+account_id = "041a05f65cc966a741e8add652b5d605"
 workers_dev = true
 preview_urls = false
 

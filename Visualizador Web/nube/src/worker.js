@@ -143,8 +143,10 @@ async function desdeGitHub(request, url) {
 }
 
 // ---- Etapa 2: los datos de la carpeta de Intercambio, desde D1 (los sube el PC por portal-quempin-sync) ----
-// GET  /api/datos/indice[?desde=<cambio>]  {"revisado", "cambio", "archivos": {ruta: {"sha", "m"}}}: el Portal ve qué
-//                           cambió. Con la marca que ya tiene y nada nuevo: {"igual": true, "cambio"} (lee una fila).
+// GET  /api/datos/indice[?desde=<cambio>[&n=<n>]]  {"revisado", "cambio", "n", "archivos": {ruta: {"sha", "m"}}}: el
+//                           Portal ve qué cambió. Con la marca que ya tiene y nada nuevo: {"igual": true, "cambio"} (lee
+//                           una fila). Con n (el último cambio que ya tiene): {"parcial": true, ...} solo con lo que
+//                           cambió después, y "quitados": [rutas]. Sin n, o con uno que esta base no dio, todo.
 // POST /api/datos/archivos  {"rutas": [...]} (hasta MAX_LOTE) → {ruta: {"sha", "m", "d"}}
 // El JSON de cada archivo ya viene como texto desde D1 y se pega tal cual en la respuesta: el Worker no lo
 // interpreta (el plan gratis da 10 ms de CPU por pedido y hay archivos de 650 KB).
@@ -160,11 +162,22 @@ async function api(request, url, env, correo) {
     const cambio = await env.DB.prepare("SELECT valor FROM meta WHERE clave = 'cambio'").first();
     const desde = url.searchParams.get('desde');
     if (cambio && desde && desde === cambio.valor) return jsonApi(JSON.stringify({ igual: true, cambio: cambio.valor }));
-    const { results } = await env.DB.prepare('SELECT ruta, sha, m FROM archivos').all();
     const meta = await env.DB.prepare("SELECT valor FROM meta WHERE clave = 'revisado'").first();
+    // La marca y n se leen antes que las filas: lo que entre en el medio vuelve a venir la próxima vez, nunca se pierde
+    const ultimo = await env.DB.prepare('SELECT n FROM cambios ORDER BY n DESC LIMIT 1').first();
+    const n = ultimo ? ultimo.n : 0;
+    const tiene = /^\d{1,15}$/.test(url.searchParams.get('n') || '') ? Number(url.searchParams.get('n')) : 0;
     const archivos = {};
+    if (desde && tiene > 0 && tiene <= n) {
+      const { results } = await env.DB.prepare(
+        'SELECT c.ruta, a.sha, a.m FROM cambios c LEFT JOIN archivos a ON a.ruta = c.ruta WHERE c.n > ?1').bind(tiene).all();
+      const quitados = [];
+      for (const r of results) if (r.sha == null) quitados.push(r.ruta); else archivos[r.ruta] = { sha: r.sha, m: r.m };
+      return jsonApi(JSON.stringify({ parcial: true, revisado: meta ? meta.valor : null, cambio: cambio ? cambio.valor : null, n, archivos, quitados }));
+    }
+    const { results } = await env.DB.prepare('SELECT ruta, sha, m FROM archivos').all();
     for (const r of results) archivos[r.ruta] = { sha: r.sha, m: r.m };
-    return jsonApi(JSON.stringify({ revisado: meta ? meta.valor : null, cambio: cambio ? cambio.valor : null, archivos }));
+    return jsonApi(JSON.stringify({ revisado: meta ? meta.valor : null, cambio: cambio ? cambio.valor : null, n, archivos }));
   }
   if (url.pathname === '/api/datos/archivos' && request.method === 'POST') {
     let rutas;
