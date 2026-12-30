@@ -1,12 +1,13 @@
 'use strict';
-// ---- Pauta de terreno (2026-12-30): los avances de la app de terreno y su oficina -----------------------------------
+// ---- Pauta de terreno (2026-12-30): la oficina de la app de terreno y sus avances -----------------------------------
 // La app (repo ENLAFASE/pauta-terreno-quempin, de Enzo) vive en Cloudflare: los técnicos registran fotos y avances desde
 // el celular y la oficina los revisa en su web. El procesador copia su estado a publicado/terreno.json
-// (Sistema Intercambio/terreno.py) y aquí se muestra: esta vista, el panel «Terreno» de la página del proyecto y las
-// jornadas reales en la Planificación semanal. «Oficina» es la web de la app en un marco: ahí se trabaja; el Portal no escribe nada. Un elemento por informe: los ciclos de un contrato
+// (Sistema Intercambio/terreno.py) y aquí se lee para el panel «Terreno» de la página del proyecto y las jornadas reales de
+// la Planificación semanal. La vista es la web de la oficina en un marco (el usuario quitó «Avances», 2026-12-30): ahí se
+// trabaja; el Portal no escribe nada. Un elemento por informe: los ciclos de un contrato
 // comparten el N°, por eso la clave es `clave` y nunca `req`. Detalle: docs/terreno.md.
 const TER_OFICINA = 'https://enlafase.github.io/pauta-terreno-quempin/oficina/';
-// Texto, quién tiene la pelota y color de cada etapa, en el orden de la lista
+// Texto, quién tiene la pelota y color de cada etapa
 const TER_ETAPAS = {
   'por-revisar': { texto: 'Por revisar', quien: 'La oficina la revisa' },
   terreno: { texto: 'En terreno', quien: 'La tienen los técnicos' },
@@ -16,19 +17,13 @@ const TER_ETAPAS = {
   facturada: { texto: 'Facturada', quien: 'Terminada', clase: 'pn-ok' },
   cerrada: { texto: 'Cerrada sin informe', quien: 'Terminada', clase: 'pn-fecha' }
 };
-const TER_ORDEN = Object.keys(TER_ETAPAS);
-const TER_FILTROS = [['terreno', 'En terreno'], ['por-revisar', 'Por revisar'], ['lista', 'Listas para informe'], ['entregada', 'Entregadas sin factura'], ['', 'Todas']];
-// filtro null: nadie ha elegido (parte en «Por revisar» si hay alguna; si no, en «En terreno»)
-const ter = { datos: null, generado: '', leido: 0, leyendo: null, filtro: null, buscar: '', modo: 'avances', marco: null, tocada: false, integrada: false };
+const ter = { datos: null, generado: '', leido: 0, leyendo: null, marco: null, tocada: false, integrada: false };
 
 function terAlMostrar() {
-  if (!rc.leyendo && (!rc.dir || !rc.leido || Date.now() - rc.leido > RC_RELEER_SEG * 1000)) rcCargar();   // al terminar llama a terAlRecorrido
-  else if (rc.dir) terCargar();
-  const ida = ter.marco ? null : terIda();              // la vuelta de Microsoft: a la oficina, en la misma pauta
+  const ida = ter.marco ? null : terIda();              // la vuelta de Microsoft: en la misma pauta
   const pedida = ter.marco ? '' : terPedida();
-  if (ida && Date.now() - ida.t < 120000 && texto(ida.url).startsWith(terMarcoUrl(terUrl()))) terModo('oficina', texto(ida.url));
-  else if (pedida) terModo('oficina', terEnlace({ clave: pedida }));
-  else terModo(ter.modo);
+  if (ida && Date.now() - ida.t < 120000 && texto(ida.url).startsWith(terMarcoUrl(terUrl()))) terOficina(texto(ida.url));
+  else terOficina(pedida ? terEnlace({ clave: pedida }) : '');
 }
 /* …/portal/#/terreno/p/<clave>: el enlace que entrega «Compartir» en la oficina (pedido del usuario, 2026-12-30). Se guarda
    hasta que haya una cuenta, porque la vuelta de Microsoft no conserva el «#». */
@@ -54,27 +49,17 @@ function terPedida() {
 }
 // ---- La oficina de la app, dentro del Portal (pedido del usuario, 2026-12-30) ----
 /* Es de otro sitio (enlafase.github.io): el Portal no ve lo que pasa adentro. El marco se crea la primera vez y no se quita,
-   para no perder lo que esté a medias al pasar a «Avances» o a otra herramienta. Con una pauta, cambia solo el «#» de la
+   para no perder lo que esté a medias al pasar a otra herramienta. Con una dirección (`ir`), cambia solo el «#» de la
    dirección: la oficina no se recarga y, si hay cambios sin guardar, ella pregunta. */
-function terModo(modo, p) {
-  const ir = p === 'nuevo' ? terUrl() + '#/nuevo' : typeof p === 'string' ? p : p ? terEnlace(p) : '';      // una pauta, o el formulario de «Nueva pauta»
-  ter.modo = modo;
-  const oficina = modo === 'oficina';
-  if (oficina && !ter.marco) {
+function terOficina(ir) {
+  $('#terAbrir').href = terUrl();
+  if (!ter.marco) {
     const f = crear('iframe');
     f.title = 'Oficina de la Pauta de terreno';
     f.src = terMarcoUrl(ir || terUrl());
     ter.marco = f;
     $('#terOficina').append(f);
-  } else if (oficina && ir) ter.marco.src = terMarcoUrl(ir);
-  $('#vistaTerreno').classList.toggle('con-oficina', oficina);
-  $('#terOficina').hidden = !oficina;
-  if (!oficina) terVelo(false);
-  $('#terCuerpo').hidden = oficina;
-  $('#terAbrir').hidden = !oficina;
-  $('#terAlDia').hidden = oficina;
-  document.querySelectorAll('#terModos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === modo)));
-  terPintar();
+  } else if (ir) ter.marco.src = terMarcoUrl(ir);
 }
 /* La oficina no pide otra clave (pedido del usuario, 2026-12-30): pregunta quién es la persona y el Portal le entrega el
    comprobante firmado por Microsoft, que su servicio verifica. Solo a esa página y a ese marco. Si el comprobante venció,
@@ -104,7 +89,7 @@ async function terIdentidad(correo) {
     di({ estado: 'sin', mensaje: 'Guarda lo que tienes abierto y vuelve a intentar.' });
     return;
   }
-  try { sessionStorage.setItem(TER_IDA, JSON.stringify({ t: Date.now(), url: ter.marco.src })); } catch (e) { /* vuelve a «Avances» */ }
+  try { sessionStorage.setItem(TER_IDA, JSON.stringify({ t: Date.now(), url: ter.marco.src })); } catch (e) { /* vuelve a la lista de la oficina */ }
   accEntrar(false);
 }
 window.addEventListener('message', (e) => {
@@ -138,7 +123,7 @@ window.addEventListener('message', (e) => {
 // Alguien trabajó en la oficina: puede tener algo sin guardar y el Portal no se recarga solo (adPortalOcupado)
 window.addEventListener('blur', () => { if (ter.marco && document.activeElement === ter.marco) ter.tocada = true; });
 function terAlRecorrido() {
-  if (rc.dir && (ter.leido || !$('#vistaTerreno').hidden)) terCargar();
+  if (rc.dir && ter.leido) terCargar();
 }
 function terCargar() {
   if (ter.leyendo) return ter.leyendo;
@@ -152,7 +137,6 @@ function terCargar() {
   })().catch((e) => { console.error(e); }).then(() => {
     ter.leyendo = null;
     ter.leido = Date.now();
-    terPintar();
     if (ter.generado !== antes) plRepintarLlegado();      // las jornadas de la semana a la vista
   });
   return ter.leyendo;
@@ -172,102 +156,14 @@ const terUltima = (p) => p.jornadas[p.jornadas.length - 1] || null;
 // El nombre y el TAG los resuelve el Portal por el N°, como en el Pañol; sin cruce, el título que manda la app
 const terProyecto = (p) => pnProyecto({ proyecto: p.req, proyectoNombre: p.titulo });
 const terNombre = (p) => terProyecto(p).nombre || p.titulo;
-const terBuscable = (p) => { const x = terProyecto(p); return norm(['n' + x.n, x.n, x.tag, x.nombre, p.titulo, p.lugar, p.ciclo, p.informe.numero].join(' ')); };
-const terFiltro = () => {
-  if (ter.filtro !== null) return ter.filtro;
-  return ter.datos.proyectos.some((p) => p.etapa === 'por-revisar') ? 'por-revisar' : 'terreno';
-};
 
-function terPintar() {
-  const cuerpo = $('#terCuerpo');
-  if (!cuerpo || $('#vistaTerreno').hidden) return;
-  const d = ter.datos;
-  $('#terAbrir').href = terUrl();
-  $('#terAlDia').textContent = d && ter.generado ? 'datos del ' + new Date(ter.generado).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-  const buscando = document.activeElement && document.activeElement.id === 'terBuscar';
-  cuerpo.replaceChildren();
-  if (!d) {
-    const v = crear('div', 'pn-vacio');
-    v.append(crear('p', '', rc.leyendo || ter.leyendo ? 'Leyendo la Pauta de terreno…'
-      : rc.dir ? 'Todavía no hay datos de terreno: llegan con la vuelta del procesador (cada 5 minutos).'
-        : 'Conecta la carpeta del equipo para ver los avances. En la oficina se puede trabajar igual.'), terBotonOficina('Ir a la oficina'));
-    cuerpo.append(v);
-    return;
-  }
-  const filtro = terFiltro();
-  const kpis = crear('div', 'pn-kpis ter-kpis');
-  TER_FILTROS.forEach(([id, nombre]) => {
-    const b = crear('button', 'rc-kpi pn-kpi');
-    b.type = 'button'; b.dataset.filtro = id;
-    b.setAttribute('aria-pressed', String(filtro === id));
-    b.append(crear('span', 'rc-kpi-n', String(d.proyectos.filter((p) => !id || p.etapa === id).length)), crear('span', 'pn-kpi-t', nombre));
-    kpis.append(b);
-  });
-  const sec = crear('section', 'pn-sec');
-  const barra = crear('div', 'pn-barra');
-  const q = crear('input', 'pn-buscar');
-  q.type = 'search'; q.id = 'terBuscar'; q.placeholder = 'Buscar por N°, TAG, nombre, lugar, ciclo o N° Doc.'; q.value = ter.buscar;
-  q.setAttribute('aria-label', 'Buscar en la Pauta de terreno');
-  const lista = crear('div', 'ter-lista');
-  q.addEventListener('input', () => { ter.buscar = q.value; terPintarLista(lista); });
-  barra.append(q);
-  sec.append(barra, lista);
-  cuerpo.append(kpis, sec);
-  terPintarLista(lista);
-  if (buscando) q.focus();
-}
-function terBotonOficina(txt, p) {
-  const b = crear('button', 'cx-enlace', txt);
-  b.type = 'button';
-  b.addEventListener('click', () => terModo('oficina', p));
-  return b;
-}
-function terPintarLista(cont) {
-  const palabras = norm(ter.buscar).trim().split(/\s+/).filter(Boolean);
-  const filtro = terFiltro();
-  const reciente = (p) => (terUltima(p) || {}).fecha || p.mes || '';
-  const lista = ter.datos.proyectos.filter((p) => (!filtro || p.etapa === filtro) && palabras.every((x) => terBuscable(p).includes(x)))
-    .sort((a, b) => TER_ORDEN.indexOf(a.etapa) - TER_ORDEN.indexOf(b.etapa) || reciente(b).localeCompare(reciente(a)));
-  cont.replaceChildren();
-  if (!palabras.length && !ter.datos.proyectos.length) {
-    const v = crear('div', 'pn-vacio');
-    v.append(crear('p', '', 'La app todavía no tiene pautas publicadas.'), terBotonOficina('Ingresar una pauta', 'nuevo'));
-    cont.append(v);
-    return;
-  }
-  if (!lista.length) { cont.append(crear('p', 'pn-nada', palabras.length ? 'Sin resultados.' : 'Nada aquí por ahora.')); return; }
-  // Los ciclos de un mismo contrato van juntos, bajo su nombre, donde aparece el primero
-  const grupos = new Map();
-  lista.forEach((p) => { const k = p.contrato || p.clave; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
-  let sueltos = null;
-  grupos.forEach((ps) => {
-    if (!ps[0].contrato) {
-      if (!sueltos) { sueltos = crear('ul', 'pn-lista'); cont.append(sueltos); }
-      sueltos.append(terFila(ps[0], false));
-      return;
-    }
-    sueltos = null;
-    const g = crear('div', 'pn-grupo ter-contrato');
-    const x = terProyecto(ps[0]);
-    const h = ponerConFicha(crear('h3'), x.n, [x.tag, terNombre(ps[0])].filter(Boolean).join(' · '));
-    h.append(crear('span', 'pn-cuenta', pl(ps.length, 'ciclo', 'ciclos')));
-    const ul = crear('ul', 'pn-lista');
-    ps.sort((a, b) => b.mes.localeCompare(a.mes)).forEach((p) => ul.append(terFila(p, true)));
-    g.append(h, ul);
-    cont.append(g);
-  });
-}
-function terFila(p, deContrato) {
+function terFila(p) {
   const li = crear('li');
   const b = crear('button', 'pn-fila pn-abre');
   b.type = 'button'; b.dataset.clave = p.clave;
   const x = terProyecto(p);
   const que = crear('span', 'pn-que');
-  if (deContrato) que.append(crear('strong', '', p.ciclo || p.titulo));
-  else {
-    que.append(ponerConFicha(crear('strong'), x.n, terNombre(p)));
-    if (x.tag) que.append(crear('span', 'pn-cod', x.tag));
-  }
+  que.append(crear('strong', '', p.ciclo || p.titulo));
   const u = terUltima(p);
   const det = crear('span', 'pn-quien', [terCuenta(p.tareas), u ? `${terFecha(u.fecha)}: ${u.personas.map(plNomCorto).join(', ')}` : 'sin jornadas',
     p.informe.numero ? 'Doc. ' + p.informe.numero : ''].filter(Boolean).join(' · '));
@@ -337,7 +233,7 @@ function terVisiblesDe(req) {
   const ultimo = ciclos.find(cerrado);
   return todos.filter((p) => !p.contrato).concat(ciclos.filter((p) => !cerrado(p) || p === ultimo));
 }
-// La lee una vez por sesión si nadie abrió la vista, y repinta la página del proyecto
+// La lee una vez por sesión y repinta la página del proyecto
 function terPedirPara(clave) {
   if (ter.leido || ter.leyendo || !rc.dir) return;
   terCargar().then(() => {
@@ -406,12 +302,8 @@ function terTituloDe(m, c, n) {
   return p ? terNombre(p) : m.titulo(c);
 }
 
-$('#terModos').addEventListener('click', (e) => {
-  const b = e.target.closest('button');
-  if (b) terModo(b.dataset.modo);
-});
 // (+): crear un proyecto se hace en la oficina, con su cuenta
-$('#terNuevo').addEventListener('click', () => terModo('oficina', 'nuevo'));
+$('#terNuevo').addEventListener('click', () => terOficina(terUrl() + '#/nuevo'));
 // Un clic la abre aquí; con Ctrl, Shift o el botón del medio sigue siendo un enlace a otra pestaña
 $('#dlgTerAbrir').addEventListener('click', (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -420,17 +312,5 @@ $('#dlgTerAbrir').addEventListener('click', (e) => {
   e.preventDefault();
   $('#dlgTerreno').close();
   abrir('terreno');
-  if (!$('#vistaTerreno').hidden) terModo('oficina', p);
-});
-$('#terCuerpo').addEventListener('click', (e) => {
-  const k = e.target.closest('.pn-kpi');
-  if (k) {
-    ter.filtro = k.dataset.filtro;
-    terPintar();
-    const b = document.querySelector('#terCuerpo .pn-kpi[aria-pressed="true"]');
-    if (b) b.focus();
-    return;
-  }
-  const f = e.target.closest('.pn-abre');
-  if (f) terDetalle(f.dataset.clave);
+  if (!$('#vistaTerreno').hidden) terOficina(terEnlace(p));
 });

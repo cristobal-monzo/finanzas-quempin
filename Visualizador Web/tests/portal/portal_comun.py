@@ -258,6 +258,8 @@ SEMBRAR_CUENTA = ("if (window === window.top && localStorage.getItem('quempin_cu
 
 def _abrir_portal(navegador, sitio, ancho=1280, alto=860, clave=True, proyectos=False, movil=False, cuenta=True, anios=True):
     ctx = navegador.new_context(viewport={"width": ancho, "height": alto}, is_mobile=movil, has_touch=movil)
+    # La oficina de la Pauta de terreno es de otro sitio y carga al abrir su vista: aquí, una página con un campo
+    ctx.route("https://enlafase.github.io/**", lambda r: r.fulfill(content_type="text/html", body="<!doctype html><html lang='es'><title>Oficina</title><h1>Oficina</h1><input id='x' aria-label='Campo'></html>"))
     semilla = {}
     if anios:
         semilla["quempin_portal_anios"] = _todos_los_anios()

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Portal QUEMPIN: la Pauta de terreno (2026-12-30), los avances de la app de terreno (publicado/terreno.json), y su
-oficina (la web de la app, en un marco). Con los datos de ejemplo del documento de la integración, que son los del esquema."""
+"""Portal QUEMPIN: la Pauta de terreno (2026-12-30), la oficina de la app de terreno (su web, en un marco; en las pruebas,
+la página con un campo de portal_comun) y los avances de publicado/terreno.json en el proyecto y la Planificación. Con los datos de ejemplo del documento de la integración, que son los del esquema."""
 import copy
 from datetime import timedelta
 
@@ -17,11 +17,6 @@ def _foto(pagina, nombre):
         pagina.screenshot(path=f"{CAPTURAS}/{nombre}.png")
 
 
-def _oficina_de_mentira(pagina):
-    """La web de la app, que es de otro sitio: aquí, una página con un campo."""
-    pagina.context.route(OFICINA + "**", lambda r: r.fulfill(content_type="text/html", body="<!doctype html><title>Oficina</title><h1>Oficina</h1><input id='x'>"))
-
-
 def _marco(pagina):
     pagina.wait_for_function("() => document.querySelector('#terOficina iframe')")
     marco = pagina.locator("#terOficina iframe").element_handle().content_frame()
@@ -29,69 +24,19 @@ def _marco(pagina):
     return marco
 
 
-def _terreno(navegador, sitio, datos=EJEMPLO, **kw):
+def _terreno(navegador, sitio, **kw):
     pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC", **kw)
-    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/terreno.json": _sobre("procesador", datos)})
     _menu(pagina, "Pauta de terreno")
-    pagina.wait_for_function("() => document.querySelectorAll('#terCuerpo .pn-fila').length >= 1")
-    return pagina, errores
+    return pagina, errores, _marco(pagina)
 
 
-def _filas(pagina):
-    return pagina.evaluate("() => [...document.querySelectorAll('#terCuerpo .pn-fila')].map((f) => f.dataset.clave)")
-
-
-def test_las_cifras_filtran_y_los_ciclos_van_juntos(navegador, sitio):
-    pagina, errores = _terreno(navegador, sitio)
-    kpis = pagina.evaluate("() => [...document.querySelectorAll('#terCuerpo .pn-kpi')].map((k) => k.innerText.replace(/\\s+/g, ' '))")
-    assert kpis == ["1 En terreno", "1 Por revisar", "0 Listas para informe", "0 Entregadas sin factura", "3 Todas"]
-    # Parte en «Por revisar», porque hay una
-    assert _filas(pagina) == ["req:9003"]
-    fila = pagina.locator("#terCuerpo .pn-fila").inner_text()
-    assert "3 de 5 tareas" in fila and "1 por corregir" in fila and "EJ-9003" in fila and "60%" in fila
-    pagina.locator("#terCuerpo .pn-kpi[data-filtro='']").click()
-    assert len(_filas(pagina)) == 3
-    grupo = pagina.locator("#terCuerpo .ter-contrato")
-    assert grupo.count() == 1 and "Mantención de marmitas" in grupo.locator("h3").inner_text() and "2 ciclos" in grupo.locator("h3").inner_text()
-    assert grupo.locator(".pn-fila strong").all_inner_texts() == ["Marzo 2027", "Diciembre 2026"]
-    _foto(pagina, "vista")
-    assert not errores
-    pagina.context.close()
-
-
-def test_buscar_por_ciclo_lugar_y_numero_de_documento(navegador, sitio):
-    pagina, errores = _terreno(navegador, sitio)
-    pagina.locator("#terCuerpo .pn-kpi[data-filtro='']").click()
-    for texto_, claves in (("marzo", ["pau:9010-2027-03-c3d4"]), ("ciudad inventada", ["req:9003"]), ("EJ-9010-12", ["pau:9010-2026-12-a1b2"]),
-                           ("n9003", ["req:9003"]), ("nada de esto", [])):
-        pagina.locator("#terBuscar").fill(texto_)
-        assert _filas(pagina) == claves, texto_
-    assert not errores
-    pagina.context.close()
-
-
-def test_el_detalle_dice_quien_falta_por_reportar_y_abre_ese_proyecto(navegador, sitio):
-    pagina, errores = _terreno(navegador, sitio)
-    pagina.locator("#terCuerpo .pn-fila").click()
-    dlg = pagina.locator("#dlgTerreno[open]")
-    dlg.wait_for()
-    dias = dlg.locator(".pn-hist li").all_inner_texts()
-    assert "Falta el reporte de Ejemplo" in dias[0] and "29" in dias[0] and "Todos reportaron" in dias[1]
-    a = pagina.locator("#dlgTerAbrir")
-    assert a.get_attribute("href") == OFICINA + "#/p/req%3A9003"      # el «:» va codificado
-    assert "↗" not in a.inner_text() and a.get_attribute("rel") == "noopener" and a.get_attribute("target") == "_blank"
-    _foto(pagina, "detalle")
-    assert not errores
-    pagina.context.close()
-
-
-def test_la_oficina_se_trabaja_dentro_y_no_se_pierde_al_cambiar(navegador, sitio):
-    pagina, errores = _terreno(navegador, sitio)
-    _oficina_de_mentira(pagina)
-    assert pagina.locator("#terOficina iframe").count() == 0 and not pagina.locator("#terAbrir").is_visible()    # no se carga sin pedirla
-    pagina.locator("#terModos button[data-modo='oficina']").click()
+def test_la_vista_es_la_oficina_y_no_se_pierde_al_cambiar(navegador, sitio):
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    assert pagina.locator("#terOficina iframe").count() == 0        # no se carga antes de abrir la vista
+    _menu(pagina, "Pauta de terreno")
     marco = _marco(pagina)
-    assert marco.url == OFICINA and pagina.locator("#terAbrir").is_visible() and not pagina.locator("#terCuerpo").is_visible()
+    assert marco.url == OFICINA and pagina.locator("#terAbrir").get_attribute("href") == OFICINA
+    assert "Avances" not in pagina.locator("#vistaTerreno").inner_text()
     alto = pagina.evaluate("() => { const v = document.getElementById('vistaTerreno'); return [document.querySelector('#terOficina iframe').clientHeight, v.scrollHeight, v.clientHeight]; }")
     assert alto[0] > alto[2] * 0.75 and alto[1] <= alto[2]
     assert not pagina.evaluate("() => adPortalOcupado()")
@@ -99,25 +44,17 @@ def test_la_oficina_se_trabaja_dentro_y_no_se_pierde_al_cambiar(navegador, sitio
     marco.locator("#x").fill("a medias")
     pagina.wait_for_function("() => ter.tocada")
     _foto(pagina, "oficina")
-    # Ir a otra vista y volver, y abrir una pauta desde su detalle: la misma página, con lo escrito
+    # Ir a otra vista y volver: la misma página, con lo escrito, y el Portal no se recarga solo
     _menu(pagina, "Pañol")
+    assert pagina.evaluate("() => adPortalOcupado()")
     _menu(pagina, "Pauta de terreno")
-    assert pagina.locator("#terOficina iframe").is_visible()
-    pagina.locator("#terModos button[data-modo='avances']").click()
-    assert pagina.evaluate("() => adPortalOcupado()")               # el Portal no se recarga solo
-    pagina.locator("#terCuerpo .pn-fila").click()
-    pagina.locator("#dlgTerAbrir").click()
-    pagina.locator("#dlgTerreno").wait_for(state="hidden")
-    pagina.wait_for_function("() => document.querySelector('#terOficina iframe').src.endsWith('#/p/req%3A9003')")
-    marco.wait_for_function("() => location.hash === '#/p/req%3A9003'")
-    assert marco.locator("#x").input_value() == "a medias"
+    assert pagina.locator("#terOficina iframe").is_visible() and marco.locator("#x").input_value() == "a medias"
     assert not errores
     pagina.context.close()
 
 
 def test_un_enlace_compartido_abre_esa_pauta_una_vez(navegador, sitio):
     pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
-    _oficina_de_mentira(pagina)
     ir = "(h) => { history.replaceState(null, '', h); location.reload(); }"
     with pagina.expect_navigation():
         pagina.evaluate(ir, "#/terreno/p/pau%3A9010-2027-03-c3d4")
@@ -128,21 +65,19 @@ def test_un_enlace_compartido_abre_esa_pauta_una_vez(navegador, sitio):
         with pagina.expect_navigation():
             pagina.evaluate(ir, hash_)
         pagina.wait_for_function("() => document.readyState === 'complete' && document.querySelector('#vistaTerreno')?.hidden === false")
-        assert pagina.locator("#terOficina iframe").count() == 0, hash_
+        assert _marco(pagina).url == OFICINA, hash_
     assert not errores
     pagina.context.close()
 
 
 def test_el_boton_mas_abre_nuevo_proyecto_en_la_oficina(navegador, sitio):
-    pagina, errores = _terreno(navegador, sitio)
-    _oficina_de_mentira(pagina)
+    pagina, errores, marco = _terreno(navegador, sitio)
     mas = pagina.get_by_role("button", name="Nueva pauta", exact=True)
     _foto(pagina, "mas")
-    mas.click()
-    marco = _marco(pagina)
-    assert marco.url == OFICINA + "#/nuevo" and pagina.locator("#terModos button[data-modo='oficina']").get_attribute("aria-pressed") == "true"
-    # Con la oficina ya abierta en otra parte, cambia solo el «#»: no se recarga
+    # La oficina ya está abierta: cambia solo el «#», no se recarga
     marco.locator("#x").fill("a medias")
+    mas.click()
+    marco.wait_for_function("() => location.hash === '#/nuevo'")
     marco.evaluate("() => { location.hash = '#/p/otra'; }")
     mas.click()
     marco.wait_for_function("() => location.hash === '#/nuevo'")
@@ -152,10 +87,7 @@ def test_el_boton_mas_abre_nuevo_proyecto_en_la_oficina(navegador, sitio):
 
 
 def test_la_oficina_que_saluda_se_ve_como_parte_del_portal(navegador, sitio):
-    pagina, errores = _terreno(navegador, sitio)
-    _oficina_de_mentira(pagina)
-    pagina.locator("#terModos button[data-modo='oficina']").click()
-    marco = _marco(pagina)
+    pagina, errores, marco = _terreno(navegador, sitio)
     borde = "() => getComputedStyle(document.querySelector('#terOficina iframe')).borderTopWidth"
     assert pagina.evaluate(borde) == "1px" and pagina.locator("#terNuevo").is_visible()      # sin saludo, como antes
     marco.evaluate("() => { window.dicho = []; addEventListener('message', (e) => dicho.push(e.data)); parent.postMessage({ tipo: 'quempin-marco', que: 'hola' }, '*'); }")
@@ -168,8 +100,8 @@ def test_la_oficina_que_saluda_se_ve_como_parte_del_portal(navegador, sitio):
     marco.evaluate("() => parent.postMessage({ tipo: 'quempin-marco', que: 'velo', abierto: true }, '*')")
     pagina.locator("#terVelo").wait_for(state="visible")
     assert "evenodd" in pagina.evaluate("() => document.getElementById('terVelo').style.clipPath")
-    pagina.locator("#terModos button[data-modo='avances']").click()
-    assert not pagina.locator("#terVelo").is_visible()
+    marco.evaluate("() => parent.postMessage({ tipo: 'quempin-marco', que: 'velo', abierto: false }, '*')")
+    pagina.locator("#terVelo").wait_for(state="hidden")
     # Otro marco no cambia nada
     pagina.evaluate("() => { const f = document.createElement('iframe'); f.srcdoc = `<script>parent.postMessage({ tipo: 'quempin-marco', que: 'velo', abierto: true }, '*')<\\/script>`; document.body.append(f); }")
     pagina.wait_for_timeout(300)
@@ -182,10 +114,7 @@ PREGUNTA = "(c) => { if (!window.dicho) addEventListener('message', (e) => dicho
 
 
 def test_la_oficina_recibe_la_cuenta_del_portal_y_nadie_mas(navegador, sitio):
-    pagina, errores = _terreno(navegador, sitio)
-    _oficina_de_mentira(pagina)
-    pagina.locator("#terModos button[data-modo='oficina']").click()
-    marco = _marco(pagina)
+    pagina, errores, marco = _terreno(navegador, sitio)
     correo = pagina.evaluate("() => QuempinCuenta.actual().correo")
     pagina.evaluate("""(correo) => {
         const b = (x) => btoa(JSON.stringify(x)).replace(/=+$/, '');
@@ -212,12 +141,9 @@ def test_la_oficina_recibe_la_cuenta_del_portal_y_nadie_mas(navegador, sitio):
 
 
 def test_sin_comprobante_va_a_microsoft_una_vez_y_vuelve_a_la_oficina(navegador, sitio):
-    pagina, errores = _terreno(navegador, sitio)
-    _oficina_de_mentira(pagina)
-    pagina.evaluate("() => { window.idas = 0; accEntrar = () => { idas++; }; }")
-    pagina.locator("#terCuerpo .pn-fila").click()
-    pagina.locator("#dlgTerAbrir").click()
-    marco = _marco(pagina)
+    pagina, errores, marco = _terreno(navegador, sitio)
+    pagina.evaluate("() => { window.idas = 0; accEntrar = () => { idas++; }; terOficina(OFI + '#/p/req%3A9003'); }".replace("OFI", json.dumps(OFICINA)))
+    marco.wait_for_function("() => location.hash === '#/p/req%3A9003'")
     marco.evaluate(PREGUNTA, "")
     pagina.wait_for_function("() => idas === 1")
     # La vuelta: el Portal se recarga en «Terreno» y abre la oficina en la misma pauta
@@ -267,47 +193,9 @@ def test_en_la_nube_el_puente_pasa_la_cuenta_solo_entre_la_nube_y_la_oficina(nav
     contexto.close()
 
 
-def test_los_textos_se_pintan_como_texto_y_una_direccion_rara_no_se_enlaza(navegador, sitio):
-    datos = copy.deepcopy(EJEMPLO)
-    datos["url"] = "http://otro.ejemplo/"
-    datos["proyectos"][2].update(titulo="<img src=x onerror=alert(1)>", lugar="<b>x</b>")
-    pagina, errores = _terreno(navegador, sitio, datos)
-    assert pagina.locator("#terCuerpo img").count() == 0 and "<img" in pagina.locator("#terCuerpo .pn-fila").inner_text()
-    assert pagina.locator("#terAbrir").get_attribute("href") == OFICINA
-    assert not errores
-    pagina.context.close()
-
-
-def test_sin_datos_el_portal_carga_y_lo_dice(navegador, sitio):
-    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
-    _menu(pagina, "Pauta de terreno")
-    pagina.wait_for_function("() => /Todavía no hay datos de terreno/.test(document.getElementById('terCuerpo').innerText)")
-    assert not errores
-    pagina.context.close()
-
-
-def test_una_app_sin_pautas_publicadas_no_rompe_la_vista(navegador, sitio):
-    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
-    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/terreno.json": _sobre("procesador", {**EJEMPLO, "proyectos": []})})
-    _menu(pagina, "Pauta de terreno")
-    pagina.wait_for_function("() => /todavía no tiene pautas publicadas/.test(document.getElementById('terCuerpo').innerText)")
-    assert _filas(pagina) == []
-    _oficina_de_mentira(pagina)
-    pagina.locator("#terCuerpo").get_by_role("button", name="Ingresar una pauta").click()
-    assert _marco(pagina).url == OFICINA + "#/nuevo" and not errores
-    pagina.context.close()
-
-
 def test_cabe_en_el_telefono_y_en_oscuro(navegador, sitio):
-    pagina, errores = _terreno(navegador, sitio, ancho=390, alto=844)
-    pagina.locator("#terCuerpo .pn-kpi[data-filtro='']").click()
-    ancho = pagina.evaluate("() => { const v = document.getElementById('vistaTerreno'); return [v.scrollWidth, v.clientWidth]; }")
-    assert ancho[0] <= ancho[1]
+    pagina, errores, _ = _terreno(navegador, sitio, ancho=390, alto=844)
     pagina.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
-    _foto(pagina, "telefono-oscuro")
-    _oficina_de_mentira(pagina)
-    pagina.locator("#terModos button[data-modo='oficina']").click()
-    _marco(pagina)
     ancho = pagina.evaluate("() => { const v = document.getElementById('vistaTerreno'); return [v.scrollWidth, v.clientWidth, document.querySelector('#terOficina iframe').offsetWidth]; }")
     assert ancho[0] <= ancho[1] and ancho[2] == ancho[1]
     _foto(pagina, "telefono-oficina")
@@ -335,8 +223,36 @@ def test_la_pagina_del_proyecto_muestra_su_avance_de_terreno(navegador, sitio):
     filas.first.wait_for()
     assert filas.count() == 1 and "3 de 5 tareas" in filas.first.inner_text()
     assert "60 % (3 de 5 tareas)" in pagina.locator(".ej-av-terreno").inner_text()
+    # El detalle dice quién falta por reportar, y desde él se abre esa pauta en la oficina
     filas.first.click()
-    pagina.locator("#dlgTerreno[open]").wait_for()
+    dlg = pagina.locator("#dlgTerreno[open]")
+    dlg.wait_for()
+    dias = dlg.locator(".pn-hist li").all_inner_texts()
+    assert "Falta el reporte de Ejemplo" in dias[0] and "29" in dias[0] and "Todos reportaron" in dias[1]
+    a = pagina.locator("#dlgTerAbrir")
+    assert a.get_attribute("href") == OFICINA + "#/p/req%3A9003"      # el «:» va codificado
+    assert "↗" not in a.inner_text() and a.get_attribute("rel") == "noopener" and a.get_attribute("target") == "_blank"
+    _foto(pagina, "detalle")
+    a.click()
+    pagina.locator("#dlgTerreno").wait_for(state="hidden")
+    _marco(pagina).wait_for_function("() => location.hash === '#/p/req%3A9003'")
+    assert pagina.locator("#vistaTerreno").is_visible() and not errores
+    pagina.context.close()
+
+
+def test_los_textos_se_pintan_como_texto_y_una_direccion_rara_no_se_enlaza(navegador, sitio):
+    def cambiar(archivos):
+        _de_908(archivos)
+        datos = archivos["publicado/terreno.json"]["datos"]
+        datos["url"] = "http://otro.ejemplo/"
+        datos["proyectos"][2].update(titulo="<img src=x onerror=alert(1)>", lugar="<b>x</b>")
+    pagina, errores = _ejecucion_con_datos(navegador, sitio, proyecto="req-908", cambiar=cambiar)
+    fila = pagina.locator("#ejSecTerreno .pn-fila").first
+    fila.wait_for()
+    assert "<img" in fila.inner_text() and pagina.locator("#ejSecTerreno img").count() == 0
+    fila.click()
+    assert pagina.locator("#dlgTerreno .pn-det-sub b").count() == 0 and "<b>x</b>" in pagina.locator("#dlgTerreno .pn-det-sub").inner_text()
+    assert pagina.locator("#dlgTerAbrir").get_attribute("href").startswith(OFICINA)
     assert not errores
     pagina.context.close()
 
