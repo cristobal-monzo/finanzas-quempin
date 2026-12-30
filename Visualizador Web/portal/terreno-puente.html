@@ -9,7 +9,7 @@
 </head>
 <body>
 <!-- El Portal de la nube abre la oficina de terreno a través de esta página (2026-12-30). La oficina solo le acepta la cuenta
-     a esta dirección (GitHub): aquí se pasa la pregunta al Portal de la nube y su respuesta a la oficina, y nada más.
+     a esta dirección (GitHub): aquí se pasa la pregunta al Portal de la nube y su respuesta a la oficina, y el aspecto (tema y velo), y nada más.
      Abierta desde cualquier otra página no entrega nada. Detalle: docs/terreno.md -->
 <iframe id="oficina" title="Oficina de la Pauta de terreno"></iframe>
 <script>
@@ -22,7 +22,7 @@
   function ir() { marco.src = OFICINA + location.hash; }
   window.addEventListener('hashchange', ir);
   window.addEventListener('message', function (e) {
-    if (!e.data || e.data.tipo !== 'quempin-identidad' || window.parent === window) return;
+    if (!e.data || ['quempin-identidad', 'quempin-marco'].indexOf(e.data.tipo) < 0 || window.parent === window) return;
     if (e.source === marco.contentWindow && e.origin === new URL(OFICINA).origin) window.parent.postMessage(e.data, NUBE);
     else if (e.source === window.parent && e.origin === NUBE) marco.contentWindow.postMessage(e.data, new URL(OFICINA).origin);
   });

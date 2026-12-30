@@ -17,6 +17,7 @@ function pintarTema() {
   b.append(icono(oscuro ? 'sol' : 'luna', 20));
   b.title = txt;
   b.setAttribute('aria-label', txt);
+  terTema();      // la oficina de terreno es de otro sitio: su tema va por mensaje
 }
 // Las claves de tema de cada herramienta: el botón del portal las deja iguales, así también
 // quedan así cuando se abren aparte.

@@ -19,7 +19,7 @@ const TER_ETAPAS = {
 const TER_ORDEN = Object.keys(TER_ETAPAS);
 const TER_FILTROS = [['terreno', 'En terreno'], ['por-revisar', 'Por revisar'], ['lista', 'Listas para informe'], ['entregada', 'Entregadas sin factura'], ['', 'Todas']];
 // filtro null: nadie ha elegido (parte en «Por revisar» si hay alguna; si no, en «En terreno»)
-const ter = { datos: null, generado: '', leido: 0, leyendo: null, filtro: null, buscar: '', modo: 'avances', marco: null, tocada: false };
+const ter = { datos: null, generado: '', leido: 0, leyendo: null, filtro: null, buscar: '', modo: 'avances', marco: null, tocada: false, integrada: false };
 
 function terAlMostrar() {
   if (!rc.leyendo && (!rc.dir || !rc.leido || Date.now() - rc.leido > RC_RELEER_SEG * 1000)) rcCargar();   // al terminar llama a terAlRecorrido
@@ -57,7 +57,7 @@ function terPedida() {
    para no perder lo que esté a medias al pasar a «Avances» o a otra herramienta. Con una pauta, cambia solo el «#» de la
    dirección: la oficina no se recarga y, si hay cambios sin guardar, ella pregunta. */
 function terModo(modo, p) {
-  const ir = p === 'nuevo' ? terUrl() + '#/nuevo' : typeof p === 'string' ? p : p ? terEnlace(p) : '';      // una pauta, o el formulario de «Nuevo proyecto»
+  const ir = p === 'nuevo' ? terUrl() + '#/nuevo' : typeof p === 'string' ? p : p ? terEnlace(p) : '';      // una pauta, o el formulario de «Nueva pauta»
   ter.modo = modo;
   const oficina = modo === 'oficina';
   if (oficina && !ter.marco) {
@@ -69,6 +69,7 @@ function terModo(modo, p) {
   } else if (oficina && ir) ter.marco.src = terMarcoUrl(ir);
   $('#vistaTerreno').classList.toggle('con-oficina', oficina);
   $('#terOficina').hidden = !oficina;
+  if (!oficina) terVelo(false);
   $('#terCuerpo').hidden = oficina;
   $('#terAbrir').hidden = !oficina;
   $('#terAlDia').hidden = oficina;
@@ -109,6 +110,30 @@ async function terIdentidad(correo) {
 window.addEventListener('message', (e) => {
   if (!ter.marco || e.source !== ter.marco.contentWindow || e.origin !== TER_SITIO || !e.data || e.data.tipo !== 'quempin-identidad') return;
   terIdentidad(texto(e.data.correo).toLowerCase()).catch((err) => { console.error(err); });
+});
+/* La oficina se ve como parte del Portal (pedido del usuario, 2026-12-30: «parece una ventana dentro de otra»). Al cargar
+   saluda («hola») y el Portal le dice su tema: con eso ella esconde su cabecera y usa estos colores, y aquí se quita el
+   borde del marco. Con una ventana abierta adentro («velo»), se oscurece también lo que rodea al marco. Una oficina que no
+   saluda (la publicada antes del parche) se ve como antes. */
+function terTema() {
+  if (ter.marco && ter.integrada) ter.marco.contentWindow.postMessage({ tipo: 'quempin-marco', tema: oscuroAhora() ? 'dark' : 'light' }, TER_SITIO);
+}
+function terVelo(abierto) {
+  const v = $('#terVelo');
+  v.hidden = !abierto;
+  if (!abierto) return;
+  const r = ter.marco.getBoundingClientRect();
+  v.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${r.left}px ${r.top}px, ${r.right}px ${r.top}px, ${r.right}px ${r.bottom}px, ${r.left}px ${r.bottom}px, ${r.left}px ${r.top}px)`;
+}
+window.addEventListener('resize', () => { if (!$('#terVelo').hidden) terVelo(true); });
+window.addEventListener('message', (e) => {
+  if (!ter.marco || e.source !== ter.marco.contentWindow || e.origin !== TER_SITIO || !e.data || e.data.tipo !== 'quempin-marco') return;
+  if (e.data.que === 'hola') {
+    ter.integrada = true;
+    $('#vistaTerreno').classList.add('ter-integrada');
+    terVelo(false);
+    terTema();
+  } else if (e.data.que === 'velo') terVelo(e.data.abierto === true);
 });
 // Alguien trabajó en la oficina: puede tener algo sin guardar y el Portal no se recarga solo (adPortalOcupado)
 window.addEventListener('blur', () => { if (ter.marco && document.activeElement === ter.marco) ter.tocada = true; });

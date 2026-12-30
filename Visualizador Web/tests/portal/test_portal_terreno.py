@@ -127,7 +127,7 @@ def test_un_enlace_compartido_abre_esa_pauta_una_vez(navegador, sitio):
     for hash_ in ("#/terreno", "#/terreno/p/javascript%3Ax", "#/terreno/p/%E0%A4%A"):
         with pagina.expect_navigation():
             pagina.evaluate(ir, hash_)
-        pagina.wait_for_function("() => !document.querySelector('#vistaTerreno').hidden")
+        pagina.wait_for_function("() => document.readyState === 'complete' && document.querySelector('#vistaTerreno')?.hidden === false")
         assert pagina.locator("#terOficina iframe").count() == 0, hash_
     assert not errores
     pagina.context.close()
@@ -136,7 +136,7 @@ def test_un_enlace_compartido_abre_esa_pauta_una_vez(navegador, sitio):
 def test_el_boton_mas_abre_nuevo_proyecto_en_la_oficina(navegador, sitio):
     pagina, errores = _terreno(navegador, sitio)
     _oficina_de_mentira(pagina)
-    mas = pagina.get_by_role("button", name="Nuevo proyecto", exact=True)
+    mas = pagina.get_by_role("button", name="Nueva pauta", exact=True)
     _foto(pagina, "mas")
     mas.click()
     marco = _marco(pagina)
@@ -147,6 +147,33 @@ def test_el_boton_mas_abre_nuevo_proyecto_en_la_oficina(navegador, sitio):
     mas.click()
     marco.wait_for_function("() => location.hash === '#/nuevo'")
     assert marco.locator("#x").input_value() == "a medias"
+    assert not errores
+    pagina.context.close()
+
+
+def test_la_oficina_que_saluda_se_ve_como_parte_del_portal(navegador, sitio):
+    pagina, errores = _terreno(navegador, sitio)
+    _oficina_de_mentira(pagina)
+    pagina.locator("#terModos button[data-modo='oficina']").click()
+    marco = _marco(pagina)
+    borde = "() => getComputedStyle(document.querySelector('#terOficina iframe')).borderTopWidth"
+    assert pagina.evaluate(borde) == "1px" and pagina.locator("#terNuevo").is_visible()      # sin saludo, como antes
+    marco.evaluate("() => { window.dicho = []; addEventListener('message', (e) => dicho.push(e.data)); parent.postMessage({ tipo: 'quempin-marco', que: 'hola' }, '*'); }")
+    marco.wait_for_function("() => dicho.length === 1")
+    tema = marco.evaluate("() => dicho[0].tema")
+    assert tema in ("light", "dark") and pagina.evaluate(borde) == "0px" and not pagina.locator("#terNuevo").is_visible()
+    pagina.locator("#btnTema").click()
+    marco.wait_for_function("(t) => dicho.at(-1).tema !== t", arg=tema)
+    # Con una ventana abierta adentro se oscurece lo de afuera, sin tapar el marco ni quitar los clics
+    marco.evaluate("() => parent.postMessage({ tipo: 'quempin-marco', que: 'velo', abierto: true }, '*')")
+    pagina.locator("#terVelo").wait_for(state="visible")
+    assert "evenodd" in pagina.evaluate("() => document.getElementById('terVelo').style.clipPath")
+    pagina.locator("#terModos button[data-modo='avances']").click()
+    assert not pagina.locator("#terVelo").is_visible()
+    # Otro marco no cambia nada
+    pagina.evaluate("() => { const f = document.createElement('iframe'); f.srcdoc = `<script>parent.postMessage({ tipo: 'quempin-marco', que: 'velo', abierto: true }, '*')<\\/script>`; document.body.append(f); }")
+    pagina.wait_for_timeout(300)
+    assert not pagina.locator("#terVelo").is_visible()
     assert not errores
     pagina.context.close()
 

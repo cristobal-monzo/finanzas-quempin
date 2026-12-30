@@ -16,11 +16,14 @@ Pedido del usuario (2026-12-30), con el documento de Enzo Saavedra que está en 
   - **en la nube** (`*.workers.dev`) la oficina no reconoce la dirección del Portal: se abre dentro de `terreno-puente.html`, que
     se publica en GitHub y solo pasa la pregunta y la respuesta (`terMarcoUrl`). Si se cambia la dirección de la nube, va en
     `TER_NUBE` y en el puente. Cuando la app reconozca la nube (parche para Enzo), el puente sobra;
-  - su tema sigue al del computador, no al del Portal;
+  - **se ve como parte del Portal** (pedido del usuario, 2026-12-30): la oficina saluda (`quempin-marco`, `hola`), el Portal le manda su
+    tema (`terTema`, también al cambiarlo) y quita el borde y el (+); ella esconde su cabecera y usa los colores de `portal.css`
+    (copiados en `.integrada` de su `oficina.css`: si aquí cambia la paleta, se le avisa a Enzo). Con una ventana abierta adentro,
+    `terVelo` oscurece el resto. Requiere `2026-12-30-oficina-integrada.patch`; sin él, se ve como antes, con el tema del computador;
   - una pauta se abre cambiando el «#» de la dirección: la oficina no se recarga y pregunta si hay cambios sin guardar;
-- **(+) «Nuevo proyecto»** (`#terNuevo`, pedido del usuario, 2026-12-30): abre la oficina en `#/nuevo`. El proyecto lo crea la
+- **(+) «Nueva pauta»** (`#terNuevo`, pedido del usuario, 2026-12-30): abre la oficina en `#/nuevo`. El proyecto lo crea la
   app, no el Portal. Mientras la app de Enzo no reconozca `#/nuevo` (parche en `Pauta de Terreno QUEMPIN/`), queda en su
-  lista de proyectos, donde está su botón «Nuevo proyecto».
+  lista de proyectos, donde está su botón «Nueva pauta».
 - **Compartir una pauta** (pedido del usuario, 2026-12-30): `…/portal/#/terreno/p/<clave>` abre esa pauta en la oficina (`terPedir`,
   `terPedida`). El enlace lo arma la app, en el ⋯ de cada proyecto (`enlacePortal` en su `app/config.js`): si cambia la
   dirección del Portal o esta ruta, se le avisa a Enzo.
