@@ -112,7 +112,8 @@ function terPintarLista(cont) {
   const lista = ter.datos.proyectos.filter((p) => (!filtro || p.etapa === filtro) && palabras.every((x) => terBuscable(p).includes(x)))
     .sort((a, b) => TER_ORDEN.indexOf(a.etapa) - TER_ORDEN.indexOf(b.etapa) || reciente(b).localeCompare(reciente(a)));
   cont.replaceChildren();
-  if (!lista.length) { cont.append(crear('p', 'pn-nada', palabras.length ? 'Sin resultados.' : 'Nada aquí por ahora.')); return; }
+  if (!lista.length) { cont.append(crear('p', 'pn-nada', palabras.length ? 'Sin resultados.'
+    : ter.datos && !ter.datos.proyectos.length ? 'La app todavía no tiene pautas publicadas.' : 'Nada aquí por ahora.')); return; }
   // Los ciclos de un mismo contrato van juntos, bajo su nombre, donde aparece el primero
   const grupos = new Map();
   lista.forEach((p) => { const k = p.contrato || p.clave; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });

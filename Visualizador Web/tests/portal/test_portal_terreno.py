@@ -92,6 +92,15 @@ def test_sin_datos_el_portal_carga_y_lo_dice(navegador, sitio):
     pagina.context.close()
 
 
+def test_una_app_sin_pautas_publicadas_no_rompe_la_vista(navegador, sitio):
+    pagina, errores = _portal_con_datos(navegador, sitio, usuario="LC")
+    pagina.evaluate(JS_ESCRIBIR_INTERCAMBIO, {"publicado/terreno.json": _sobre("procesador", {**EJEMPLO, "proyectos": []})})
+    _menu(pagina, "Pauta de terreno")
+    pagina.wait_for_function("() => /todavía no tiene pautas publicadas/.test(document.getElementById('terCuerpo').innerText)")
+    assert _filas(pagina) == [] and not errores
+    pagina.context.close()
+
+
 def test_cabe_en_el_telefono_y_en_oscuro(navegador, sitio):
     pagina, errores = _terreno(navegador, sitio, ancho=390, alto=844)
     pagina.locator("#terCuerpo .pn-kpi[data-filtro='']").click()

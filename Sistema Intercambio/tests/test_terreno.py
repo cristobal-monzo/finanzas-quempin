@@ -52,6 +52,15 @@ def test_publica_la_respuesta_tal_cual_y_no_reescribe_sin_cambios(tmp_path, con_
     assert terreno.ejecutar(raiz, r["firma"], pedir=_pide())["cambio"] is False and ruta.stat().st_mtime_ns == antes
 
 
+def test_una_lista_vacia_con_respuesta_200_si_se_publica(tmp_path, con_token):
+    # La app sin pautas publicadas no es un error (documento de Enzo, segunda versión)
+    raiz = _raiz(tmp_path, ("CALD", "9003", None))
+    intercambio.publicar(raiz, "terreno", "procesador", EJEMPLO)
+    r = terreno.ejecutar(raiz, pedir=_pide({**EJEMPLO, "proyectos": []}))
+    assert r["cambio"] and r["informes"] == 0 and _buzon(raiz) == []
+    assert intercambio.leer_publicacion(raiz, "terreno")["datos"]["proyectos"] == []
+
+
 def _falla(error):
     def pedir(clave):
         raise error
