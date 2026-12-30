@@ -29,7 +29,7 @@ def test_encuentra_las_carpetas_por_lo_que_tienen_dentro(tmp_path):
     (fac / "Facturas y Boletas").mkdir(parents=True)
     (fac / "Centro de Costos.xlsx").touch()
     af = base / "Sitio - Documentos" / "AF"
-    af.mkdir()
+    af.mkdir(parents=True)
     (af / instalar.LIBRO_AF).touch()
     (tmp_path / "Otra cosa").mkdir()
     assert instalar.buscar(tmp_path) == {"onedrive": [base], "facturas": [fac], "analisis": [af]}
