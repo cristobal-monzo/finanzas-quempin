@@ -107,12 +107,14 @@ def test_el_portal_se_publica_con_sus_partes_y_cada_una_con_su_huella(tmp_path):
     js = sorted(p.name for p in (origen / "js").glob("*.js"))
     assert js and sorted(p.name for p in (gh / "portal" / "js").glob("*.js")) == js     # el que sobraba se borró
     assert (gh / "portal" / "portal.css").read_bytes() == (origen / "portal.css").read_bytes()
+    # La oficina de terreno en el Portal de la nube (2026-12-30): sin esta página pediría otra clave
+    assert (gh / "portal" / "terreno-puente.html").read_bytes() == (origen / "terreno-puente.html").read_bytes()
     # ?v= con la huella de su contenido: un index.html nuevo nunca corre con un .js viejo del caché
     huellas = dict(re.findall(r'<script src="js/([^"?]+)\?v=([0-9a-f]{12})"', pagina))
     assert sorted(huellas) == js
     assert re.search(r'<link rel="stylesheet" href="portal\.css\?v=[0-9a-f]{12}">', pagina)
     assert '<script src="../numeros.js">' in pagina and 'href="../marca/fuentes.css"' in pagina   # lo de afuera, igual
-    assert publicar.subrutas_estatico("portal") == ["portal/index.html", "portal/portal.css", "portal/js", "marca", "numeros.js", "fichas.js", "filtro-anio.js", "candado.js", "cuenta.js", "qrcode.min.js"]
+    assert publicar.subrutas_estatico("portal") == ["portal/index.html", "portal/portal.css", "portal/js", "portal/terreno-puente.html", "marca", "numeros.js", "fichas.js", "filtro-anio.js", "candado.js", "cuenta.js", "qrcode.min.js"]
 
 
 def test_con_versiones_cambia_solo_si_cambia_el_archivo(tmp_path):
@@ -143,6 +145,7 @@ def test_no_publica_un_portal_que_enlaza_un_archivo_que_no_existe(tmp_path, monk
     (origen / "cuenta.js").write_text("", encoding="utf-8")
     (origen / "qrcode.min.js").write_text("", encoding="utf-8")
     (origen / "portal" / "portal.css").write_text("", encoding="utf-8")
+    (origen / "portal" / "terreno-puente.html").write_text("", encoding="utf-8")
     (origen / "portal" / "js" / "base.js").write_text("", encoding="utf-8")
     (origen / "portal" / "index.html").write_text(
         '<html><head></head><body><script src="js/base.js"></script><script src="js/falta.js"></script></body></html>',
