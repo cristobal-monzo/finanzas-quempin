@@ -63,9 +63,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "Sistema"))
+sys.path.append(str(ROOT.parent / "Relevo entre PC"))
 
 sys.dont_write_bytecode = True
 import analisis_financiero as af  # noqa: E402
+import relevo  # noqa: E402  (dos PC, nunca a la vez; sin configurar no hace nada)
 
 
 def _extraer_pais(argv):
@@ -389,6 +391,10 @@ def main() -> int:
     pais, resto = _extraer_pais(sys.argv[2:])
     if comando == "status":
         return cmd_status(pais=pais)
+    return relevo.con_turno("analisis financiero", lambda: _escribir(comando, pais, resto), 20 * 60, 4)
+
+
+def _escribir(comando, pais, resto) -> int:
     if comando == "intercambio":
         return cmd_intercambio(resto, pais=pais)
     if comando == "formulaciones":

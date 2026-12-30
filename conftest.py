@@ -4,6 +4,12 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def _sin_relevo_entre_pc(monkeypatch):
+    """Ninguna prueba pide el turno de verdad (Relevo entre PC/relevo.py), aunque este PC lo tenga configurado."""
+    monkeypatch.setenv("QUEMPIN_RELEVO_EN_CURSO", "1")
+
+
+@pytest.fixture(autouse=True)
 def _contrasena_de_prueba_para_los_tableros(monkeypatch):
     """Los builds de los tableros cifran sus datos con la contrasena de los
     tableros (Visualizador Web/candado.py). Los tests usan esta, de prueba:

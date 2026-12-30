@@ -1,0 +1,9 @@
+{
+  "name": "quempin-turno",
+  "private": true,
+  "description": "El turno entre los PC que actualizan el Portal QUEMPIN",
+  "type": "module",
+  "scripts": {
+    "pruebas": "node --test \"pruebas/*.test.mjs\""
+  }
+}
