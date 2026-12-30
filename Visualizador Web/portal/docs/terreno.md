@@ -13,6 +13,9 @@ Pedido del usuario (2026-12-30), con el documento de Enzo Saavedra que está en 
   - una pauta se abre cambiando el «#» de la dirección: la oficina no se recarga y pregunta si hay cambios sin guardar;
   - el ingreso con Microsoft (en pausa) no funciona dentro de un marco si navega a la página de Microsoft: debe abrir una
     ventana.
+- **(+) «Nuevo proyecto»** (`#terNuevo`, pedido del usuario, 2026-12-30): abre la oficina en `#/nuevo`. El proyecto lo crea la
+  app, no el Portal. Mientras la app de Enzo no reconozca `#/nuevo` (parche en `Pauta de Terreno QUEMPIN/`), queda en su
+  lista de proyectos, donde está su botón «Nuevo proyecto».
 - **«Avances» solo se mira.** El procesador (`Sistema Intercambio/terreno.py`) copia sus avances a `publicado/terreno.json`. También
   por SharePoint (`GX.publicados`), en el teléfono (`PARTES` de `resumen_movil.py`) y en la nube.
 - **La clave es `clave`, no el N°**: los ciclos de un contrato comparten `req`. Se agrupan por `contrato`.
