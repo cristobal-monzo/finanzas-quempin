@@ -6,6 +6,7 @@ el Formulador. Solo filtra dentro del Portal (una ventana con #btnAnio); un tabl
 import functools
 import http.server
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -19,7 +20,7 @@ import publicar  # noqa: E402
 
 FILTRO = RAIZ / "Visualizador Web" / "filtro-anio.js"
 FORMULADOR = candado.RUTA_INDEX_FORMULADOR.parent
-CON_ANIO = ["Centro de Costos", "Peru/Centro de Costos", "Sistema Analisis Financiero", "Flujo de Caja", "Cotizador Historico"]
+CON_ANIO = ["Centro de Costos", "Peru/Centro de Costos", "Sistema Analisis Financiero", "Flujo de Caja"]
 
 
 def test_cada_tablero_la_lleva_y_el_portal_la_enlaza():
@@ -35,6 +36,12 @@ def test_cada_tablero_la_lleva_y_el_portal_la_enlaza():
 def test_los_tableros_con_fechas_filtran_por_anio(modulo):
     html = (RAIZ / modulo / "Visualizador Web" / "template.html").read_text(encoding="utf-8")
     assert "QuempinAnio.filtrar(" in html and "QuempinAnio.nota(" in html
+
+
+def test_el_cotizador_muestra_siempre_todos_los_anios():
+    """Pedido del usuario (2026-12-30). El aviso vacío evita que el Portal lo recargue y se pierda el carrito."""
+    html = (RAIZ / "Cotizador Historico" / "Visualizador Web" / "template.html").read_text(encoding="utf-8")
+    assert re.findall(r"QuempinAnio\.\w+\(.*", html) == ["QuempinAnio.alCambiar(function () {});"]
 
 
 def test_la_copia_del_formulador_es_identica():
