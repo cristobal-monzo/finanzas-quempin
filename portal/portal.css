@@ -3833,18 +3833,18 @@ button.pn-fila:focus-visible { outline: 2px solid var(--brand-orange); outline-o
 #dlgTerreno { width: min(680px, calc(100vw - 24px)); }
 #dlgTerreno .dlg-acc { align-items: center; justify-content: space-between; }
 #dlgTerreno .dlg-acc .btn-pri { min-height: 40px; border: 1px solid var(--baseline); background: transparent; color: var(--text-primary); font-weight: 700; }
-.ter-modos { margin-left: auto; }
 .ter-nuevo { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; padding: 0; border: 1px solid var(--baseline); border-radius: 50%; background: transparent; color: var(--text-primary); cursor: pointer; }
 .ter-nuevo:hover { border-color: var(--brand-orange); }
 .ter-nuevo:focus-visible { outline: 2px solid var(--brand-orange); outline-offset: 2px; }
+/* La oficina integrada: sin borde, como el resto de la vista; ella trae su botón «Nueva pauta» */
+#vistaTerreno.ter-integrada .ter-oficina iframe { border: 0; border-radius: 0; background: var(--page-plane); }
+#vistaTerreno.ter-integrada .ter-nuevo { display: none; }
+.ter-velo { position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,0.5); pointer-events: none; }
 /* La oficina ocupa el alto que queda: se desplaza ella, no la vista */
-#vistaTerreno.con-oficina { overflow: hidden; }
-#vistaTerreno.con-oficina .panol { box-sizing: border-box; max-width: none; height: 100%; padding-bottom: 14px; }
+#vistaTerreno { overflow: hidden; }
+#vistaTerreno .panol { box-sizing: border-box; max-width: none; height: 100%; padding-bottom: 14px; }
 .ter-oficina { flex: 1 1 auto; min-height: 0; position: relative; }
 .ter-oficina iframe { display: block; width: 100%; height: 100%; border: 1px solid var(--gridline); border-radius: 10px; box-sizing: border-box; background: var(--surface-card); }
-.ter-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.ter-lista > * + * { margin-top: 14px; }
-.ter-contrato .pn-cuenta { white-space: nowrap; }
 .ter-pct { color: var(--text-primary); font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; }
 .ter-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 .ter-falta { color: var(--estado-bad-texto); }
@@ -3858,14 +3858,10 @@ button.pn-fila:focus-visible { outline: 2px solid var(--brand-orange); outline-o
 .pq-terreno[open] summary { margin-bottom: 10px; }
 .pq-terreno textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--baseline); background: var(--surface-1); color: var(--text-primary); font: inherit; font-weight: 400; font-size: 15px; resize: vertical; }
 .pq-terreno textarea:focus { outline: 2px solid var(--brand-orange); outline-offset: 1px; border-color: transparent; }
-@media (max-width: 900px) { .ter-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
-  .ter-modos { margin-left: 0; }
-  .ter-modos button { min-height: 40px; }
-  #vistaTerreno.con-oficina .panol { padding: 10px 0 0; gap: 8px; }
-  #vistaTerreno.con-oficina .rc-cab { padding: 0 14px; }
+  #vistaTerreno .panol { padding: 10px 0 0; gap: 8px; }
+  #vistaTerreno .rc-cab { padding: 0 14px; }
   .ter-oficina iframe { border-width: 1px 0 0; border-radius: 0; }
-  .ter-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   button.pn-fila .ter-chips { grid-column: 2; justify-content: flex-start; }
   .pq-terreno textarea { font-size: 16px; }
 }
